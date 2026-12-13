@@ -102,8 +102,10 @@ Kunde ich nie: der Cache wird nie committet; veröffentlicht werden nur `dashboa
   Quellenwahl je Abruf"). Trade-off: der inoffizielle Yahoo-Endpunkt kann sich ändern — Drossel ist
   Cache + Ladder + ehrlicher Ausweis, kein Absturz.
 - **D-06 Crash-Window (OQ-002-Antwort, FR-013):** Drawdown ≥ 20 % innerhalb von 12 Monaten, je
-  Referenzindex. Window-Beginn = laufender Höchststand vor dem ersten Schlusskurs, der ≥ 20 % unter
-  diesem Peak notiert (sofern innerhalb von 12 Monaten nach dem Peak); Window-Ende = Episodentief.
+  Referenzindex. Window-Beginn = erster Schlusskurs, der ≥ 20 % unter dem laufenden Höchststand
+  notiert (sofern binnen 12 Monaten nach diesem Höchststand); der Höchststand dient nur der
+  Drawdown-Berechnung und bleibt als `peak_date` ausgewiesen; Window-Ende = Episodentief.
+  (Re-Pin nach Ratifizierung durch QA TC-6.1, Review 2026-12-13.)
   Die feste, konfigurierbare Krisenliste (config) liefert Anker-Datenzeiträume; die Engine leitet das
   tatsächliche Window aus den Kursen ab und meldet Abweichung oder Nicht-Qualifikation (ehrlich).
   Referenzkrisen: 1987, Japan 1990, Dotcom 2000, 2008, COVID 2020; 2022 über Config-Flag

@@ -1,0 +1,109 @@
+name: Dashboard update
+
+on:
+  schedule:
+    - cron: "23 5 1 * *"
+  workflow_dispatch:
+    inputs:
+      run_date:
+        description: "Datenstand-Override (YYYY-MM-DD); leer = heute"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pipeline
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install dependencies
+        run: pip install -e .
+
+      - name: Run pipeline (refresh + render)
+        env:
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+          RUN_DATE: ${{ inputs.run_date }}
+        run: |
+          AS_OF="${RUN_DATE:-$(date -u +%F)}"
+          python -m scripts.update_dashboard --from-cache cache --as-of "${AS_OF}" --refresh
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Monthly snapshot commit
+        if: github.event_name == 'schedule'
+        env:
+          RUN_DATE: ${{ inputs.run_date }}
+        run: |
+          AS_OF="${RUN_DATE:-$(date -u +%F)}"
+          MONTH="${AS_OF:0:7}"
+          cp site/dashboard.html dashboard.html
+          mkdir -p data/history
+          cp site/data/dashboard_data.json data/dashboard_data.json
+          cp site/data/dashboard_data.json "data/history/${MONTH}.json"
+          if [ -z "$(git status --porcelain -- dashboard.html data/dashboard_data.json data/history)" ]; then
+            echo "Snapshot unverändert — kein Commit (NFR-006-Drossel)"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dashboard.html data/dashboard_data.json "data/history/${MONTH}.json"
+          git commit -m "Dashboard-Snapshot ${MONTH}"
+          git push
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: Deploy-Verifikation
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+          DEPLOY_OUTCOME: ${{ steps.deployment.outcome }}
+        run: |
+          if [ "${DEPLOY_OUTCOME}" != "success" ]; then
+            echo "Deploy nicht erfolgreich (${DEPLOY_OUTCOME})."
+            echo "Notbefehl: gh workflow run update.yml --repo ${REPO}"
+            exit 1
+          fi
+          curl -fsS --retry 5 --retry-delay 10 --max-time 30 "${PAGE_URL}" > /dev/null
+          echo "Seite erreichbar: ${PAGE_URL}"
+          LAST=$(gh api "repos/${REPO}/actions/workflows/update.yml/runs?status=completed&per_page=1" --jq '.workflow_runs[0].conclusion // "none"')
+          echo "Letzter abgeschlossener Update-Lauf: ${LAST}"
+          if [ "${LAST}" = "failure" ] || [ "${LAST}" = "cancelled" ]; then
+            echo "Deploy-Verifikation: letzter Lauf nicht grün (C-008)."
+            echo "Notbefehl: gh workflow run update.yml --repo ${REPO}"
+            exit 1
+          fi
