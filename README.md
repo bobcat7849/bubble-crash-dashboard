@@ -14,6 +14,17 @@ Prüft die Schuldenumverteilungs-These empirisch und veröffentlicht den Gefahre
    `gh api -X POST repos/bobcat7849/bubble-crash-dashboard/pages -f build_type=workflow`
    (oder Settings → Pages → Source: GitHub Actions).
 
+### Erster Deploy — Live-Checkliste (TC-3.10)
+
+Voraussetzung: Pages ist aktiviert (Wizard-Schritt 2). Nach dem ersten Push einmal prüfen:
+
+1. Der Mensch pusht (`git push`) — Fleet-Politik: Agenten pushen nie.
+2. Der Pages-Run `Dashboard update` in GitHub Actions ist grün.
+3. `https://bobcat7849.github.io/bubble-crash-dashboard/` liefert HTTP 200 mit dem gerenderten Dashboard (Primärtest); Fallback-Direkt-URL `https://bobcat7849.github.io/bubble-crash-dashboard/dashboard.html` liefert ebenfalls HTTP 200.
+4. `https://bobcat7849.github.io/bubble-crash-dashboard/data/dashboard_data.json` lädt.
+
+Diese Schritte sind live-only; die Offline-Anteile prüft `pytest`.
+
 ### Lokal
 
 Python ≥ 3.12 (siehe `pyproject.toml`):

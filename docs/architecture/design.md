@@ -43,7 +43,8 @@ cron "23 5 1 * *" + workflow_dispatch (run_date-Override)
       core/composite.py     SDI thesenfest gewichtet → Gefahrenstatus 4 Stufen (D-08)
       engines/backtest.py   Crash-Window ≥ 20 %/12 M → Treffer, Fehlalarm, Lead Time,
                             Precision/Recall, Falsifikationsbericht (D-06, D-11)
-      generators/render.py  Jinja → site/dashboard.html + site/data/dashboard_data.json
+      generators/render.py  Jinja → site/dashboard.html + byteidentische site/index.html
+                            (Root-URL) + site/data/dashboard_data.json
   → upload-pages-artifact → deploy-pages            (NFR-005: Minuten)
   → monatlicher Snapshot-Commit: dashboard.html (ersetzt), data/dashboard_data.json
     (ersetzt), data/history/YYYY-MM.json (angehängt — Drossel NFR-006)
@@ -68,8 +69,9 @@ dieses Systems (§ 9); der Backtest liest ausschließlich Cache-Daten (NFR-003).
 | FRED-Auth | REST `api.stlouisfed.org/fred/series/observations` mit `FRED_API_KEY`; ohne Secret: `fredgraph.csv` + Retry + Lücken-Ausweis | — | — | Nutzerentscheidung OQ-001; Secret-Kopie = Nutzer-Wizard-Schritt |
 
 Anfrage-Budget: ~25–30 Serienabrufe + 3 Indexabrufe pro Kaltlauf — weit unter NFR-002 (≤ 10 min).
-Kunde ich nie: der Cache wird nie committet; veröffentlicht werden nur `dashboard.html` und
-`data/dashboard_data.json` (C-008, NFR-006).
+Kunde ich nie: der Cache wird nie committet; veröffentlicht werden nur `dashboard.html`,
+`index.html` (byteidentische Kopie, damit die Root-URL das Dashboard zeigt) und
+`data/dashboard_data.json` (C-008, NFR-006; Nutzerentscheidung 2026-12-13).
 
 ## 4. Entscheidungen
 
@@ -142,7 +144,9 @@ Kunde ich nie: der Cache wird nie committet; veröffentlicht werden nur `dashboa
   als „nicht prüfbar" ausgewiesen und zählen NICHT in den Recall — ehrlicher als eine Auslassung, die
   die These für Datenlücken büßen lässt. § 6.
 - **D-12 Deploy & Drosselung (FR-019, NFR-005, NFR-006, C-008):** monatlicher Cron + Dispatch;
-  jeder Lauf published per Artifact (NFR-005 ≤ 60 min). Commit-Drossel: NUR der monatlich
+  jeder Lauf published per Artifact (NFR-005 ≤ 60 min). Das Artifact enthält genau drei Dateien:
+  `dashboard.html`, `index.html` (byteidentische Kopie, damit die Root-URL das Dashboard zeigt)
+  und `data/dashboard_data.json` (Nutzerentscheidung 2026-12-13). Commit-Drossel: NUR der monatlich
   geplante Lauf committet `dashboard.html` (ersetzt), `data/dashboard_data.json` (ersetzt) und
   `data/history/YYYY-MM.json` (angehängt, monatliche Auflösung — erfüllt NFR-006 „höchstens
   wöchentlich"); Dispatch-Läufe zwischen den Monaten bleiben artifact-only. Lokaler
@@ -238,7 +242,9 @@ Workflow `update.yml` (Schwester-`monthly.yml`-Form): Cron `23 5 1 * *` + `workf
 `data/history/YYYY-MM.json` an; nur im geplanten Lauf) → **Deploy-Verifikation**
 (letzten Run prüfen, sonst Dispatch-Notbefehl drucken). Einmalige Nutzer-Schritte (Wizard,
 Ticket 1): Repo anlegen, `FRED_API_KEY` aus market-signals kopieren (Secrets sind
-repo-spezifisch — OQ-001-Antwort), Pages auf „GitHub Actions" stellen (C-008). Lokal:
+repo-spezifisch — OQ-001-Antwort), Pages auf „GitHub Actions" stellen (C-008). Die
+Live-Verifikation nach dem ersten Push folgt der Checkliste „Erster Deploy" im README
+(TC-3.10). Lokal:
 `scripts/update_dashboard.py` (Kaltlauf ≤ 10 min, NFR-002); `--publish` bereitet den
 Snapshot-Commit vor und meldet den ausstehenden Push (Fleet-Politik, C-008).
 
@@ -257,7 +263,7 @@ bubble-crash-dashboard/
 │   ├── indicators.py                # (cache, Stichtag) → Indikatorwerte, -status, Signale
 │   └── composite.py                # SDI + Gefahrenstatus + Treiber + Stufenwechsel-Datum
 ├── engines/backtest.py             # Crash-Window, Signale, Precision/Recall, Falsifikationsbericht
-├── generators/render.py            # Jinja → site/dashboard.html + site/data/dashboard_data.json
+├── generators/render.py            # Jinja → site/dashboard.html + byteidentisches site/index.html + site/data/dashboard_data.json
 ├── templates/dashboard.html.j2     # single-file, CSS inline, Methodik-Sektion aus config gerendert
 ├── tests/                          # Fixtures (synthetisch), offline CLI, gefaktes Transport
 ├── data/dashboard_data.json        # veröffentlichte Daten-JSON (monatlich ersetzt committet)
@@ -292,7 +298,8 @@ Schwester-Muster). Jedes Ticket liefert seine Tests mit (DoR-Test-Designe stehen
   keyed/keyless.
 - **Render/Deploy:** Struktur der `dashboard_data.json`, deutsche Strings, Gewichte/Schwellen aus
   config gerendert (Monkeypatched config ändert die Tabelle — Methodik folgt dem Code), Seitengewicht
-  ≤ 500 KB, Artifact-Inhalt nur `dashboard.html` + `data/`, Snapshot-Commit ersetzt/hängt an
+  ≤ 500 KB, Artifact-Inhalt nur `dashboard.html` + byteidentisches `index.html` + `data/`
+  (Byte-Identität wird getestet; Nutzerentscheidung 2026-12-13), Snapshot-Commit ersetzt/hängt an
   (tmp-git), `--publish` meldet ausstehenden Push.
 
 ## 10. Ticket-Zerlegung (GitHub-Issues-Entwurf — Anlage obliegt dem Orchestrator)
@@ -307,7 +314,7 @@ und in ein Kontextfenster passend. Vorgeschlagene Issue-Titel `[<n>.<k>]` gemä�
 | 2 | **Datenpipeline (FRED + Märkte + Cache + Lücken)** | Ein Lauf holt alle Serien (FRED keyed primär, keyless-Retry-Degrad) und die drei Indizes (Yahoo primär, Stooq best-effort), schreibt `cache/` (CSV + meta.json mit Quelle/Serie/Abrufzeitpunkt), dokumentiert Quellenwahl je Abruf, Lücken-Ausweis, Exit-Code-Regeln | FR-001, FR-002, FR-003, FR-004; NFR-002, NFR-004; C-001, C-005 | 1 | Fake-Transport-Familie (200 JSON/CSV, 403, Müll, Timeout); Ladder frisch/stale/fehlend; Retry-dann-Lücke keyless; meta.json-Form-Pins; keine Netzzugriffe in CI; Live-Verifikation bleibt Ticket 6 |
 | 3 | **Indikatoren-Engine + SDI** | Offline-Lauf über Fixture-Cache erzeugt je Land alle Indikatoren (Gap lokal nach BIS-Methodik, Quoten mit 3 J/5 J-Wachstum, DSR, Margin-Debt-Verhältnis, Bankausfälle, Yield), Signale nach § 5, SDI + Gefahrenstatus + Treiber + Stufenwechsel-Datum + Abdeckungsausweis | FR-005–FR-012, FR-017; OQ-003/004-Antworten; C-002, C-003, C-007 | 2 | Handgerechnete Mini-Serien; Schwellenkanten halboffen; einseitiger-HP-Canary; Renormierung + „nie still grün"; Determinismus-Pins; DSR/Margin-Schwellen-Endwerte hier verifizieren und pinnen |
 | 4 | **Backtest-Engine** | Offline-Lauf liefert je Referenzkrise das abgeleitete Crash-Window (mit Ankerabgleich/Meldung), je Indikator Treffer + Lead Time, Fehlalarm-Episoden, Precision/Recall (je Indikator + SDI), „nicht prüfbar"-Zeilen und den Falsifikationsbericht | FR-013–FR-016; OQ-002-Antwort; C-003, C-006 | 3 | Mini-Historien mit handgerechneten Windows/Signals/Kennzahlen; Nicht-Qualifikation → Meldung; 2022-Flag; Shift-Canary; Episoden-Kollaps-Pins |
-| 5 | **Dashboard-Render + Pages-Deploy** | `generators/render.py` erzeugt Single-File-`dashboard.html` (CSS inline, alle FR-018-Inhalte incl. Erzeugungszeitstempel) + `dashboard_data.json` (monatliche Auflösung, ≤ 500 KB); Workflow mit Cron + Dispatch, Artifact-Deploy, monatlichem Snapshot-Commit, Deploy-Verifikation; lokaler `--publish`-Pfad | FR-018, FR-019; NFR-001, NFR-005, NFR-006; C-008 | 3, 4 | Render-Pins aus Fixture-Cache (JSON-Struktur, deutsche Strings, Methodik aus config); Seitengewicht; Artifact-Inhalts-Pin (keine Rohdaten); Snapshot-Commit in tmp-git (ersetzt + hängt an); Workflow-Statik-Pins; `--publish` meldet Push |
+| 5 | **Dashboard-Render + Pages-Deploy** | `generators/render.py` erzeugt Single-File-`dashboard.html` (CSS inline, alle FR-018-Inhalte incl. Erzeugungszeitstempel) + byteidentisches `index.html` (Root-URL, Nutzerentscheidung 2026-12-13) + `dashboard_data.json` (monatliche Auflösung, ≤ 500 KB); Workflow mit Cron + Dispatch, Artifact-Deploy, monatlichem Snapshot-Commit, Deploy-Verifikation; lokaler `--publish`-Pfad | FR-018, FR-019; NFR-001, NFR-005, NFR-006; C-008 | 3, 4 | Render-Pins aus Fixture-Cache (JSON-Struktur, deutsche Strings, Methodik aus config); Seitengewicht; Artifact-Inhalts-Pin: nur `dashboard.html` + byteidentisches `index.html` + `data/` — keine Rohdaten; Snapshot-Commit in tmp-git (ersetzt + hängt an); Workflow-Statik-Pins; `--publish` meldet Push |
 | 6 | **Test-Härtung & Live-Verifikation** | Full-Suite + einmalige Full-Repo-Gates (pyright, ruff, ruff format --check, lint-imports); erster dispatchter Live-Lauf verifiziert FRED-keyed vom Runner, Yahoo-Spans je Symbol, antwortende Rungen, echte Lücken; FR-Abdeckungs-Matrix; Modus- und Rungen-Dokumentation | NFR-002, NFR-003, NFR-005 (Verifikation); alle FR (Abdeckung) | 2, 3, 4, 5 | Coverage-Matrix je FR aus der requirements-Tabelle; Live-Lauf-Protokoll als Nachweis; keine neuen Netzzugriffe in CI |
 
 ## 11. Traceability

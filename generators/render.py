@@ -2,9 +2,11 @@
 
 Der Renderer ist eine reine Funktion von ``(Cache, Stichtag)``: er bildet die
 Indikator-/SDI-Ausweise (``core``), leitet daraus die Signal-Historien ab und lässt
-die Backtest-Engine (``engines``) laufen. Geschrieben werden nur
-``site/dashboard.html`` und ``site/data/dashboard_data.json`` (design.md § 2, § 8);
-die Rohdaten und die Historie bleiben außerhalb des Artifacts (FR-019, NFR-006).
+die Backtest-Engine (``engines``) laufen. Geschrieben werden
+``site/dashboard.html``, die byteidentische Kopie ``site/index.html`` (damit die
+Pages-Root-URL das Dashboard zeigt) und ``site/data/dashboard_data.json``
+(design.md § 2, D-12, § 8); die Rohdaten und die Historie bleiben außerhalb des
+Artifacts (FR-019, NFR-006).
 
 Die Methodik-Sektion (Gewichte, Schwellen, Gefahrenstufen, Backtest-Konstanten) wird
 aus denselben ``config``-Konstanten gerendert, mit denen die Engine rechnet (D-14):
@@ -15,6 +17,7 @@ Stichtag; zwei Läufe über denselben Cache sind byte-identisch (NFR-003, D-15).
 from __future__ import annotations
 
 import json
+import shutil
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -29,6 +32,7 @@ from engines import backtest
 TEMPLATE_DIR = Path(__file__).resolve().parents[1] / "templates"
 SCHEMA_VERSION = 1
 DASHBOARD_NAME = "dashboard.html"
+INDEX_NAME = "index.html"
 DATA_DIR_NAME = "data"
 DATA_NAME = "dashboard_data.json"
 VALUE_DECIMALS = 6
@@ -36,9 +40,10 @@ VALUE_DECIMALS = 6
 
 @dataclass(frozen=True)
 class RenderResult:
-    """Die zwei geschriebenen Artefakte eines Render-Laufs."""
+    """Die drei geschriebenen Artefakte eines Render-Laufs."""
 
     html_path: Path
+    index_path: Path
     json_path: Path
     document: dict[str, Any]
 
@@ -571,19 +576,27 @@ def render_dashboard(
     data_dir = out_dir / DATA_DIR_NAME
     data_dir.mkdir(parents=True, exist_ok=True)
     html_path = out_dir / DASHBOARD_NAME
+    index_path = out_dir / INDEX_NAME
     json_path = data_dir / DATA_NAME
     html_path.write_text(html, encoding="utf-8", newline="\n")
+    shutil.copyfile(html_path, index_path)
     json_path.write_text(
         json.dumps(document, sort_keys=True, ensure_ascii=False, separators=(",", ":")) + "\n",
         encoding="utf-8",
         newline="\n",
     )
-    return RenderResult(html_path=html_path, json_path=json_path, document=document)
+    return RenderResult(
+        html_path=html_path,
+        index_path=index_path,
+        json_path=json_path,
+        document=document,
+    )
 
 
 __all__ = [
     "DASHBOARD_NAME",
     "DATA_NAME",
+    "INDEX_NAME",
     "RenderResult",
     "build_document",
     "render_dashboard",

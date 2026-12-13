@@ -134,7 +134,9 @@ def test_tc_3_1_render_from_fixture_cache_is_complete_and_offline(
 
     assert exit_code == 0
     assert (site_dir / "dashboard.html").is_file()
+    assert (site_dir / "index.html").is_file()
     assert (site_dir / "data" / "dashboard_data.json").is_file()
+    assert (site_dir / "index.html").read_bytes() == (site_dir / "dashboard.html").read_bytes()
     html, data = _read_outputs(site_dir)
 
     assert data["generated_at"] == AS_OF.isoformat()
@@ -155,6 +157,7 @@ def test_tc_3_1_render_from_fixture_cache_is_complete_and_offline(
             if indicator["available"]:
                 assert indicator["data_stand"] is not None
     assert countries["Japan"]["sdi"]["limited_data"] is True
+    assert countries["Japan"]["sdi"]["note_de"] == "eingeschränkte Datenbasis"
     assert "eingeschränkte Datenbasis" in json.dumps(data, ensure_ascii=False)
 
     backtest = data["backtest"]
@@ -248,12 +251,15 @@ def test_tc_3_5_page_weight_stays_under_500_kb(
 ) -> None:
     site_dir, _ = _render(tmp_path, monkeypatch)
     html_bytes = (site_dir / "dashboard.html").stat().st_size
+    index_bytes = (site_dir / "index.html").stat().st_size
     json_bytes = (site_dir / "data" / "dashboard_data.json").stat().st_size
     limit = 500 * 1024
 
     assert html_bytes <= limit, f"dashboard.html: {html_bytes} Bytes"
+    assert index_bytes <= limit, f"index.html: {index_bytes} Bytes"
     assert json_bytes <= limit, f"dashboard_data.json: {json_bytes} Bytes"
-    assert html_bytes + json_bytes <= limit, f"Summe: {html_bytes + json_bytes} Bytes"
+    total = html_bytes + index_bytes + json_bytes
+    assert total <= limit, f"Summe: {total} Bytes"
 
 
 # --- TC-3.6: Snapshot-Commit-Drossel im tmp-git ---------------------------
@@ -294,18 +300,63 @@ def test_tc_3_6_snapshot_replaces_within_the_same_month(
     assert "github.event_name == 'schedule'" in WORKFLOW.read_text(encoding="utf-8")
 
 
-# --- TC-3.7: Artifact-Inhalt: nur dashboard.html + Daten-JSON -------------
+# --- TC-3.7: Artifact-Inhalt: dashboard.html + byteidentisches index.html -
+#            + Daten-JSON (Re-Pin 2026-12-13, Kommentar 7673038638) ----------
+
+ARTIFACT_FILES = ["dashboard.html", "data/dashboard_data.json", "index.html"]
 
 
-def test_tc_3_7_artifact_contains_only_page_and_data_json(
+def _artifact_files(site_dir: Path) -> list[str]:
+    return sorted(str(path.relative_to(site_dir)) for path in site_dir.rglob("*") if path.is_file())
+
+
+def _assert_artifact_content(site_dir: Path) -> None:
+    """Genau drei Dateien; die Kopie ist byteidentisch (kein Textvergleich)."""
+
+    assert _artifact_files(site_dir) == ARTIFACT_FILES
+    assert (site_dir / "index.html").read_bytes() == (site_dir / "dashboard.html").read_bytes()
+
+
+def test_tc_3_7_artifact_contains_page_index_copy_and_data_json(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     site_dir, _ = _render(tmp_path, monkeypatch)
-    files = sorted(
-        str(path.relative_to(site_dir)) for path in site_dir.rglob("*") if path.is_file()
-    )
 
-    assert files == ["dashboard.html", "data/dashboard_data.json"]
+    _assert_artifact_content(site_dir)
+
+
+@pytest.mark.parametrize("mutation", ["raw-data", "history", "fourth-file", "tampered-copy"])
+def test_tc_3_7_artifact_guard_turns_red_on_extra_or_tampered_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mutation: str
+) -> None:
+    site_dir, _ = _render(tmp_path, monkeypatch)
+    copy_dir = tmp_path / "artifact_copy"
+    shutil.copytree(site_dir, copy_dir)
+    if mutation == "raw-data":
+        (copy_dir / "data" / "raw").mkdir()
+        (copy_dir / "data" / "raw" / "T10Y3M.csv").write_text("date,value\n", encoding="utf-8")
+    elif mutation == "history":
+        (copy_dir / "data" / "history").mkdir()
+        (copy_dir / "data" / "history" / "2026-12.json").write_text("{}\n", encoding="utf-8")
+    elif mutation == "fourth-file":
+        (copy_dir / "extra.html").write_text("x", encoding="utf-8")
+    else:
+        (copy_dir / "index.html").write_text("nicht mehr identisch", encoding="utf-8")
+
+    with pytest.raises(AssertionError):
+        _assert_artifact_content(copy_dir)
+
+
+def test_tc_3_7_render_outputs_are_byte_identical_across_runs(tmp_path: Path) -> None:
+    cache_dir = _seed_full_cache(tmp_path)
+    first_dir = tmp_path / "site_first"
+    second_dir = tmp_path / "site_second"
+
+    render.render_dashboard(cache_dir, AS_OF, first_dir, mode="keyless")
+    render.render_dashboard(cache_dir, AS_OF, second_dir, mode="keyless")
+
+    for name in ("dashboard.html", "index.html", "data/dashboard_data.json"):
+        assert (first_dir / name).read_bytes() == (second_dir / name).read_bytes()
 
 
 # --- TC-3.8: Workflow-Statik ----------------------------------------------
