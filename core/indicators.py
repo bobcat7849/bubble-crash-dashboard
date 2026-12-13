@@ -1,4 +1,473 @@
-"""Indikatoren aus dem Cache je Stichtag (design.md § 3, § 5).
+"""Indikatoren aus dem Cache je Stichtag (design.md § 3, § 5, D-07).
 
-Skelett: Füllt Ticket #1.3.
+Reine Funktionen über der Cache-Grenze: je Land ein Ausweis mit Credit-to-GDP-Gap
+(einseitiger HP-Filter, λ = 1600, Warm-up 40 Quartale), Haushalts- und
+Unternehmensquote samt 3-J/5-J-Anstieg, Debt-Service-Ratio, Margin-Debt-Verhältnis,
+Yield Curve und Bankausfällen. Jeder fehlende Wert bleibt „nicht verfügbar" statt
+gefüllt (FR-004); die Signale sind absolute Literatur-Schwellen (OQ-004), nie
+perzentil- oder backtest-kalibriert.
 """
+
+from __future__ import annotations
+
+import calendar
+import math
+from bisect import bisect_right
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
+
+from core import cache, config
+
+
+@dataclass(frozen=True)
+class IndicatorReading:
+    """Ein Indikator-Ausweis je Land: Wert, Verfügbarkeit, Signal und Wachstumsraten."""
+
+    key: str
+    title_de: str
+    family: str
+    weight: float
+    available: bool
+    signal: bool
+    value: float | None = None
+    change_3y: float | None = None
+    change_5y: float | None = None
+    note_de: str | None = None
+
+
+def _reading(
+    key: str,
+    *,
+    available: bool,
+    signal: bool,
+    value: float | None = None,
+    change_3y: float | None = None,
+    change_5y: float | None = None,
+    note_de: str | None = None,
+) -> IndicatorReading:
+    spec = config.INDICATOR_BY_KEY[key]
+    return IndicatorReading(
+        key=key,
+        title_de=spec.title_de,
+        family=spec.family,
+        weight=spec.weight,
+        available=available,
+        signal=signal,
+        value=value,
+        change_3y=change_3y,
+        change_5y=change_5y,
+        note_de=note_de,
+    )
+
+
+# --- Signal-Schwellen (TC-4.1, design.md § 5, OQ-004) ----------------------
+
+
+def is_gap_signal(gap_pp: float) -> bool:
+    """Gap > 10 pp; genau 10,00 pp ist noch kein Signal (halboffen)."""
+
+    return gap_pp > config.GAP_SIGNAL_THRESHOLD_PP
+
+
+def is_growth_signal(change_3y: float | None, change_5y: float | None) -> bool:
+    """3-J-Anstieg > 10 pp oder 5-J-Anstieg > 15 pp; die Kanten selbst zählen nicht."""
+
+    over_3y = change_3y is not None and change_3y > config.DEBT_GROWTH_3Y_THRESHOLD_PP
+    over_5y = change_5y is not None and change_5y > config.DEBT_GROWTH_5Y_THRESHOLD_PP
+    return over_3y or over_5y
+
+
+def is_dsr_signal(value_percent: float) -> bool:
+    """DSR > 14 %; 14,00 % ist noch kein Signal."""
+
+    return value_percent > config.DSR_SIGNAL_THRESHOLD_PERCENT
+
+
+def is_margin_signal(value_percent: float) -> bool:
+    """Margin Debt / Marktkapitalisierung > 2,0 %; 2,00 % ist noch kein Signal."""
+
+    return value_percent > config.MARGIN_SIGNAL_THRESHOLD_PERCENT
+
+
+def is_yield_signal(spread_pp: float) -> bool:
+    """Yield 10y−3m ≤ 0 pp; 0,00 pp ist bereits eine Inversion."""
+
+    return spread_pp <= config.YIELD_INVERSION_THRESHOLD_PP
+
+
+def is_bank_failure_event(count_per_year: float) -> bool:
+    """> 10 Ausfälle/Jahr = „Umverteilung im Gang" (D-10); nie Teil des SDI."""
+
+    return count_per_year > config.BANK_FAILURE_EVENT_THRESHOLD_PER_YEAR
+
+
+# --- Einseitiger HP-Filter (TC-4.5, D-07) ----------------------------------
+
+
+def _hp_trend(values: Sequence[float]) -> list[float]:
+    """HP-Trend (λ = 1600) für genau die übergebenen Werte, bandweise Cholesky.
+
+    ``A = I + λ·DᵀD`` ist symmetrisch positiv definit und pentadiagonal; gelöst wird
+    ``A·τ = y`` ohne Pivotisierung. Für n < 3 gibt es keine Krümmungsstrafe, der Trend
+    ist die Reihe selbst.
+    """
+
+    size = len(values)
+    if size < 3:
+        return [float(value) for value in values]
+
+    lam = config.HP_FILTER_LAMBDA
+    diagonal = [1.0] * size
+    off_one = [0.0] * size  # A[i+1, i]
+    off_two = [0.0] * size  # A[i+2, i]
+    for row in range(2, size):
+        columns = (row - 2, row - 1, row)
+        coefficients = (1.0, -2.0, 1.0)
+        for first in range(3):
+            diagonal[columns[first]] += lam * coefficients[first] * coefficients[first]
+            for second in range(first + 1, 3):
+                distance = columns[second] - columns[first]
+                contribution = lam * coefficients[first] * coefficients[second]
+                if distance == 1:
+                    off_one[columns[first]] += contribution
+                else:
+                    off_two[columns[first]] += contribution
+
+    # Bandweise Cholesky-Zerlegung L·Lᵀ = A (untere Bandbreite 2).
+    lower_diagonal = [0.0] * size
+    lower_one = [0.0] * size  # L[i, i-1]
+    lower_two = [0.0] * size  # L[i, i-2]
+    for index in range(size):
+        total = diagonal[index]
+        if index >= 1:
+            total -= lower_one[index] * lower_one[index]
+        if index >= 2:
+            total -= lower_two[index] * lower_two[index]
+        lower_diagonal[index] = math.sqrt(max(total, 0.0))
+        if lower_diagonal[index] == 0.0:
+            raise ValueError("HP-Filter: singuläre Bandmatrix")
+        if index + 1 < size:
+            value = off_one[index]
+            if index >= 1:
+                value -= lower_two[index + 1] * lower_one[index]
+            lower_one[index + 1] = value / lower_diagonal[index]
+        if index + 2 < size:
+            lower_two[index + 2] = off_two[index] / lower_diagonal[index]
+
+    forward = [0.0] * size
+    for index in range(size):
+        value = float(values[index])
+        if index >= 1:
+            value -= lower_one[index] * forward[index - 1]
+        if index >= 2:
+            value -= lower_two[index] * forward[index - 2]
+        forward[index] = value / lower_diagonal[index]
+
+    trend = [0.0] * size
+    for index in range(size - 1, -1, -1):
+        value = forward[index]
+        if index + 1 < size:
+            value -= lower_one[index + 1] * trend[index + 1]
+        if index + 2 < size:
+            value -= lower_two[index + 2] * trend[index + 2]
+        trend[index] = value / lower_diagonal[index]
+    return trend
+
+
+def one_sided_hp_gap(values: Sequence[float]) -> list[float | None]:
+    """Gap = Wert − einseitiger HP-Trend; vor dem Warm-up 40 Quartale ``None``.
+
+    Jeder Punkt benutzt ausschließlich seine eigene Vergangenheit; später angehängte
+    Werte können frühere Gaps nicht verändern (Lookahead-Wächter, TC-4.5).
+    """
+
+    gaps: list[float | None] = [None] * len(values)
+    for index in range(config.HP_FILTER_WARMUP_QUARTERS - 1, len(values)):
+        trend = _hp_trend(values[: index + 1])[-1]
+        gaps[index] = float(values[index]) - trend
+    return gaps
+
+
+# --- Cache-lesende Ausweise -------------------------------------------------
+
+
+@dataclass(frozen=True)
+class _Series:
+    """Eine sortierte Cache-Serie mit schnellem Zugriff auf den letzten Wert ≤ Stichtag."""
+
+    observations: tuple[cache.Observation, ...]
+    dates: tuple[date, ...]
+    values: tuple[float, ...]
+    by_date: Mapping[date, float]
+
+    @classmethod
+    def from_observations(cls, observations: Iterable[cache.Observation]) -> _Series:
+        ordered = tuple(sorted(observations, key=lambda observation: observation.date))
+        return cls(
+            observations=ordered,
+            dates=tuple(observation.date for observation in ordered),
+            values=tuple(observation.value for observation in ordered),
+            by_date={observation.date: observation.value for observation in ordered},
+        )
+
+    def at_or_before(self, target: date) -> cache.Observation | None:
+        index = bisect_right(self.dates, target) - 1
+        if index < 0:
+            return None
+        return self.observations[index]
+
+
+@dataclass(frozen=True)
+class _CountryData:
+    """Alle Indikator-Serien eines Landes plus die vorberechnete Gap-Reihe."""
+
+    series: Mapping[str, _Series]
+    gap: _Series | None
+
+
+def _load_series(cache_dir: Path, series_id: str, as_of: date) -> _Series:
+    observations = [
+        observation
+        for observation in cache.read_series_csv(cache.series_path(cache_dir, series_id))
+        if observation.date <= as_of
+    ]
+    return _Series.from_observations(observations)
+
+
+def _ratio_series(numerator: _Series, denominator: _Series) -> _Series:
+    points: list[cache.Observation] = []
+    for observation in numerator.observations:
+        base = denominator.by_date.get(observation.date)
+        if base is None or base == 0.0:
+            continue
+        points.append(cache.Observation(observation.date, observation.value / base * 100.0))
+    return _Series.from_observations(points)
+
+
+def _load_country(cache_dir: Path, country: str, as_of: date) -> _CountryData:
+    configured = config.COUNTRY_SERIES[country]
+    series: dict[str, _Series] = {}
+    for key, series_ids in configured.items():
+        if not series_ids:
+            continue
+        if key == config.KEY_MARGIN_DEBT and len(series_ids) == 2:
+            numerator = _load_series(cache_dir, series_ids[0], as_of)
+            denominator = _load_series(cache_dir, series_ids[1], as_of)
+            series[key] = _ratio_series(numerator, denominator)
+        else:
+            series[key] = _load_series(cache_dir, series_ids[0], as_of)
+
+    gap: _Series | None = None
+    credit = series.get(config.KEY_CREDIT_GAP)
+    if credit is not None and credit.observations:
+        gaps = one_sided_hp_gap(credit.values)
+        gap_points = [
+            cache.Observation(observation.date, gap_value)
+            for observation, gap_value in zip(credit.observations, gaps, strict=True)
+            if gap_value is not None
+        ]
+        gap = _Series.from_observations(gap_points)
+    return _CountryData(series=series, gap=gap)
+
+
+def _growth_change(series: _Series | None, latest: cache.Observation, years: int) -> float | None:
+    if series is None:
+        return None
+    try:
+        target = latest.date.replace(year=latest.date.year - years)
+    except ValueError:  # 29. Februar
+        target = date(latest.date.year - years, 3, 1)
+    base = series.by_date.get(target)
+    if base is None:
+        return None
+    return latest.value - base
+
+
+def _read_debt_growth(key: str, series: _Series | None, as_of: date) -> IndicatorReading:
+    latest = series.at_or_before(as_of) if series is not None else None
+    if latest is None:
+        return _reading(key, available=False, signal=False, note_de="nicht verfügbar")
+    change_3y = _growth_change(series, latest, 3)
+    change_5y = _growth_change(series, latest, 5)
+    available = change_3y is not None or change_5y is not None
+    if not available:
+        return _reading(
+            key,
+            available=False,
+            signal=False,
+            value=latest.value,
+            note_de="nicht verfügbar (zu kurze Historie)",
+        )
+    return _reading(
+        key,
+        available=True,
+        signal=is_growth_signal(change_3y, change_5y),
+        value=latest.value,
+        change_3y=change_3y,
+        change_5y=change_5y,
+    )
+
+
+def _readings_at(data: _CountryData, country: str, as_of: date) -> tuple[IndicatorReading, ...]:
+    configured = config.COUNTRY_SERIES[country]
+    readings: list[IndicatorReading] = []
+    for spec in config.INDICATOR_SPECS:
+        if not configured.get(spec.key):
+            readings.append(
+                _reading(spec.key, available=False, signal=False, note_de="nicht verfügbar")
+            )
+            continue
+
+        if spec.key == config.KEY_CREDIT_GAP:
+            gap = data.gap.at_or_before(as_of) if data.gap is not None else None
+            if gap is None:
+                readings.append(
+                    _reading(spec.key, available=False, signal=False, note_de="nicht verfügbar")
+                )
+            else:
+                readings.append(
+                    _reading(
+                        spec.key,
+                        available=True,
+                        signal=is_gap_signal(gap.value),
+                        value=gap.value,
+                    )
+                )
+        elif spec.key in (config.KEY_HOUSEHOLD_DEBT, config.KEY_CORPORATE_DEBT):
+            readings.append(_read_debt_growth(spec.key, data.series.get(spec.key), as_of))
+        elif spec.key == config.KEY_DEBT_SERVICE:
+            latest = data.series[spec.key].at_or_before(as_of)
+            if latest is None:
+                readings.append(
+                    _reading(spec.key, available=False, signal=False, note_de="nicht verfügbar")
+                )
+            else:
+                readings.append(
+                    _reading(
+                        spec.key,
+                        available=True,
+                        signal=is_dsr_signal(latest.value),
+                        value=latest.value,
+                    )
+                )
+        elif spec.key == config.KEY_MARGIN_DEBT:
+            latest = data.series[spec.key].at_or_before(as_of)
+            if latest is None:
+                readings.append(
+                    _reading(spec.key, available=False, signal=False, note_de="nicht verfügbar")
+                )
+            else:
+                readings.append(
+                    _reading(
+                        spec.key,
+                        available=True,
+                        signal=is_margin_signal(latest.value),
+                        value=latest.value,
+                    )
+                )
+        elif spec.key == config.KEY_YIELD_CURVE:
+            latest = data.series[spec.key].at_or_before(as_of)
+            if latest is None:
+                readings.append(
+                    _reading(spec.key, available=False, signal=False, note_de="nicht verfügbar")
+                )
+            else:
+                readings.append(
+                    _reading(
+                        spec.key,
+                        available=True,
+                        signal=is_yield_signal(latest.value),
+                        value=latest.value,
+                    )
+                )
+        elif spec.key == config.KEY_BANK_FAILURES:
+            latest = data.series[spec.key].at_or_before(as_of)
+            if latest is None:
+                readings.append(
+                    _reading(spec.key, available=False, signal=False, note_de="nicht verfügbar")
+                )
+            else:
+                flagged = is_bank_failure_event(latest.value)
+                readings.append(
+                    _reading(
+                        spec.key,
+                        available=True,
+                        signal=flagged,
+                        value=latest.value,
+                        note_de="Umverteilung im Gang" if flagged else None,
+                    )
+                )
+        else:  # pragma: no cover - config und Ausweis sind absichtlich deckungsgleich
+            raise AssertionError(f"unbekannter Indikator {spec.key}")
+    return tuple(readings)
+
+
+def _history_start(data: _CountryData) -> date | None:
+    starts: list[date] = []
+    for key, series in data.series.items():
+        spec = config.INDICATOR_BY_KEY[key]
+        if spec.family == config.FAMILY_DEBT and series.observations:
+            starts.append(series.observations[0].date)
+    return min(starts) if starts else None
+
+
+def _month_ends(start: date, end: date) -> list[date]:
+    points: list[date] = []
+    year, month = start.year, start.month
+    while True:
+        day = calendar.monthrange(year, month)[1]
+        month_end = date(year, month, day)
+        if month_end > end:
+            break
+        points.append(month_end)
+        if month == 12:
+            year, month = year + 1, 1
+        else:
+            month += 1
+    if end >= start and (not points or points[-1] != end):
+        points.append(end)
+    return points
+
+
+@dataclass(frozen=True)
+class CountryHistory:
+    """Aktueller Ausweis eines Landes und seine monatliche SDI-Historie."""
+
+    country: str
+    as_of: date
+    current: tuple[IndicatorReading, ...]
+    monthly: tuple[tuple[date, tuple[IndicatorReading, ...]], ...]
+
+
+def country_history(cache_dir: Path, country: str, as_of: date) -> CountryHistory:
+    """Alle Indikatoren eines Landes zum Stichtag plus monatliche Ausweise davor."""
+
+    data = _load_country(cache_dir, country, as_of)
+    current = _readings_at(data, country, as_of)
+    start = _history_start(data)
+    monthly: list[tuple[date, tuple[IndicatorReading, ...]]] = []
+    if start is not None and start <= as_of:
+        for point in _month_ends(start, as_of):
+            monthly.append((point, _readings_at(data, country, point)))
+    return CountryHistory(
+        country=country,
+        as_of=as_of,
+        current=current,
+        monthly=tuple(monthly),
+    )
+
+
+__all__ = [
+    "CountryHistory",
+    "IndicatorReading",
+    "country_history",
+    "is_bank_failure_event",
+    "is_dsr_signal",
+    "is_gap_signal",
+    "is_growth_signal",
+    "is_margin_signal",
+    "is_yield_signal",
+    "one_sided_hp_gap",
+]

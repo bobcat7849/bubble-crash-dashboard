@@ -1,9 +1,10 @@
-"""Konfigurierte Datenreihen und Abruf-Konstanten (design.md § 3, § 8, D-02, D-05, D-07).
+"""Konfigurierte Datenreihen, Abruf- und Methodik-Konstanten (design.md § 3, § 5, § 8).
 
 Jede Konstante, die die Methodik-Seite oder den Abruf steuert, lebt hier: Serien mit
 ihrer dokumentierten Verfügbarkeitsgrenze, die Endpunkte, die Retry-Regel der
-keyless-Degrad-Stufe und die gepinnten Markt-Spans. Schwellen, Gewichte und die
-Krisenliste folgen mit #1.3/#1.4.
+keyless-Degrad-Stufe, die gepinnten Markt-Spans sowie die thesenfesten SDI-Gewichte,
+absoluten Literatur-Schwellen, Gefahrenstufen und die Länder-Indikator-Zuordnung
+(#1.3, OQ-003/OQ-004). Die Krisenliste folgt mit #1.4.
 """
 
 from __future__ import annotations
@@ -113,6 +114,144 @@ SERIES: tuple[Series, ...] = (
 )
 
 SERIES_BY_ID: dict[str, Series] = {series.id: series for series in SERIES}
+
+# --- Indikatoren und SDI (design.md § 5, D-07–D-09; OQ-003/OQ-004-Antworten) ---
+
+# Credit-to-GDP-Gap: einseitiger HP-Filter, λ = 1600 (Quartal), Warm-up 40 Quartale (D-07).
+HP_FILTER_LAMBDA = 1600.0
+HP_FILTER_WARMUP_QUARTERS = 40
+
+# Absolute Literatur-Schwellen, hier final gepinnt (TC-4.10, D-09). Keine Kalibrierung.
+GAP_SIGNAL_THRESHOLD_PP = 10.0  # BIS-Frühwarn-Referenz
+DEBT_GROWTH_3Y_THRESHOLD_PP = 10.0  # Boom-Screen-Größenordnung der BIS-Gap-Skala
+DEBT_GROWTH_5Y_THRESHOLD_PP = 15.0  # Boom-Screen-Größenordnung der BIS-Gap-Skala
+DSR_SIGNAL_THRESHOLD_PERCENT = 14.0  # Niveau vor 2008 (Fed-DSR-Release)
+MARGIN_SIGNAL_THRESHOLD_PERCENT = 2.0  # Boom-Bereiche 2000/2007 (Z.1-Serie)
+YIELD_INVERSION_THRESHOLD_PP = 0.0  # Konvention; nur bestätigend (FR-011)
+BANK_FAILURE_EVENT_THRESHOLD_PER_YEAR = 10  # > 10/Jahr = „Umverteilung im Gang" (D-10)
+
+# Thesenfeste SDI-Gewichte (OQ-003, D-08). Die Schulden-/Kreditfamilie trägt immer 0,80;
+# die Yield Curve ist reines Bestätigungs-Overlay mit 0,20 und wird nie hochskaliert.
+FAMILY_DEBT = "Schulden/Kredit"
+FAMILY_CONFIRMATION = "Bestätigung"
+FAMILY_OBSERVATION = "Beobachtung"
+SDI_DEBT_FAMILY_WEIGHT = 0.80
+SDI_CONFIRMATION_WEIGHT = 0.20
+
+KEY_CREDIT_GAP = "credit_gap"
+KEY_HOUSEHOLD_DEBT = "household_debt"
+KEY_CORPORATE_DEBT = "corporate_debt"
+KEY_DEBT_SERVICE = "debt_service"
+KEY_MARGIN_DEBT = "margin_debt"
+KEY_YIELD_CURVE = "yield_curve"
+KEY_BANK_FAILURES = "bank_failures"
+
+
+@dataclass(frozen=True)
+class IndicatorSpec:
+    """Ein Methodik-Indikator: Gewicht, Familie, Schwelle und Herkunft (design.md § 5)."""
+
+    key: str
+    title_de: str
+    family: str
+    weight: float
+    threshold_de: str
+    source_de: str
+
+
+INDICATOR_SPECS: tuple[IndicatorSpec, ...] = (
+    IndicatorSpec(
+        KEY_CREDIT_GAP,
+        "Credit-to-GDP-Gap",
+        FAMILY_DEBT,
+        0.30,
+        "> 10 pp",
+        "BIS-Frühwarn-Referenz (design.md § 5, D-09)",
+    ),
+    IndicatorSpec(
+        KEY_HOUSEHOLD_DEBT,
+        "Haushaltsschuldenquote (3 J/5 J)",
+        FAMILY_DEBT,
+        0.15,
+        "3-J-Anstieg > 10 pp oder 5-J-Anstieg > 15 pp",
+        "Boom-Screen-Größenordnung der BIS-Gap-Skala (design.md § 5, D-09)",
+    ),
+    IndicatorSpec(
+        KEY_CORPORATE_DEBT,
+        "Unternehmensschuldenquote (3 J/5 J)",
+        FAMILY_DEBT,
+        0.15,
+        "3-J-Anstieg > 10 pp oder 5-J-Anstieg > 15 pp",
+        "Boom-Screen-Größenordnung der BIS-Gap-Skala (design.md § 5, D-09)",
+    ),
+    IndicatorSpec(
+        KEY_DEBT_SERVICE,
+        "Debt-Service-Ratio",
+        FAMILY_DEBT,
+        0.10,
+        "> 14 %",
+        "Fed-DSR-Release; Niveau vor 2008 (design.md § 5, D-09)",
+    ),
+    IndicatorSpec(
+        KEY_MARGIN_DEBT,
+        "Margin Debt / Marktkapitalisierung",
+        FAMILY_DEBT,
+        0.10,
+        "> 2,0 %",
+        "Z.1-Serie; Boom-Bereiche 2000/2007 (design.md § 5, D-09)",
+    ),
+    IndicatorSpec(
+        KEY_YIELD_CURVE,
+        "Yield Curve (10y−3m)",
+        FAMILY_CONFIRMATION,
+        0.20,
+        "≤ 0 pp (Inversion)",
+        "Konvention; nur bestätigend (design.md § 5, FR-011)",
+    ),
+    IndicatorSpec(
+        KEY_BANK_FAILURES,
+        "Bankausfälle USA (Beobachtung)",
+        FAMILY_OBSERVATION,
+        0.00,
+        '> 10/Jahr = „Umverteilung im Gang"',
+        "FDIC via FRED; beobachten statt warnen (design.md § 5, D-10)",
+    ),
+)
+
+INDICATOR_BY_KEY: dict[str, IndicatorSpec] = {spec.key: spec for spec in INDICATOR_SPECS}
+
+# Gefahrenstufen [0,25) grün, [25,50) gelb, [50,75) orange, [75,100] rot (design.md § 5).
+STAGE_GREEN = "grün"
+STAGE_YELLOW = "gelb"
+STAGE_ORANGE = "orange"
+STAGE_RED = "rot"
+STAGE_ORDER: tuple[str, ...] = (STAGE_GREEN, STAGE_YELLOW, STAGE_ORANGE, STAGE_RED)
+# Obere Kanten der ersten drei Stufen (exklusiv); die vierte Stufe ist nach oben offen.
+# Die Methodik-Seite rendert dieselben Grenzen (#1.5, D-14).
+STAGE_BOUNDS: tuple[float, ...] = (25.0, 50.0, 75.0)
+
+# Indikator-Serien je Land (design.md § 3, § 5); leere Tupel = „nicht verfügbar".
+COUNTRY_SERIES: dict[str, dict[str, tuple[str, ...]]] = {
+    "USA": {
+        KEY_CREDIT_GAP: ("QUSPAM770A",),
+        KEY_HOUSEHOLD_DEBT: ("QUSHAM770A",),
+        KEY_CORPORATE_DEBT: ("QUSNAM770A",),
+        KEY_DEBT_SERVICE: ("TDSP",),
+        KEY_MARGIN_DEBT: ("BOGZ1FL663067003Q", "NCBEILQ027S"),
+        KEY_YIELD_CURVE: ("T10Y3M",),
+        KEY_BANK_FAILURES: ("BNKTTLA641N",),
+    },
+    "Japan": {
+        KEY_CREDIT_GAP: ("CRDQJPANUBIS",),
+        KEY_HOUSEHOLD_DEBT: ("QJPHAM770A",),
+        KEY_CORPORATE_DEBT: ("QJPNAM770A",),
+        KEY_DEBT_SERVICE: (),
+        KEY_MARGIN_DEBT: (),
+        KEY_YIELD_CURVE: (),
+        KEY_BANK_FAILURES: (),
+    },
+}
+COUNTRIES: tuple[str, ...] = tuple(COUNTRY_SERIES)
 
 # --- Abruf-Konstanten (design.md D-02, D-05, § 3, C-005) --------------------
 
