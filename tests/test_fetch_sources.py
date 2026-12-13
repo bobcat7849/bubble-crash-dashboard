@@ -21,6 +21,7 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 
 from core import cache, config, fetch_fred, fetch_market, source_ladder
+from scripts import update_dashboard
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 FRED_DIR = REPO_ROOT / "tests" / "fixtures" / "fred"
@@ -439,3 +440,88 @@ def test_tc_5_11_meta_entry_json_is_readable(tmp_path: Path) -> None:
 
     document = json.loads((cache_dir / "meta.json").read_text(encoding="utf-8"))
     assert document["series"]["GDP"]["status"] == source_ladder.MISSING
+
+
+# --- Review-Suggestion #1.2: Totalausfall und Exit-1-Zuordnung ---------------
+
+
+def test_fetch_report_all_missing_when_every_series_is_rejected(tmp_path: Path) -> None:
+    cache_dir = tmp_path / "cache"
+    fred = FakeTransport(lambda url, timeout: fetch_fred.HttpResponse(403, ""))
+
+    report = _refresh(cache_dir, series=(GDP, TDSP), environ={}, fred=fred)
+
+    assert report.all_missing is True
+    assert len(report.gaps) == 2
+    assert {gap.series_id for gap in report.gaps} == {"GDP", "TDSP"}
+
+
+def test_fetch_report_not_all_missing_when_one_series_survives(tmp_path: Path) -> None:
+    cache_dir = tmp_path / "cache"
+
+    def handler(url: str, timeout: float) -> fetch_fred.HttpResponse:
+        if _series_id(url) == "GDP":
+            return _ok(_fredgraph_body("GDP"))
+        return fetch_fred.HttpResponse(403, "")
+
+    report = _refresh(cache_dir, series=(GDP, TDSP), environ={}, fred=FakeTransport(handler))
+
+    assert report.all_missing is False
+    assert [gap.series_id for gap in report.gaps] == ["TDSP"]
+
+
+def _report_for_exit(status: str) -> source_ladder.FetchReport:
+    """Ein einzelner Serienreport für die In-Process-Prüfung der Exit-Zuordnung."""
+
+    file_name = "GDP.csv" if status == source_ladder.FRESH else None
+    entry = cache.series_entry(
+        series_id="GDP",
+        title=GDP.title,
+        source=config.SOURCE_FRED_KEYLESS,
+        url=config.FRED_GRAPHG_CSV_URL,
+        mode=config.MODE_KEYLESS,
+        status=status,
+        fetched_at="2025-01-01T00:00:00",
+        period_start=GDP.start,
+        period_end=AS_OF,
+        file_name=file_name,
+    )
+    observation_date = date(2025, 1, 1) if status == source_ladder.FRESH else None
+    return source_ladder.FetchReport(
+        (
+            source_ladder.SeriesReport(
+                series_id="GDP",
+                status=status,
+                observation_date=observation_date,
+                note_de=None,
+                entry=entry,
+            ),
+        ),
+        config.MODE_KEYLESS,
+    )
+
+
+def test_update_dashboard_exit_1_on_total_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    report = _report_for_exit(source_ladder.MISSING)
+    monkeypatch.setattr(source_ladder, "refresh_cache", lambda *args, **kwargs: report)
+
+    code = update_dashboard.main(
+        ["--refresh", "--from-cache", str(tmp_path / "cache"), "--as-of", AS_OF.isoformat()]
+    )
+
+    assert code == 1
+
+
+def test_update_dashboard_exit_0_when_one_series_survives(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    report = _report_for_exit(source_ladder.FRESH)
+    monkeypatch.setattr(source_ladder, "refresh_cache", lambda *args, **kwargs: report)
+
+    code = update_dashboard.main(
+        ["--refresh", "--from-cache", str(tmp_path / "cache"), "--as-of", AS_OF.isoformat()]
+    )
+
+    assert code == 0
