@@ -1,0 +1,37 @@
+# Glossar
+
+| Term | Definition | Avoid |
+|---|---|---|
+| Betreiber | Führt die Update-Skripte aus und veröffentlicht das Dashboard auf GitHub Pages. | |
+| Analyst | Prüft Indikatoren, Backtest und Falsifikationsbericht im Detail. | |
+| Leser | Ruft das veröffentlichte Dashboard ab, ohne Zugriff auf Skripte oder Rohdaten. | |
+| Schuldenumverteilungs-These | „Jede Wirtschafts- und Börsenblase endet mit einer Umverteilung von Schulden. Schulden können nicht mehr beglichen werden und Banken gehen bankrott." — wörtlich vom Auftraggeber; das System prüft sie empirisch. | |
+| Schuldenumverteilung | Verlagerung nicht mehr tragbarer Verluste und Ausfallrisiken zwischen Schuldnern, Gläubigern, Banken und Staat — durch Ausfall, Bailout oder Verstaatlichung; laut These das Ende jeder Blase. | Vermögensumverteilung |
+| Bailout | Rettung eines Schuldners oder einer Bank durch Dritte (meist Staat oder Zentralbank), die die Verluste ganz oder teilweise übernimmt. | Rettungsschirm |
+| Distress | Zustand, in dem der Schuldendienst nicht mehr sicher tragbar ist; Vorstufe von Ausfall oder Bailout. | |
+| Credit-to-GDP-Gap | Kreditbestand des privaten nichtfinanziellen Sektors in % des BIP, bereinigt um seinen langfristigen Trend (HP-Filter); BIS-Methodik, lokal berechnet (C-002). | Kreditlücke |
+| HP-Filter | Glättungsverfahren zur Trendschätzung einer Zeitreihe; Parameter werden zentral dokumentiert. | |
+| Haushaltsschuldenquote | Schuldenstand der Haushalte in % des BIP; Wachstumsraten (3 und 5 Jahre) messen die Kreditausweitung. | |
+| Unternehmensschuldenquote | Schuldenstand der nichtfinanziellen Unternehmen in % des BIP; Wachstumsraten (3 und 5 Jahre) messen die Kreditausweitung. | |
+| Debt-Service-Ratio | Zins- und Tilgungszahlungen eines Sektors in % seines Einkommens. | Schuldendienstquote |
+| Margin Debt | Kredite, die Wertpapierkunden bei Brokern gegen Depotwerte aufnehmen. | |
+| Marktkapitalisierung | Börsenwert aller notierten Aktien eines Marktes; Referenzgröße für Margin Debt (FR-009). | |
+| Bankausfall | Schließung oder regulatorische Übernahme einer Bank; hier: jährliche Anzahl, USA (FDIC via FRED, C-004). | |
+| Yield Curve | Zinsstrukturkurve; Inversion (langfristiger Satz unter dem kurzfristigen, z. B. 10y−3m ≤ 0) wirkt im System nur bestätigend (FR-011). | Zinskurve |
+| Drawdown | Rückgang eines Referenzindex von seinem bisherigen Höchststand, in Prozent. | |
+| Crash-Window | Zeitraum um den Ausbruch einer Referenzkrise; operationalisiert als Drawdown ≥ X % innerhalb von Y Monaten (X, Y: OQ-002). | Crash-Zeitraum |
+| Referenzkrise | Dokumentierte Krise des Backtests: 1987, Japan 1990, Dotcom 2000, 2008, COVID 2020; 2022 offen (OQ-007); 1929 ausgenommen. | Testkrise |
+| Referenzindex | Für Drawdown und Crash-Window herangezogener Aktienindex (z. B. S&P 500, NASDAQ Composite, Nikkei 225). | |
+| Signal | Ein Indikator überschreitet seine dokumentierte Schwelle (OQ-004). | |
+| Composite-Score | Gewichtete Zusammenfassung der verfügbaren Indikatoren je Land (Gewichte: OQ-003); unvollständige Indikatorbasis wird gekennzeichnet, nie still grün bewertet — mindestens ein Schulden-/Kreditindikator erforderlich, sonst kein Wert (FR-011). | Gefahrenscore |
+| Gefahrenstatus | Stufe des Landes aus grün, gelb, orange, rot, abgeleitet aus Composite-Score und dokumentierten Schwellen (FR-017). | Ampel |
+| Alarmlogik | Die Regeln, die aus Indikator-Schwellen den Gefahrenstatus je Land ableiten. | |
+| Lead Time | Monate zwischen erstem Signal und Beginn des zugehörigen Crash-Window. | Vorlauf |
+| Fehlalarm | Signal, dem innerhalb der Frist (OQ-002) kein Crash-Window folgt. | False Positive |
+| Auslassung | Referenzkrise, deren Crash-Window kein Signal vorausging. | False Negative |
+| Precision | Anteil der Signale, auf die ein Crash-Window folgt. | Trefferquote |
+| Recall | Anteil der Referenzkrisen, deren Crash-Window ein Signal vorausging. | |
+| BIS | Bank für internationalen Zahlungsausgleich; Ursprung der Credit-Gap-Methodik, dessen Kreditdaten FRED teils spiegelt (C-002). | |
+| FRED | Federal Reserve Economic Data, freies Datenarchiv der St. Louis Fed; Abruf primär über die offizielle REST-API mit kostenlosem Key, ohne Key degradiert auf den CSV-Endpunkt (C-001). | |
+| Stooq | Freie Börsendatenplattform; CSV-Download mindestens seit 2026-12 hinter Anti-Bot-Wand und teils API-Key-Pflicht (C-005, OQ-009); Quelle der Referenzindex-Kurse neben Yahoo Finance (FR-001). | |
+| Yahoo Finance | Marktdatenquelle über einen inoffiziellen, keylosen Chart-Endpunkt (C-005); je Verfügbarkeit primäre Quelle oder Fallback der Referenzindex-Kurse (FR-001, OQ-009). | |

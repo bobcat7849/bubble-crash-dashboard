@@ -1,0 +1,15 @@
+# Lokaler Rohdaten-Cache — nie committen (design.md D-03/§ 8, FR-003, NFR-006)
+cache/
+
+# Lokale Builds und Umgebungen
+.venv/
+site/
+build/
+dist/
+*.egg-info/
+
+# Python-Artefakte
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
