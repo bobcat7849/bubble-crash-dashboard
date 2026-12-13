@@ -13,10 +13,8 @@ ist ein **eigenes Repo**, kein zweites Dashboard in market-signals (Nutzerentsch
 Composite-Indikator **Schuldendruck-Index (SDI)** — benennt genau, was die Gewichte kodieren
 (Schuldenaufbau als Druck vor der Umverteilung); weicht glossar-gemäß „Gefahrenscore" aus.
 
-**Spezifikations-Flagge (eine Zeile):** Der Wortlaut von FR-002/C-001 („keyloser CSV-Endpunkt") widerspricht
-der gelösten OQ-001-Antwort (Key-Betrieb); Re-Pin-Vorschlag liegt dem Orchestrator vor, hier NICHT angewendet.
-Alle übrigen OQ-Antworten sind Werte-Pins, die die Spezifikation ausdrücklich an die Design-Zeit delegiert
-(FR-013 → OQ-002, FR-012 → OQ-003, FR-014 → OQ-004) — dafür gilt: keine Anforderung geändert.
+Die Antworten zu OQ-002/OQ-003/OQ-004 sind Werte-Pins, die die Spezifikation ausdrücklich an die
+Design-Zeit delegiert (FR-013, FR-012, FR-014) — dafür gilt: keine Anforderung geändert.
 
 ## 1. Problem
 
@@ -335,7 +333,7 @@ und in ein Kontextfenster passend. Vorgeschlagene Issue-Titel `[<n>.<k>]` gemä�
 | FR-018 Dashboard | D-14, Ticket 5 |
 | FR-019 Deploy | D-12, § 7 |
 | NFR-001–NFR-006 | D-15; § 2 Budget; § 9 Canary; § 7; D-12/D-03 |
-| C-001–C-008 | D-02 (C-001 Wortlaut-Flagge); § 3/D-07 (C-002); § 3/§ 6 (C-003); D-10/§ 3 (C-004); D-05 (C-005); § 6.7 (C-006); § 3 (C-007); D-12/§ 7 (C-008) |
+| C-001–C-008 | D-02 (C-001, Re-Pin 2026-12-13); § 3/D-07 (C-002); § 3/§ 6 (C-003); D-10/§ 3 (C-004); D-05 (C-005); § 6.7 (C-006); § 3 (C-007); D-12/§ 7 (C-008) |
 
 ## 12. Offene Design-Risiken
 
@@ -351,9 +349,6 @@ und in ein Kontextfenster passend. Vorgeschlagene Issue-Titel `[<n>.<k>]` gemä�
   bis zur Ticket-3-Verifikation vorläufig — dann Konstante mit dokumentierter Herkunft.
 - **Revidierte Daten (C-006):** Backtest auf revidierten Endständen überschätzt die Prognosekraft
   womöglich — als Limitation fix ausgewiesen; keine Echtzeit-Vintage in freien Quellen verfügbar.
-- **FR-002/C-001 Wortlaut:** widerspricht der gelösten OQ-001-Antwort (Key-Betrieb); Re-Pin der
-  Stufe 1 ausstehend — bis dahin ist die Anforderungen-Seite in diesem Punkt überholt, die
-  OQ-Antwort ist maßgeblich.
 - **Offene, nicht-blockierende OQs:** OQ-006 Länderliste (Annahme USA/Japan — config-seitig
   erweiterbar), OQ-007 2022 (Config-Flag, Default an), OQ-008 Snapshot-Takt (monatliche Commits
   erfüllen „höchstens wöchentlich"), OQ-005 Bankausfälle US-only (D-10 folgt der Annahme).

@@ -10,7 +10,7 @@ Das System prüft diese These empirisch und macht sie zum Frühwarnsystem: Es le
 
 - **Scope:** global, 1970 bis heute. Referenzkrisen, soweit die Datenlage es erlaubt: Oktoberkrach 1987, Japan 1990, Dotcom 2000, Finanzkrise 2008, COVID 2020; 2022 optional (OQ-007). 1929 ausgenommen (Datenlage).
 - **Deliverable:** statische `dashboard.html` (Hauskonvention: eine Datei, aktualisiert von Python-Skripten unter `scripts/`, Kernlogik unter `core/`, `engines/`, `generators/`), veröffentlicht auf GitHub Pages; das Dashboard lädt clientseitig die committete `data/dashboard_data.json` (FR-018, FR-019, C-008).
-- **Datenquellen:** nur freie Quellen ohne API-Key-Pflicht — FRED (Schulden-, Kredit-, Zinsdaten, Bankausfälle), Stooq (Marktdaten), Yahoo Finance (Ergänzung); Einschränkungen: C-001–C-007.
+- **Datenquellen:** nur freie Quellen — FRED (Schulden-, Kredit-, Zinsdaten, Bankausfälle; mit kostenlosem API-Key als bewusste Ausnahme, Nutzerentscheidung 2026-12-13), Stooq (Marktdaten, keyless), Yahoo Finance (Ergänzung, keyless); Einschränkungen: C-001–C-007.
 - **Prüfungsstil:** ehrlich falsifizieren (FR-016).
 
 „Global" heißt: jedes Land, für das die freien Quellen die Indikatoren tragen. Startliste: USA und Japan (OQ-006). Rollen: Betreiber (führt Skripte aus, veröffentlicht), Analyst (prüft Indikatoren und Backtest), Leser (liest das veröffentlichte Dashboard).

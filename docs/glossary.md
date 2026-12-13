@@ -23,7 +23,7 @@
 | Referenzkrise | Dokumentierte Krise des Backtests: 1987, Japan 1990, Dotcom 2000, 2008, COVID 2020; 2022 offen (OQ-007); 1929 ausgenommen. | Testkrise |
 | Referenzindex | Für Drawdown und Crash-Window herangezogener Aktienindex (z. B. S&P 500, NASDAQ Composite, Nikkei 225). | |
 | Signal | Ein Indikator überschreitet seine dokumentierte Schwelle (OQ-004). | |
-| Composite-Score | Gewichtete Zusammenfassung der verfügbaren Indikatoren je Land (Gewichte: OQ-003); unvollständige Indikatorbasis wird gekennzeichnet, nie still grün bewertet — mindestens ein Schulden-/Kreditindikator erforderlich, sonst kein Wert (FR-011). | Gefahrenscore |
+| Composite-Score | Gewichtete Zusammenfassung der verfügbaren Indikatoren je Land (Gewichte: OQ-003); unvollständige Indikatorbasis wird gekennzeichnet, nie still grün bewertet — mindestens ein Schulden-/Kreditindikator erforderlich, sonst kein Wert (FR-012). | Gefahrenscore |
 | Schuldendruck-Index (SDI) | Produktname des Composite-Score im System (FR-012, OQ-003, design.md § 5): thesenfest gewichtete Schuldendruck-Messzahl je Land; mindestens ein Schulden-/Kreditindikator erforderlich, sonst „nicht verfügbar", die Yield Curve wirkt nie allein (FR-011). | |
 | Gefahrenstatus | Stufe des Landes aus grün, gelb, orange, rot, abgeleitet aus Composite-Score und dokumentierten Schwellen (FR-017). | Ampel |
 | Alarmlogik | Die Regeln, die aus Indikator-Schwellen den Gefahrenstatus je Land ableiten. | |
