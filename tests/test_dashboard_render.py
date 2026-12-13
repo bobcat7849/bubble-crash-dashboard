@@ -215,7 +215,19 @@ def test_tc_3_3_single_file_html_has_inline_css_and_relative_paths(
     assert "<style>" in html
     assert re.search(r"<link[^>]+rel=[\"']stylesheet", html, re.IGNORECASE) is None
     assert re.search(r"(?:src|href)=[\"']https?://", html, re.IGNORECASE) is None
-    assert re.search(r"(?:src|href)=[\"']/", html) is None
+    # Fleet-Feedback-Standard (Präzedenz market-signals TC-2.12/TC-2.34): genau
+    # eine Injektionszeile lädt /feedback.js vom User-Domain-Root. Diese Zeile ist
+    # die ausdrückliche Ausnahme von der Single-File-Regel; alle übrigen src/href
+    # bleiben relativ.
+    feedback_line = (
+        '<script src="/feedback.js" data-bob-page="Schuldendruck-Index" defer></script>'
+    )
+    assert html.count('src="/feedback.js"') == 1
+    assert html.count(feedback_line) == 1
+    assert html.count("feedback.js") == 1
+    assert re.search(re.escape(feedback_line) + r"\s*</body>", html)
+    without_feedback = html.replace(feedback_line, "")
+    assert re.search(r"(?:src|href)=[\"']/", without_feedback) is None
     assert "data/dashboard_data.json" in html
     assert "<script>" in html
 
