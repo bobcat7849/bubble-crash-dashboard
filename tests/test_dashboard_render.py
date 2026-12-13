@@ -33,7 +33,7 @@ FETCHED_AT = "2026-12-01T05:00:00+00:00"
 
 CORE_SERIES: dict[str, str] = {
     "credit_us": "QUSPAM770A",
-    "credit_jp": "CRDQJPANUBIS",
+    "credit_jp": "QJPPAM770A",
     "household_us": "QUSHAM770A",
     "corp_us": "QUSNAM770A",
     "tdsp_us": "TDSP",
@@ -219,9 +219,7 @@ def test_tc_3_3_single_file_html_has_inline_css_and_relative_paths(
     # eine Injektionszeile lädt /feedback.js vom User-Domain-Root. Diese Zeile ist
     # die ausdrückliche Ausnahme von der Single-File-Regel; alle übrigen src/href
     # bleiben relativ.
-    feedback_line = (
-        '<script src="/feedback.js" data-bob-page="Schuldendruck-Index" defer></script>'
-    )
+    feedback_line = '<script src="/feedback.js" data-bob-page="Schuldendruck-Index" defer></script>'
     assert html.count('src="/feedback.js"') == 1
     assert html.count(feedback_line) == 1
     assert html.count("feedback.js") == 1

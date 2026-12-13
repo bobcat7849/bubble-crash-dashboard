@@ -56,9 +56,9 @@ dieses Systems (§ 9); der Backtest liest ausschließlich Cache-Daten (NFR-003).
 | Indikator | Quelle / Serie | Frequenz | Verfügbar ab | Status |
 |---|---|---|---|---|
 | Credit-Gap US | BIS via FRED (Release 325), adjusted for Breaks | Quartal | Q4 1945 | verifiziert (Release-Seite) |
-| Credit-Gap JP | BIS via FRED **unadjusted** `CRDQJPAPUBIS` / `CRDQJPANUBIS` | Quartal | Q4 1964 | verifiziert (Tag-Seiten); adjusted-Varianten beginnen erst ~1997 — deshalb unadjusted mit Breaks-Ausweis (Schlüsselfund für Japan 1990, C-003) |
+| Credit-Gap JP | BIS via FRED `QJPPAM770A` („Adjusted for Breaks, for Japan", Einheit Percentage of GDP) | Quartal | Q4 1964 | live verifiziert 2026-12-13; deckt Japan 1990 (C-003) |
 | Haushalts-/Unternehmensquote | BIS via FRED, %-of-GDP-Varianten je Land | Quartal | US 1945 / JP 1964 | Serienfamilie verifiziert; exakte IDs je Sektor/Land: Ticket 2 live verifizieren |
-| DSR US | FRED `TDSP` (Haushalts-DSR, Fed-Release) | Quartal | 1980-Q1 | verifiziert |
+| DSR US | FRED `TDSP` (Haushalts-DSR, Fed-Release) | Quartal | 2005-Q1 | live verifiziert 2026-12-13: Realbeginn 2005-Q1, ältere Stände nur als ALFRED-Vintages; DSR vor 2005 „nicht verfügbar" → 1987/1990/2000 ohne DSR; 14-%-Schwelle unverändert |
 | Margin Debt US | FRED `BOGZ1FL663067003Q` (Z.1, Brokers Margin-Receivables); Marktkap `NCBEILQ027S` (im Schwester-Repo verifiziert, 1945-Q4+) | Quartal | ~ab Z.1-Historie | Proxy-Serie verifiziert; Grobheit per C-007 ausgewiesen |
 | Bankausfälle US | FRED `BNKTTLA641N` (FDIC Failures and Assistance Transactions) | Jährlich | 1934 | verifiziert |
 | Yield US | `T10Y3M` (ab 1982-04), `T10Y2Y` (ab 1976-06) | Täglich | s. Spalte | verifiziert (T10Y3M auch im Schwester-Repo) |
@@ -113,9 +113,9 @@ Kunde ich nie: der Cache wird nie committet; veröffentlicht werden nur `dashboa
   Inflations-/Zinsschock, kein Schuldenereignis im Sinne der These).
 - **D-07 BIS-Methodik lokal (C-002):** Credit-to-GDP-Gap = Kredit/BIP abzüglich einseitigem
   HP-Trend (λ = 1600, Quartal), Warm-up 40 Quartale; einseitig = kein Lookahead (NFR-003/§ 9 Canary).
-  US: Gap ab ~1956, JP: ab ~1974 — beide decken alle Referenzkrisen. Japan nutzt unadjusted-Serien
-  mit dokumentierten Breaks (§ 3). Trade-off: leichte Abweichung von BIS-Publikationsgaps; dokumentiert
-  in der Methodik-Sektion.
+  US: Gap ab ~1956, JP: ab ~1974 — beide decken alle Referenzkrisen. Japan rechnet auf der adjusted
+  %-BIP-Serie `QJPPAM770A` (Live-Verifikation 2026-12-13, § 3). Trade-off: leichte Abweichung von
+  BIS-Publikationsgaps; dokumentiert in der Methodik-Sektion.
 - **D-08 SDI thesenfest (OQ-003-Antwort, FR-012/FR-017):** Gewichte direkt aus der These —
   Schulden-/Kreditfamilie 0,80, Bestätigung 0,20 (Tabelle § 5), zentral dokumentiert, NIE am
   Backtest kalibriert. Fehlende Indikatoren: Renormierung nur innerhalb der Schulden-Familie —
@@ -342,9 +342,10 @@ und in ein Kontextfenster passend. Vorgeschlagene Issue-Titel `[<n>.<k>]` gemä�
   Design nimmt die OQ-009-Annahme (Yahoo primär); der erste Live-Lauf (Ticket 6) entscheidet
   endgültig. Fallback-Kette endet ehrlich bei „nicht verfügbar" — Drawdown-Windows blieben dann
   ausstehend und würden als Lücke ausgewiesen.
-- **Abdeckung vor 1990 (C-003):** Entschärft durch den Fund der unadjusted-BIS-Serien ab Q4 1964
-  (Japan) — aber: TDSP (DSR) erst ab 1980, T10Y3M ab 1982, Margin-Proxy-Zeitraum offen → Japan 1990
-  und 1987 laufen mit reduzierter, ausgewiesener Indikatorzahl; exakte Spans verifiziert Ticket 2/6.
+- **Datenlimitation Abdeckung vor 1990 (C-003; Live-Verifikation 2026-12-13):** Japan-Kredit ab
+  Q4 1964 als adjusted %-BIP-Serie verifiziert; TDSP (DSR) beginnt real erst 2005-Q1 → DSR vor 2005
+  „nicht verfügbar", 1987/1990/2000 laufen ohne DSR; T10Y3M ab 1982; Margin-Proxy-Span offen → die
+  frühen Episoden laufen mit reduzierter, ausgewiesener Indikatorzahl.
 - **Margin-Debt-Proxy (C-007):** Z.1-Receivables enthält „andere Forderungen"; Schwelle 2,0 % ist
   bis zur Ticket-3-Verifikation vorläufig — dann Konstante mit dokumentierter Herkunft.
 - **Revidierte Daten (C-006):** Backtest auf revidierten Endständen überschätzt die Prognosekraft

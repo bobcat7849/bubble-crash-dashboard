@@ -24,7 +24,7 @@ AS_OF = date(2021, 1, 1)
 
 FIXTURE_SERIES: dict[str, str] = {
     "credit_us": "QUSPAM770A",
-    "credit_jp": "CRDQJPANUBIS",
+    "credit_jp": "QJPPAM770A",
     "household_us": "QUSHAM770A",
     "corp_us": "QUSNAM770A",
     "tdsp_us": "TDSP",

@@ -33,17 +33,22 @@ class Series:
     stooq_symbol: str | None = None
 
 
-# FRED-Serien (design.md § 3, D-02). Haushalts-/Unternehmensquoten und die US-Kreditquote
-# sind am 2026-12-13 gegen die FRED-Seiten geprüft (% of GDP, Quartal); die exakten
-# Spannen und die Symbolwahl der Marktdaten sind live zu verifizieren in #1.6.
+# FRED-Serien (design.md § 3, D-02). Einheiten und Spannen sind am 2026-12-13 live
+# verifiziert (#1.6): die Credit-Gap-Reihen sind die %-BIP-Varianten (Kreditniveau-Serien
+# wie ``CRDQJPANUBIS`` sind Absolutwerte und taugen nicht für den Gap), TDSP beginnt
+# 2005-Q1 statt 1980, die Yahoo-Symbole antworten primär.
 SERIES: tuple[Series, ...] = (
-    Series("CRDQJPAPUBIS", FRED, "Kreditquote Japan (BIS, Variante APUBIS)", date(1964, 10, 1)),
-    Series("CRDQJPANUBIS", FRED, "Kreditquote Japan (BIS, Variante ANUBIS)", date(1964, 10, 1)),
     Series(
         "QUSPAM770A",
         FRED,
         "Kreditquote privater nichtfinanzieller Sektor USA (BIS, adjusted, % BIP)",
         date(1945, 10, 1),
+    ),
+    Series(
+        "QJPPAM770A",
+        FRED,
+        "Kreditquote privater nichtfinanzieller Sektor Japan (BIS, adjusted, % BIP)",
+        date(1964, 10, 1),
     ),
     Series(
         "GDP",
@@ -75,7 +80,8 @@ SERIES: tuple[Series, ...] = (
         "Unternehmensschuldenquote Japan (BIS, adjusted, % BIP)",
         date(1964, 10, 1),
     ),
-    Series("TDSP", FRED, "Debt-Service-Ratio der Haushalte, USA", date(1980, 1, 1)),
+    # Fed-DSR-Release beginnt 2005-Q1 (live 2026-12-13); ältere Vintages nur in ALFRED.
+    Series("TDSP", FRED, "Debt-Service-Ratio der Haushalte, USA", date(2005, 1, 1)),
     Series(
         "BOGZ1FL663067003Q",
         FRED,
@@ -243,7 +249,7 @@ COUNTRY_SERIES: dict[str, dict[str, tuple[str, ...]]] = {
         KEY_BANK_FAILURES: ("BNKTTLA641N",),
     },
     "Japan": {
-        KEY_CREDIT_GAP: ("CRDQJPANUBIS",),
+        KEY_CREDIT_GAP: ("QJPPAM770A",),
         KEY_HOUSEHOLD_DEBT: ("QJPHAM770A",),
         KEY_CORPORATE_DEBT: ("QJPNAM770A",),
         KEY_DEBT_SERVICE: (),
