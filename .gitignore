@@ -1,5 +1,5 @@
 # Lokaler Rohdaten-Cache — nie committen (design.md D-03/§ 8, FR-003, NFR-006)
-cache/
+/cache/
 
 # Lokale Builds und Umgebungen
 .venv/

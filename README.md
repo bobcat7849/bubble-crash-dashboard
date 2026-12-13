@@ -16,16 +16,24 @@ Prüft die Schuldenumverteilungs-These empirisch und veröffentlicht den Gefahre
 
 ### Lokal
 
+Python ≥ 3.12 (siehe `pyproject.toml`):
+
 ```sh
 python -m venv .venv
 .venv/bin/pip install -e ".[dev]"
 .venv/bin/pytest
 ```
 
-Offline-Lauf über einen leeren Cache (Stub, bis Ticket #1.2 die Pipeline füllt):
+Offline-Lauf über einen vorhandenen Cache (ohne Netz; weist jede fehlende Serie aus):
 
 ```sh
 python -m scripts.update_dashboard --from-cache cache --as-of 2026-12-01
+```
+
+Abruf-Lauf, der den Cache füllt (FRED keyed mit `FRED_API_KEY`, sonst keyless; Yahoo/Stooq):
+
+```sh
+python -m scripts.update_dashboard --from-cache cache --as-of 2026-12-01 --refresh
 ```
 
 ## Layout

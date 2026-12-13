@@ -16,6 +16,10 @@ EMPTY_CACHE = Path(__file__).resolve().parent / "fixtures" / "empty_cache"
 def block_network(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """Jeder Socket-Aufbau scheitert: kein Test verlässt die Maschine (TC-2.2)."""
 
+    # CLI-Kinder entkommen diesem In-Process-Patch: die No-Netz-Garantie für
+    # Subprozesse ruht auf dem --from-cache-Seam (Review-Suggestion #1.1); die
+    # #1.2-Tests dürfen diese Lücke nicht stillschweigend aufreißen.
+
     def blocked(*args: object, **kwargs: object) -> NoReturn:
         raise RuntimeError("Netzwerkzugriff im Test blockiert (TC-2.2)")
 
