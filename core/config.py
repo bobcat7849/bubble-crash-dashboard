@@ -3,8 +3,9 @@
 Jede Konstante, die die Methodik-Seite oder den Abruf steuert, lebt hier: Serien mit
 ihrer dokumentierten Verfügbarkeitsgrenze, die Endpunkte, die Retry-Regel der
 keyless-Degrad-Stufe, die gepinnten Markt-Spans sowie die thesenfesten SDI-Gewichte,
-absoluten Literatur-Schwellen, Gefahrenstufen und die Länder-Indikator-Zuordnung
-(#1.3, OQ-003/OQ-004). Die Krisenliste folgt mit #1.4.
+absoluten Literatur-Schwellen, Gefahrenstufen, die Länder-Indikator-Zuordnung
+(#1.3, OQ-003/OQ-004) und die Referenzkrisen samt Backtest-Konstanten (#1.4,
+OQ-002/OQ-007).
 """
 
 from __future__ import annotations
@@ -252,6 +253,95 @@ COUNTRY_SERIES: dict[str, dict[str, tuple[str, ...]]] = {
     },
 }
 COUNTRIES: tuple[str, ...] = tuple(COUNTRY_SERIES)
+
+# --- Referenzkrisen und Backtest (design.md D-06, D-11, § 6; OQ-002/OQ-007) --
+
+# Crash-Window: Drawdown ≥ 20 % innerhalb von 12 Monaten (OQ-002).
+CRASH_DRAWDOWN_PERCENT = 20.0
+CRASH_DRAWDOWN_MONTHS = 12
+# Signal-Window = 12 Monate vor Window-Beginn; dieselbe Frist gilt für den
+# Fehlalarm (Episode ohne folgenden Window-Beginn binnen 12 Monaten, D-11).
+SIGNAL_WINDOW_MONTHS = 12
+# Composite-Signal für den Backtest: SDI ≥ 50 (design.md § 5, D-11).
+SDI_COMPOSITE_SIGNAL_THRESHOLD = 50.0
+# OQ-007 bleibt offen; Reading (a) ist der Default (D-06).
+INCLUDE_2022 = True
+OPTIONAL_FLAG_2022 = "include_2022"
+
+
+@dataclass(frozen=True)
+class Crisis:
+    """Eine dokumentierte Referenzkrise mit Anker-Zeitraum und Referenzindex (FR-013).
+
+    ``anchor_start``/``anchor_end`` sind die belegte Krisenspanne. Die Engine
+    leitet daraus das tatsächliche Crash-Window ab und meldet Abweichungen, nie
+    eine stille Korrektur (design.md § 6.1). ``optional_flag`` bindet die Krise an
+    ein Config-Flag; 2022 hängt an ``include_2022`` (OQ-007).
+    """
+
+    key: str
+    title_de: str
+    index_id: str
+    anchor_start: date
+    anchor_end: date
+    note_de: str | None = None
+    optional_flag: str | None = None
+
+
+CRISES: tuple[Crisis, ...] = (
+    Crisis(
+        "1987",
+        "Oktoberkrach 1987",
+        "^GSPC",
+        date(1987, 10, 19),
+        date(1987, 12, 4),
+    ),
+    Crisis(
+        "japan_1990",
+        "Japan-Blase 1990",
+        "^N225",
+        date(1989, 12, 29),
+        date(1990, 10, 1),
+    ),
+    Crisis(
+        "dotcom_2000",
+        "Dotcom-Blase 2000",
+        "^IXIC",
+        date(2000, 3, 10),
+        date(2002, 10, 9),
+    ),
+    Crisis(
+        "2008",
+        "Finanzkrise 2008",
+        "^GSPC",
+        date(2008, 9, 15),
+        date(2009, 3, 9),
+    ),
+    Crisis(
+        "covid_2020",
+        "COVID-19-Crash 2020",
+        "^GSPC",
+        date(2020, 2, 19),
+        date(2020, 3, 23),
+    ),
+    Crisis(
+        "2022",
+        "Zins- und Inflationsschock 2022",
+        "^GSPC",
+        date(2022, 1, 3),
+        date(2022, 10, 12),
+        note_de="Inflations-/Zinsschock, kein Schuldenereignis im Sinne der These",
+        optional_flag=OPTIONAL_FLAG_2022,
+    ),
+)
+
+
+def active_crises(include_2022: bool | None = None) -> tuple[Crisis, ...]:
+    """Die aktive Krisenliste; das 2022-Flag folgt OQ-007 (Design-Default an)."""
+
+    flag = INCLUDE_2022 if include_2022 is None else include_2022
+    return tuple(crisis for crisis in CRISES if crisis.optional_flag != OPTIONAL_FLAG_2022 or flag)
+
 
 # --- Abruf-Konstanten (design.md D-02, D-05, § 3, C-005) --------------------
 
