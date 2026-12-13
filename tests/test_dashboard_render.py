@@ -228,6 +228,12 @@ def test_tc_3_3_single_file_html_has_inline_css_and_relative_paths(
     assert re.search(r"(?:src|href)=[\"']/", without_feedback) is None
     assert "data/dashboard_data.json" in html
     assert "<script>" in html
+    # x-Achse: eine gemeinsame Zeitdomäne je Land, Jahre an derselben Position
+    # über allen Signalverläufen (User-Feedback 2026-12-13).
+    assert html.count("function sharedDomain") == 1
+    assert html.count("function axisSvg") == 1
+    assert "Zeitachse in Jahren" in html
+    assert '<div class="muted axis-label">Jahre</div>' in html
 
 
 # --- TC-3.4: Deutsche Strings + „nie still grün"-Ausweis -------------------

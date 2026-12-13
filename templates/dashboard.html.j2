@@ -53,6 +53,7 @@
     .badge.unknown, .badge.limited { background: var(--muted); }
     .score { font-size: 1.6rem; font-weight: 700; margin-right: 0.75rem; }
     table { width: 100%; border-collapse: collapse; margin: 0.5rem 0 0.75rem; font-size: 0.92rem; }
+    table.indicator-table th:last-child, table.indicator-table td:last-child { width: 340px; }
     th, td { text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); padding: 0.35rem 0.45rem; }
     th { font-weight: 600; }
     tr.missing td { color: var(--muted); }
@@ -60,6 +61,12 @@
     svg.sparkline .line { fill: none; stroke: currentColor; stroke-width: 1.4; }
     svg.sparkline .crash-window { fill: var(--band); }
     svg.sparkline .signal { fill: var(--red); }
+    svg.sparkline .grid { stroke: var(--line); stroke-width: 0.6; }
+    svg.axis { display: block; width: 340px; height: 15px; max-width: 100%; color: var(--muted); }
+    svg.axis line { stroke: currentColor; }
+    svg.axis text { fill: currentColor; font-size: 11px; }
+    tfoot td { border-bottom: 0; padding-top: 0.1rem; }
+    .axis-label { font-size: 0.78rem; }
     ul { margin: 0.4rem 0 0.8rem; padding-left: 1.2rem; }
     code { background: var(--card); padding: 0.05rem 0.3rem; border-radius: 4px; }
     footer { padding: 2rem 0 3rem; color: var(--muted); font-size: 0.88rem; }
@@ -226,27 +233,72 @@
         return "unknown";
       }
 
-      function sparkline(indicator, windows) {
+      var CHART_WIDTH = 340;
+      var CHART_HEIGHT = 54;
+      var CHART_PAD = 3;
+
+      function includeTime(domain, iso) {
+        if (!iso) { return; }
+        var time = Date.parse(iso);
+        if (!isFinite(time)) { return; }
+        if (time < domain.min) { domain.min = time; }
+        if (time > domain.max) { domain.max = time; }
+      }
+
+      function sharedDomain(indicators, windows) {
+        var domain = { min: Infinity, max: -Infinity };
+        indicators.forEach(function (indicator) {
+          ((indicator.history && indicator.history.values) || []).forEach(function (point) {
+            includeTime(domain, point[0]);
+          });
+        });
+        (windows || []).forEach(function (window) {
+          includeTime(domain, window.start);
+          includeTime(domain, window.end);
+        });
+        return isFinite(domain.min) && isFinite(domain.max) && domain.max > domain.min ? domain : null;
+      }
+
+      function yearTicks(domain) {
+        var minYear = new Date(domain.min).getUTCFullYear();
+        var maxYear = new Date(domain.max).getUTCFullYear();
+        var step = maxYear - minYear > 40 ? 10 : 5;
+        var ticks = [];
+        for (var year = Math.ceil(minYear / step) * step; year <= maxYear; year += step) {
+          ticks.push(Date.UTC(year, 0, 1));
+        }
+        return ticks;
+      }
+
+      function timeX(domain) {
+        return function (time) {
+          return CHART_PAD + (time - domain.min) / (domain.max - domain.min) * (CHART_WIDTH - 2 * CHART_PAD);
+        };
+      }
+
+      function sparkline(indicator, windows, domain) {
         var values = indicator.history && indicator.history.values ? indicator.history.values : [];
         if (values.length === 0) {
           return '<span class="muted">keine Daten</span>';
         }
-        var width = 340;
-        var height = 54;
-        var pad = 3;
-        var times = values.map(function (point) { return Date.parse(point[0]); });
+        if (!domain) { domain = sharedDomain([indicator], windows); }
+        if (!domain) {
+          return '<span class="muted">keine Daten</span>';
+        }
+        var height = CHART_HEIGHT;
+        var x = timeX(domain);
         var numbers = values.map(function (point) { return point[1]; });
-        var minTime = Math.min.apply(null, times);
-        var maxTime = Math.max.apply(null, times);
         var minValue = Math.min.apply(null, numbers);
         var maxValue = Math.max.apply(null, numbers);
         if (maxValue === minValue) { maxValue = minValue + 1; }
-        function x(time) {
-          return pad + (maxTime === minTime ? 0 : (time - minTime) / (maxTime - minTime)) * (width - 2 * pad);
-        }
         function y(value) {
-          return height - pad - (value - minValue) / (maxValue - minValue) * (height - 2 * pad);
+          return height - CHART_PAD - (value - minValue) / (maxValue - minValue) * (height - 2 * CHART_PAD);
         }
+        var grid = "";
+        yearTicks(domain).forEach(function (time) {
+          var position = x(time).toFixed(1);
+          grid += '<line class="grid" x1="' + position + '" y1="0" x2="' + position + '" y2="' + height + '"></line>';
+        });
         var bands = "";
         (windows || []).forEach(function (window) {
           if (!window.start || !window.end) { return; }
@@ -270,13 +322,28 @@
           signals += '<circle class="signal" cx="' + x(Date.parse(nearest[0])).toFixed(1) +
             '" cy="' + y(nearest[1]).toFixed(1) + '" r="1.9"></circle>';
         });
-        return '<svg class="sparkline" viewBox="0 0 ' + width + " " + height +
+        return '<svg class="sparkline" viewBox="0 0 ' + CHART_WIDTH + " " + height +
           '" role="img" aria-label="Signalverlauf, Crash-Fenster markiert">' +
-          '<title>Signalverlauf; rote Bänder sind Crash-Fenster</title>' + bands +
+          '<title>Signalverlauf; rote Bänder sind Crash-Fenster</title>' + grid + bands +
           '<path class="line" d="' + path + '"></path>' + signals + "</svg>";
       }
 
-      function indicatorRow(indicator, windows) {
+      function axisSvg(domain) {
+        if (!domain) { return ""; }
+        var x = timeX(domain);
+        var parts = "";
+        yearTicks(domain).forEach(function (time) {
+          var position = x(time);
+          var anchor = position < 16 ? "start" : (position > CHART_WIDTH - 16 ? "end" : "middle");
+          parts += '<line x1="' + position.toFixed(1) + '" y1="0" x2="' + position.toFixed(1) + '" y2="3"></line>' +
+            '<text x="' + position.toFixed(1) + '" y="12" text-anchor="' + anchor + '">' +
+            new Date(time).getUTCFullYear() + "</text>";
+        });
+        return '<svg class="axis" viewBox="0 0 ' + CHART_WIDTH +
+          ' 15" role="img" aria-label="Zeitachse in Jahren">' + parts + "</svg>";
+      }
+
+      function indicatorRow(indicator, windows, domain) {
         var value = indicator.available && indicator.value !== null
           ? deNumber(indicator.value, 3)
           : "nicht verfügbar";
@@ -288,11 +355,12 @@
           "<td>" + esc(indicator.data_stand || "–") + "</td>" +
           "<td>" + esc(indicator.source || "unbekannt") + "</td>" +
           "<td>" + signal + note + "</td>" +
-          "<td>" + sparkline(indicator, windows) + "</td>" +
+          "<td>" + sparkline(indicator, windows, domain) + "</td>" +
           "</tr>";
       }
 
-      function countrySection(country) {
+      function countrySection(country, domain) {
+        if (!domain) { domain = sharedDomain(country.indicators, country.crash_windows); }
         var sdi = country.sdi;
         var stage = sdi.stage || "nicht verfügbar";
         var limited = sdi.note_de ? ' <span class="badge limited">' + esc(sdi.note_de) + "</span>" : "";
@@ -308,11 +376,12 @@
           (sdi.missing.length ? '<p class="muted">Nicht verfügbar: ' + sdi.missing.map(esc).join(", ") + "</p>" : "") +
           "</div>" +
           "<h3>Indikatoren</h3>" +
-          "<table><thead><tr><th>Indikator</th><th>Wert</th><th>Datenstand</th><th>Quelle</th><th>Signal</th><th>Signalverlauf (Crash-Fenster markiert)</th></tr></thead><tbody>";
+          '<table class="indicator-table"><thead><tr><th>Indikator</th><th>Wert</th><th>Datenstand</th><th>Quelle</th><th>Signal</th><th>Signalverlauf (Crash-Fenster markiert)</th></tr></thead><tbody>';
         country.indicators.forEach(function (indicator) {
-          heading += indicatorRow(indicator, country.crash_windows);
+          heading += indicatorRow(indicator, country.crash_windows, domain);
         });
-        heading += "</tbody></table>";
+        heading += "</tbody><tfoot><tr><td colspan=\"5\"></td><td>" + axisSvg(domain) +
+          '<div class="muted axis-label">Jahre</div></td></tr></tfoot></table>';
         return heading;
       }
 
@@ -460,9 +529,13 @@
         .then(function (data) {
           document.getElementById("modus").textContent = data.mode;
           var countries = "";
+          var domain = sharedDomain(
+            data.countries.reduce(function (all, country) { return all.concat(country.indicators); }, []),
+            data.countries.reduce(function (all, country) { return all.concat(country.crash_windows); }, [])
+          );
           data.countries.forEach(function (country) {
             countries += '<section class="card"><h3>' + esc(country.country) + "</h3>" +
-              countrySection(country) + "</section>";
+              countrySection(country, domain) + "</section>";
           });
           document.getElementById("laender-inhalt").innerHTML = countries;
           document.getElementById("backtest-inhalt").innerHTML = backtestSection(data);
