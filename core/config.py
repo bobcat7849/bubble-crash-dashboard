@@ -276,7 +276,9 @@ class Crisis:
     ``anchor_start``/``anchor_end`` sind die belegte Krisenspanne. Die Engine
     leitet daraus das tatsächliche Crash-Window ab und meldet Abweichungen, nie
     eine stille Korrektur (design.md § 6.1). ``optional_flag`` bindet die Krise an
-    ein Config-Flag; 2022 hängt an ``include_2022`` (OQ-007).
+    ein Config-Flag; 2022 hängt an ``include_2022`` (OQ-007). ``exogenous_shock``
+    markiert exogene Schocks ohne Schuldenereignis im Sinne der These; der
+    Falsifikationsbericht leitet daraus seinen Limitationstext ab (design.md § 6.7).
     """
 
     key: str
@@ -286,6 +288,7 @@ class Crisis:
     anchor_end: date
     note_de: str | None = None
     optional_flag: str | None = None
+    exogenous_shock: bool = False
 
 
 CRISES: tuple[Crisis, ...] = (
@@ -323,6 +326,7 @@ CRISES: tuple[Crisis, ...] = (
         "^GSPC",
         date(2020, 2, 19),
         date(2020, 3, 23),
+        exogenous_shock=True,
     ),
     Crisis(
         "2022",
@@ -332,6 +336,7 @@ CRISES: tuple[Crisis, ...] = (
         date(2022, 10, 12),
         note_de="Inflations-/Zinsschock, kein Schuldenereignis im Sinne der These",
         optional_flag=OPTIONAL_FLAG_2022,
+        exogenous_shock=True,
     ),
 )
 

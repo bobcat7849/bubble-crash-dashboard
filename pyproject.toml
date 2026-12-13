@@ -14,6 +14,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
+    "import-linter==2.9",
     "pyright==1.1.414",
     "pytest==9.2.0",
     "ruff==0.17.6",
@@ -41,3 +42,25 @@ venvPath = "."
 venv = ".venv"
 pythonVersion = "3.12"
 typeCheckingMode = "basic"
+
+# Schicht-Gate (design.md § 8): Rollen-Trennung Einstieg → Render → Engine → Kern.
+[tool.importlinter]
+root_packages = ["core", "engines", "generators", "scripts"]
+
+[[tool.importlinter.contracts]]
+name = "Schichten scripts → generators → engines → core (design.md § 8)"
+type = "layers"
+layers = ["scripts", "generators", "engines", "core"]
+
+[[tool.importlinter.contracts]]
+name = "core intern: config/cache unten, Abruf und Indikatoren darüber (design.md § 8)"
+type = "layers"
+layers = [
+    "core.composite",
+    "core.indicators",
+    "core.source_ladder",
+    "core.fetch_market",
+    "core.fetch_fred",
+    "core.cache",
+    "core.config",
+]

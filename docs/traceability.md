@@ -1,0 +1,45 @@
+# Traceability — FR/NFR-Abdeckung
+
+Quelle: [requirements.md](requirements.md). Diese Matrix prüft **Präsenz** (jede Anforderung
+mit umsetzendem Ticket und Nachweis), nicht Abdeckungsqualität — die bewertet der Review.
+Test-ID-Präfix `TC-` verweist auf das QA-Design des jeweiligen Tickets; `live` heißt: erst nach
+Push, Secret `FRED_API_KEY` und aktivierten Pages nachweisbar (Ticket [#1.6], TC-7.4–7.7).
+
+| Anforderung | Umsetzendes Ticket | Test (offline) | Live-Nachweis |
+|---|---|---|---|
+| FR-001 | #1.2 | TC-5.8 | TC-7.5 |
+| FR-002 | #1.2 | TC-5.1, TC-5.2, TC-5.7 | TC-7.4 |
+| FR-003 | #1.2 | TC-5.6, TC-2.5 | — |
+| FR-004 | #1.2 | TC-5.3, TC-5.4, TC-5.5, TC-5.11 | TC-7.4 |
+| FR-005 | #1.3 | TC-4.1, TC-4.5 | — |
+| FR-006 | #1.3 | TC-4.1, TC-4.8 | — |
+| FR-007 | #1.3 | TC-4.1, TC-4.8 | — |
+| FR-008 | #1.3 | TC-4.1, TC-4.10 | — |
+| FR-009 | #1.3 | TC-4.1, TC-4.10 | — |
+| FR-010 | #1.3 | TC-4.7 | — |
+| FR-011 | #1.3 | TC-4.3, TC-4.6 | — |
+| FR-012 | #1.3 | TC-4.2, TC-4.3, TC-4.4 | — |
+| FR-013 | #1.4 | TC-6.1, TC-6.2, TC-6.10 | — |
+| FR-014 | #1.4 | TC-6.3, TC-6.7 | — |
+| FR-015 | #1.4 | TC-6.4, TC-6.6 | — |
+| FR-016 | #1.4 | TC-6.5, TC-6.9 | — |
+| FR-017 | #1.3 | TC-4.4, TC-4.9 | — |
+| FR-018 | #1.5 | TC-3.1, TC-3.4, TC-3.5, TC-3.7 | TC-3.10 |
+| FR-019 | #1.5 | TC-3.6, TC-3.8, TC-3.9 | TC-3.10 |
+| NFR-001 | #1.2, #1.5 | TC-5.6, TC-3.1 | TC-7.7 |
+| NFR-002 | #1.2 | TC-5.9 | TC-7.6 |
+| NFR-003 | #1.3, #1.4, #1.5 | TC-4.9, TC-3.7 | — |
+| NFR-004 | #1.2 | TC-5.3, TC-5.4, TC-5.5, TC-5.11 | TC-7.4 |
+| NFR-005 | #1.5 | TC-3.8 | TC-7.6 |
+| NFR-006 | #1.5, #1.6 | TC-2.5, TC-3.5, TC-3.6, `NFR-006-Kennzahl` | `live` (Repo-Größe per `git count-objects`) |
+
+Anmerkungen:
+
+- FR-013–FR-016 sind laut Ticketumfang über den Backtest-Ausweis abgedeckt (Crash-Windows,
+  Treffer, Kennzahlen, Falsifikationsbericht).
+- TC-7.8 (Reproduzierbarkeit über identischen Cache) ist durch TC-4.9 und TC-3.7
+  (byte-identische Läufe) abgedeckt; kein Duplikat.
+- TC-7.2 ist der autouse-Socket-Block in `tests/conftest.py` mit Canary TC-2.2.
+- TC-7.1 (Gates) ist ein einmaliger Lauf, kein Testfall; Ergebnisse stehen im Ticket.
+- `NFR-006-Kennzahl` ist der Messtest `test_nfr_006_repo_size_stays_below_one_gigabyte`
+  (`tests/test_hardening.py`); die Repo-Größe selbst bleibt eine beobachtende Kennzahl.

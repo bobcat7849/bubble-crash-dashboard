@@ -438,6 +438,24 @@ def _verdict(recall: float | None, precision: float | None) -> str:
     return "abgeschwächt"
 
 
+def _exogenous_limitation(active: Sequence[config.Crisis]) -> str | None:
+    """Limitationstext der exogenen Schocks, aus den Krisen-Flags abgeleitet.
+
+    Nur tatsächlich aktive Schocks erscheinen; ein Zusatztext kommt aus dem
+    ``note_de`` der jeweiligen Krise (design.md § 6.7), nie aus der Engine.
+    """
+
+    shocks = tuple(crisis for crisis in active if crisis.exogenous_shock)
+    if not shocks:
+        return None
+    years = "/".join(str(crisis.anchor_start.year) for crisis in shocks)
+    text = f"{years}: exogene Schocks"
+    for crisis in shocks:
+        if crisis.note_de:
+            text += f"; {crisis.anchor_start.year} trägt den Zusatz {crisis.note_de}"
+    return text + "."
+
+
 def _limitations(active: Sequence[config.Crisis]) -> tuple[str, ...]:
     """Die festen Einschränkungen des Berichts (design.md § 6.7)."""
 
@@ -454,11 +472,9 @@ def _limitations(active: Sequence[config.Crisis]) -> tuple[str, ...]:
         "C-007: Der Margin-Debt-Proxy ist grob (Z.1-Receivables).",
         "C-005: Marktdaten sind nachträglich bereinigt; Historientiefe variiert.",
     ]
-    if any(crisis.key in {"covid_2020", "2022"} for crisis in active):
-        limitations.append(
-            "2020/2022: exogene Schocks; 2022 trägt den Zusatz "
-            "Inflations-/Zinsschock, kein Schuldenereignis im Sinne der These."
-        )
+    exogenous = _exogenous_limitation(active)
+    if exogenous is not None:
+        limitations.append(exogenous)
     return tuple(limitations)
 
 
