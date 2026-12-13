@@ -63,10 +63,11 @@ FR-010 deckt nur die USA ab. Mögliche Erweiterung: eine kuratierte, quellenbele
 **Element:** FR-005  
 **Raised by:** /requirements, 2026-12-13  
 **Blocking:** No  
-**Status:** Open  
-**Assumed:** Startliste USA und Japan (durch die Referenzkrisen vorgegeben).  
+**Status:** Resolved  
+**Antwort (Nutzer, 2026-12-13):** Nur USA. Japan entfällt, weil die freien Quellen die Indikatoren nicht ausreichend tragen (DSR und Margin Debt fehlen strukturell); weitere Länder nur bei ausreichender Datenlage.  
+**Resolved in:** `docs/requirements.md` (Scope, C-003).  
 
-„Global" ist die Scope-Vorgabe, aber die freien Quellen tragen nicht jedes Land; die Frage betrifft jede „je Land"-Zeile (FR-005–FR-012, FR-017). Readings: (a) USA und Japan — das Minimum, das die Referenzkrisen 1987/2000/2008 und Japan 1990 verlangt (recommended). (b) Zusätzlich Eurozone und Großbritannien — BIS-Spiegelung auf FRED vorhanden, eigene Referenzkrisen dort aber weniger deutlich. (c) Nur USA — kleinster Datenapparat, verliert aber Japan 1990 aus dem Backtest.
+Die Frage betrifft jede „je Land"-Zeile (FR-005–FR-012, FR-017). Readings: (a) USA und Japan — das Minimum, das die Referenzkrisen 1987/2000/2008 und Japan 1990 verlangt. (b) Zusätzlich Eurozone und Großbritannien — BIS-Spiegelung auf FRED vorhanden, eigene Referenzkrisen dort aber weniger deutlich. (c) Nur USA — kleinster Datenapparat, verliert aber Japan 1990 aus dem Backtest (gewählt 2026-12-13).
 
 ## OQ-007: Zählt 2022 als Referenzkrise?
 
@@ -96,3 +97,12 @@ NFR-006 drosselt die committete Datenhistorie; der Auftraggeber nannte „Wochen
 **Assumed:** Yahoo-Finance-Chart-Endpunkt als Primärquelle, Stooq nur als Fallback bei Erreichbarkeit.  
 
 C-005: Der keylose Stooq-CSV-Download ist mindestens seit 2026-12 durch eine Anti-Bot-Wand (SHA-256-Challenge) geschützt; Fallevidenz vom 2026-12-09 (market-signals #8) zeigt, dass CSV-Abrufe selbst nach gelöster Challenge mit „Access denied" verweigert wurden und `q/d/?s=…&get_apikey` eine API-Key-Seite ausliefert. Readings: (a) Yahoo-Finance-Chart-Endpunkt als Primärquelle, Stooq nur als Fallback, wenn erreichbar — beide stehen auf der verbindlichen Quellenliste (recommended). (b) Stooq-API-Key über die Captcha-Seite akzeptieren — verletzt die Entscheidung „ohne API-Key-Pflicht". (c) Stooq nur mit Challenge-Lösung versuchen — durch Fallevidenz widerlegt, keine verlässliche Basis.
+
+## OQ-010: Welche freie Datenquelle trägt KI-/Rechenzentrums-Schulden?
+
+**Element:** FR-020  
+**Raised by:** /requirements, 2026-12-13  
+**Blocking:** Yes  
+**Status:** Open  
+
+FR-020 verlangt einen eigenen KI-Schulden-Indikator, aber FRED, Stooq und Yahoo führen keine KI-spezifische Schuldenreihe; Unternehmensanleihen und Private Credit sind nur aggregiert oder gar nicht verfügbar. Bis zur Klärung bleibt der Indikator „nicht verfügbar" (FR-004). Readings: (a) Aggregierte Reihen zu Unternehmensanleihen als Näherung — billig, aber der KI-Anteil ist nicht isolierbar. (b) Kuratierte, quellenbelegte Ereignisliste großer KI-Schuldenemissionen — manuell gepflegt, außerhalb der drei automatisierten Quellen. (c) Indikator zurückstellen, bis eine belastbare freie Reihe existiert.
