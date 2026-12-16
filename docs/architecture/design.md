@@ -56,17 +56,15 @@ dieses Systems (§ 9); der Backtest liest ausschließlich Cache-Daten (NFR-003).
 | Indikator | Quelle / Serie | Frequenz | Verfügbar ab | Status |
 |---|---|---|---|---|
 | Credit-Gap US | BIS via FRED (Release 325), adjusted for Breaks | Quartal | Q4 1945 | verifiziert (Release-Seite) |
-| Credit-Gap JP | BIS via FRED `QJPPAM770A` („Adjusted for Breaks, for Japan", Einheit Percentage of GDP) | Quartal | Q4 1964 | live verifiziert 2026-12-13; deckt Japan 1990 (C-003) |
-| Haushalts-/Unternehmensquote | BIS via FRED, %-of-GDP-Varianten je Land | Quartal | US 1945 / JP 1964 | Serienfamilie verifiziert; exakte IDs je Sektor/Land: Ticket 2 live verifizieren |
-| DSR US | FRED `TDSP` (Haushalts-DSR, Fed-Release) | Quartal | 2005-Q1 | live verifiziert 2026-12-13: Realbeginn 2005-Q1, ältere Stände nur als ALFRED-Vintages; DSR vor 2005 „nicht verfügbar" → 1987/1990/2000 ohne DSR; 14-%-Schwelle unverändert |
+| Haushalts-/Unternehmensquote | BIS via FRED, %-of-GDP-Varianten | Quartal | US 1945 | Serienfamilie verifiziert; exakte IDs je Sektor: Ticket 2 live verifizieren |
+| DSR US | FRED `TDSP` (Haushalts-DSR, Fed-Release) | Quartal | 2005-Q1 | live verifiziert 2026-12-13: Realbeginn 2005-Q1, ältere Stände nur als ALFRED-Vintages; DSR vor 2005 „nicht verfügbar" → 1987/2000 ohne DSR; 14-%-Schwelle unverändert |
 | Margin Debt US | FRED `BOGZ1FL663067003Q` (Z.1, Brokers Margin-Receivables); Marktkap `NCBEILQ027S` (im Schwester-Repo verifiziert, 1945-Q4+) | Quartal | ~ab Z.1-Historie | Proxy-Serie verifiziert; Grobheit per C-007 ausgewiesen |
 | Bankausfälle US | FRED `BNKTTLA641N` (FDIC Failures and Assistance Transactions) | Jährlich | 1934 | verifiziert |
 | Yield US | `T10Y3M` (ab 1982-04), `T10Y2Y` (ab 1976-06) | Täglich | s. Spalte | verifiziert (T10Y3M auch im Schwester-Repo) |
-| Yield JP | FRED-Japan-Zinsserien nach Verfügbarkeit | monatlich | Ticket 2 | offen; sonst „nicht verfügbar" (FR-011 erlaubt das) |
-| Referenzindizes | Yahoo `^GSPC`, `^IXIC`, `^N225`; Fallback Stooq keyless | Täglich | Spans je Symbol in config gepinnt; gegen Endpunkt verifizieren (Ticket 2/6) | Schwester-Muster D-21: gepinnte Epoch-Spans, Browser-UA, Density-Guard (≥ 200 Bars/Jahr, sonst ehrlicher Abbruch), nie `range=max` |
+| Referenzindizes | Yahoo `^GSPC`, `^IXIC`; Fallback Stooq keyless | Täglich | Spans je Symbol in config gepinnt; gegen Endpunkt verifizieren (Ticket 2/6) | Schwester-Muster D-21: gepinnte Epoch-Spans, Browser-UA, Density-Guard (≥ 200 Bars/Jahr, sonst ehrlicher Abbruch), nie `range=max` |
 | FRED-Auth | REST `api.stlouisfed.org/fred/series/observations` mit `FRED_API_KEY`; ohne Secret: `fredgraph.csv` + Retry + Lücken-Ausweis | — | — | Nutzerentscheidung OQ-001; Secret-Kopie = Nutzer-Wizard-Schritt |
 
-Anfrage-Budget: ~25–30 Serienabrufe + 3 Indexabrufe pro Kaltlauf — weit unter NFR-002 (≤ 10 min).
+Anfrage-Budget: 12 Serienabrufe (10 FRED, 2 Indizes) pro Kaltlauf — weit unter NFR-002 (≤ 10 min).
 Kunde ich nie: der Cache wird nie committet; veröffentlicht werden nur `dashboard.html`,
 `index.html` (byteidentische Kopie, damit die Root-URL das Dashboard zeigt) und
 `data/dashboard_data.json` (C-008, NFR-006; Nutzerentscheidung 2026-12-13).
@@ -108,13 +106,12 @@ Kunde ich nie: der Cache wird nie committet; veröffentlicht werden nur `dashboa
   (Re-Pin nach Ratifizierung durch QA TC-6.1, Review 2026-12-13.)
   Die feste, konfigurierbare Krisenliste (config) liefert Anker-Datenzeiträume; die Engine leitet das
   tatsächliche Window aus den Kursen ab und meldet Abweichung oder Nicht-Qualifikation (ehrlich).
-  Referenzkrisen: 1987, Japan 1990, Dotcom 2000, 2008, COVID 2020; 2022 über Config-Flag
+  Referenzkrisen: 1987, Dotcom 2000, 2008, COVID 2020; 2022 über Config-Flag
   `include_2022: true` aufgenommen (OQ-007 bleibt offen, Reading (a) als Default, Berichts-Zusatz:
   Inflations-/Zinsschock, kein Schuldenereignis im Sinne der These).
 - **D-07 BIS-Methodik lokal (C-002):** Credit-to-GDP-Gap = Kredit/BIP abzüglich einseitigem
   HP-Trend (λ = 1600, Quartal), Warm-up 40 Quartale; einseitig = kein Lookahead (NFR-003/§ 9 Canary).
-  US: Gap ab ~1956, JP: ab ~1974 — beide decken alle Referenzkrisen. Japan rechnet auf der adjusted
-  %-BIP-Serie `QJPPAM770A` (Live-Verifikation 2026-12-13, § 3). Trade-off: leichte Abweichung von
+  US: Gap ab ~1956 — deckt alle Referenzkrisen. Trade-off: leichte Abweichung von
   BIS-Publikationsgaps; dokumentiert in der Methodik-Sektion.
 - **D-08 SDI thesenfest (OQ-003-Antwort, FR-012/FR-017):** Gewichte direkt aus der These —
   Schulden-/Kreditfamilie 0,80, Bestätigung 0,20 (Tabelle § 5), zentral dokumentiert, NIE am
@@ -342,14 +339,13 @@ und in ein Kontextfenster passend. Vorgeschlagene Issue-Titel `[<n>.<k>]` gemä�
   Design nimmt die OQ-009-Annahme (Yahoo primär); der erste Live-Lauf (Ticket 6) entscheidet
   endgültig. Fallback-Kette endet ehrlich bei „nicht verfügbar" — Drawdown-Windows blieben dann
   ausstehend und würden als Lücke ausgewiesen.
-- **Datenlimitation Abdeckung vor 1990 (C-003; Live-Verifikation 2026-12-13):** Japan-Kredit ab
-  Q4 1964 als adjusted %-BIP-Serie verifiziert; TDSP (DSR) beginnt real erst 2005-Q1 → DSR vor 2005
-  „nicht verfügbar", 1987/1990/2000 laufen ohne DSR; T10Y3M ab 1982; Margin-Proxy-Span offen → die
-  frühen Episoden laufen mit reduzierter, ausgewiesener Indikatorzahl.
+- **Datenlimitation Abdeckung vor 1990 (C-003; Live-Verifikation 2026-12-13):** TDSP (DSR) beginnt
+  real erst 2005-Q1 → DSR vor 2005 „nicht verfügbar", 1987/2000 laufen ohne DSR; T10Y3M ab 1982;
+  Margin-Proxy-Span offen → die frühen Episoden laufen mit reduzierter, ausgewiesener Indikatorzahl.
 - **Margin-Debt-Proxy (C-007):** Z.1-Receivables enthält „andere Forderungen"; Schwelle 2,0 % ist
   bis zur Ticket-3-Verifikation vorläufig — dann Konstante mit dokumentierter Herkunft.
 - **Revidierte Daten (C-006):** Backtest auf revidierten Endständen überschätzt die Prognosekraft
   womöglich — als Limitation fix ausgewiesen; keine Echtzeit-Vintage in freien Quellen verfügbar.
-- **Offene, nicht-blockierende OQs:** OQ-006 Länderliste (Annahme USA/Japan — config-seitig
-  erweiterbar), OQ-007 2022 (Config-Flag, Default an), OQ-008 Snapshot-Takt (monatliche Commits
-  erfüllen „höchstens wöchentlich"), OQ-005 Bankausfälle US-only (D-10 folgt der Annahme).
+- **Offene, nicht-blockierende OQs:** OQ-007 2022 (Config-Flag, Default an), OQ-008 Snapshot-Takt
+  (monatliche Commits erfüllen „höchstens wöchentlich"), OQ-005 Bankausfälle US-only (D-10 folgt der
+  Annahme); OQ-006 ist entschieden (USA only, Anforderungsänderung 2026-12-13).

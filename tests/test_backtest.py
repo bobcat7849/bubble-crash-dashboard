@@ -41,7 +41,6 @@ def _crisis(key: str) -> config.Crisis:
 def _prices() -> dict[str, tuple[cache.Observation, ...]]:
     return {
         "^GSPC": _observations("index_gspc.csv"),
-        "^N225": _observations("index_n225.csv"),
     }
 
 
@@ -151,22 +150,35 @@ def test_tc_6_1_exact_twenty_percent_qualifies(
 
 
 def test_tc_6_2_non_qualifying_crisis_has_own_disclosure_and_no_recall_denominator() -> None:
+    crisis = config.Crisis(
+        key="synthetic_1990",
+        title_de="Testkrise ohne 20-%-Drawdown",
+        index_id="^GSPC",
+        anchor_start=date(1989, 12, 29),
+        anchor_end=date(1990, 10, 1),
+    )
+    observations = (
+        cache.Observation(date(1989, 12, 29), 100.0),
+        cache.Observation(date(1990, 1, 15), 95.0),
+        cache.Observation(date(1990, 4, 2), 85.0),
+        cache.Observation(date(1990, 10, 1), 88.0),
+    )
     report = backtest.run_backtest(
-        {"^N225": _observations("index_n225.csv")},
+        {"^GSPC": observations},
         (_empty_signal(),),
         as_of=AS_OF,
-        crises=(_crisis("japan_1990"),),
+        crises=(crisis,),
     )
 
-    window = report.window("japan_1990")
+    window = report.window("synthetic_1990")
     assert window.qualifies is False
     assert window.start is None
     assert window.end is None
     assert window.note_de is not None
     assert "kein Drawdown" in window.note_de
     assert "15,0" in window.note_de
-    assert "japan_1990" in {item.crisis_key for item in report.non_qualifying}
-    assert "japan_1990" not in report.checkable_crises
+    assert "synthetic_1990" in {item.crisis_key for item in report.non_qualifying}
+    assert "synthetic_1990" not in report.checkable_crises
     # Keine stille Verlängerung: der Anker bleibt unverändert.
     assert window.anchor_start == date(1989, 12, 29)
     assert window.anchor_end == date(1990, 10, 1)

@@ -33,7 +33,6 @@ FETCHED_AT = "2026-12-01T05:00:00+00:00"
 
 CORE_SERIES: dict[str, str] = {
     "credit_us": "QUSPAM770A",
-    "credit_jp": "QJPPAM770A",
     "household_us": "QUSHAM770A",
     "corp_us": "QUSNAM770A",
     "tdsp_us": "TDSP",
@@ -45,7 +44,6 @@ CORE_SERIES: dict[str, str] = {
 }
 INDEX_SERIES: dict[str, str] = {
     "^GSPC": "index_gspc.csv",
-    "^N225": "index_n225.csv",
 }
 
 
@@ -142,7 +140,7 @@ def test_tc_3_1_render_from_fixture_cache_is_complete_and_offline(
     assert data["generated_at"] == AS_OF.isoformat()
     assert data["mode"] == "keyless"
     countries = {country["country"]: country for country in data["countries"]}
-    assert set(countries) == {"USA", "Japan"}
+    assert set(countries) == {"USA"}
     for country in countries.values():
         sdi = country["sdi"]
         assert {"score", "stage", "drivers", "last_change_date"} <= set(sdi)
@@ -156,16 +154,13 @@ def test_tc_3_1_render_from_fixture_cache_is_complete_and_offline(
             assert "episodes" in indicator["history"]
             if indicator["available"]:
                 assert indicator["data_stand"] is not None
-    assert countries["Japan"]["sdi"]["limited_data"] is True
-    assert countries["Japan"]["sdi"]["note_de"] == "eingeschränkte Datenbasis"
-    assert "eingeschränkte Datenbasis" in json.dumps(data, ensure_ascii=False)
 
     backtest = data["backtest"]
     assert backtest["crises"]
     assert backtest["limitations"]
     assert backtest["falsification"]["summary_de"]
     assert backtest["falsification"]["limitations"]
-    assert {entry["country"] for entry in backtest["countries"]} == {"USA", "Japan"}
+    assert {entry["country"] for entry in backtest["countries"]} == {"USA"}
     for country_backtest in backtest["countries"]:
         assert "overall_precision" in country_backtest
         assert "overall_recall" in country_backtest

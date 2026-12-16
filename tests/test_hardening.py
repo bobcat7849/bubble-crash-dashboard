@@ -23,7 +23,10 @@ REQUIREMENT_ROW = re.compile(r"^\| ((?:N?FR)-\d{3}) \|", re.MULTILINE)
 TC_REFERENCE = re.compile(r"TC-(\d+)\.(\d+)")
 TEST_ID = re.compile(r"def test_tc_(\d+)_(\d+)_")
 
-EXPECTED_FR_COUNT = 19
+EXPECTED_FR_COUNT = 20
+# FR-020 (KI-Schulden, Anforderungsänderung 2026-12-13) ist offen und durch OQ-010
+# blockiert; die Matrix weist sie ohne Ticket/Test aus.
+PENDING_REQUIREMENTS = {"FR-020"}
 REPO_SIZE_LIMIT_KIB = 1024 * 1024  # NFR-006: Repo-Größe < 1 GB
 
 
@@ -57,14 +60,14 @@ def _test_ids_in_suite() -> set[str]:
 
 
 def test_tc_7_3_fr_matrix_lists_every_requirement_with_ticket_and_test() -> None:
-    """Jede FR-001–FR-019 steht mit Ticket und mindestens einer Test-ID in der Matrix."""
+    """Jede FR-001–FR-019 steht mit Ticket und Test in der Matrix; FR-020 ist offen."""
 
     functional = _requirement_ids(re.compile(r"FR-\d{3}"))
     rows = _matrix_rows()
     suite = _test_ids_in_suite()
 
     assert len(functional) == EXPECTED_FR_COUNT, sorted(functional)
-    for requirement in sorted(functional):
+    for requirement in sorted(functional - PENDING_REQUIREMENTS):
         assert requirement in rows, f"{requirement} fehlt in docs/traceability.md"
         ticket, test_cell = rows[requirement][1:3]
         assert re.search(r"#1\.\d", ticket), f"{requirement}: Ticket fehlt ({ticket!r})"
@@ -72,6 +75,9 @@ def test_tc_7_3_fr_matrix_lists_every_requirement_with_ticket_and_test() -> None
         assert references, f"{requirement}: keine Test-Referenz ({test_cell!r})"
         missing = sorted(references - suite)
         assert not missing, f"{requirement}: Test fehlt in tests/ ({missing})"
+    for requirement in sorted(PENDING_REQUIREMENTS & functional):
+        assert requirement in rows, f"{requirement} fehlt in docs/traceability.md"
+        assert rows[requirement][1].startswith("—"), f"{requirement}: unerwartetes Ticket"
 
 
 def test_tc_7_3_nfr_matrix_lists_verification_site_for_each_nfr() -> None:

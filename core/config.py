@@ -34,8 +34,7 @@ class Series:
 
 
 # FRED-Serien (design.md § 3, D-02). Einheiten und Spannen sind am 2026-12-13 live
-# verifiziert (#1.6): die Credit-Gap-Reihen sind die %-BIP-Varianten (Kreditniveau-Serien
-# wie ``CRDQJPANUBIS`` sind Absolutwerte und taugen nicht für den Gap), TDSP beginnt
+# verifiziert (#1.6): die Credit-Gap-Reihe ist die %-BIP-Variante, TDSP beginnt
 # 2005-Q1 statt 1980, die Yahoo-Symbole antworten primär.
 SERIES: tuple[Series, ...] = (
     Series(
@@ -43,12 +42,6 @@ SERIES: tuple[Series, ...] = (
         FRED,
         "Kreditquote privater nichtfinanzieller Sektor USA (BIS, adjusted, % BIP)",
         date(1945, 10, 1),
-    ),
-    Series(
-        "QJPPAM770A",
-        FRED,
-        "Kreditquote privater nichtfinanzieller Sektor Japan (BIS, adjusted, % BIP)",
-        date(1964, 10, 1),
     ),
     Series(
         "GDP",
@@ -67,18 +60,6 @@ SERIES: tuple[Series, ...] = (
         FRED,
         "Unternehmensschuldenquote USA (BIS, adjusted, % BIP)",
         date(1945, 10, 1),
-    ),
-    Series(
-        "QJPHAM770A",
-        FRED,
-        "Haushaltsschuldenquote Japan (BIS, adjusted, % BIP)",
-        date(1964, 10, 1),
-    ),
-    Series(
-        "QJPNAM770A",
-        FRED,
-        "Unternehmensschuldenquote Japan (BIS, adjusted, % BIP)",
-        date(1964, 10, 1),
     ),
     # Fed-DSR-Release beginnt 2005-Q1 (live 2026-12-13); ältere Vintages nur in ALFRED.
     Series("TDSP", FRED, "Debt-Service-Ratio der Haushalte, USA", date(2005, 1, 1)),
@@ -110,13 +91,6 @@ SERIES: tuple[Series, ...] = (
         "NASDAQ Composite (Referenzindex)",
         date(1971, 2, 5),
         stooq_symbol="^ndq",
-    ),
-    Series(
-        "^N225",
-        YAHOO,
-        "Nikkei 225 (Referenzindex)",
-        date(1969, 1, 1),
-        stooq_symbol="^nkx",
     ),
 )
 
@@ -238,6 +212,7 @@ STAGE_ORDER: tuple[str, ...] = (STAGE_GREEN, STAGE_YELLOW, STAGE_ORANGE, STAGE_R
 STAGE_BOUNDS: tuple[float, ...] = (25.0, 50.0, 75.0)
 
 # Indikator-Serien je Land (design.md § 3, § 5); leere Tupel = „nicht verfügbar".
+# Scope laut Anforderungsänderung 2026-12-13: nur USA (OQ-006 resolved).
 COUNTRY_SERIES: dict[str, dict[str, tuple[str, ...]]] = {
     "USA": {
         KEY_CREDIT_GAP: ("QUSPAM770A",),
@@ -247,15 +222,6 @@ COUNTRY_SERIES: dict[str, dict[str, tuple[str, ...]]] = {
         KEY_MARGIN_DEBT: ("BOGZ1FL663067003Q", "NCBEILQ027S"),
         KEY_YIELD_CURVE: ("T10Y3M",),
         KEY_BANK_FAILURES: ("BNKTTLA641N",),
-    },
-    "Japan": {
-        KEY_CREDIT_GAP: ("QJPPAM770A",),
-        KEY_HOUSEHOLD_DEBT: ("QJPHAM770A",),
-        KEY_CORPORATE_DEBT: ("QJPNAM770A",),
-        KEY_DEBT_SERVICE: (),
-        KEY_MARGIN_DEBT: (),
-        KEY_YIELD_CURVE: (),
-        KEY_BANK_FAILURES: (),
     },
 }
 COUNTRIES: tuple[str, ...] = tuple(COUNTRY_SERIES)
@@ -304,13 +270,6 @@ CRISES: tuple[Crisis, ...] = (
         "^GSPC",
         date(1987, 10, 19),
         date(1987, 12, 4),
-    ),
-    Crisis(
-        "japan_1990",
-        "Japan-Blase 1990",
-        "^N225",
-        date(1989, 12, 29),
-        date(1990, 10, 1),
     ),
     Crisis(
         "dotcom_2000",
