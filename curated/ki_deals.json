@@ -1,0 +1,20 @@
+[
+  {
+    "emittent": "Meta Platforms, Inc.",
+    "betrag_usd": 30000000000,
+    "datum": "2025-11-03",
+    "quelle": "https://www.sec.gov/Archives/edgar/data/1326801/000119312525262593/d75422d8k.htm"
+  },
+  {
+    "emittent": "NVIDIA Corporation",
+    "betrag_usd": 25000000000,
+    "datum": "2026-06-18",
+    "quelle": "https://www.sec.gov/Archives/edgar/data/1045810/000119312526275783/d48176d8k.htm"
+  },
+  {
+    "emittent": "Meta Platforms, Inc.",
+    "betrag_usd": 15000000000,
+    "datum": "2026-11-05",
+    "quelle": "https://www.sec.gov/Archives/edgar/data/1326801/000119312526450074/d166273d8k.htm"
+  }
+]

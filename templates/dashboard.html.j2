@@ -83,6 +83,7 @@
       <a href="#backtest">Backtest</a>
       <a href="#falsifikation">Falsifikationsbericht</a>
       <a href="#datenbasis">Datenbasis</a>
+      <a href="#ki-schulden">KI-Schulden</a>
       <a href="#methodik">Methodik</a>
     </nav>
     <noscript><p class="card">Dieses Dashboard lädt seine Daten clientseitig; bitte JavaScript aktivieren.</p></noscript>
@@ -107,6 +108,108 @@
     <section id="datenbasis">
       <h2>Datenbasis und Lücken</h2>
       <div id="datenbasis-inhalt"></div>
+    </section>
+
+    <section id="ki-schulden">
+      <h2>{{ ki_schulden.title_de }}</h2>
+      <p class="muted">{{ ki_schulden.curated_label_de }} · Gewicht {{ ki_schulden.weight_display_de }} · {{ ki_schulden.demarcation_note_de }}</p>
+      <ul class="muted">
+        {% for note in ki_schulden.notes %}
+        <li>{{ note }}</li>
+        {% endfor %}
+      </ul>
+
+      {% for size_key in ki_schulden.sizes %}
+      {% set size = ki_schulden.sizes[size_key] %}
+      <div class="card">
+        <h3>{{ size.title_de }}</h3>
+        <p>{{ size.definition_de }}</p>
+        <p class="muted">Herkunft: {{ size.source_de }} · Einheit: {{ size.unit_de }}</p>
+        {% if not size.available %}
+        <p>{{ ki_schulden.unavailable_de }}</p>
+        {% else %}
+        <table>
+          <thead>
+            <tr><th>Korbquartal</th><th>Wert ({{ size.unit_de }})</th><th>Datenstand</th><th>Quelle</th><th>Fehlende Firmen</th></tr>
+          </thead>
+          <tbody>
+            {% for row in size.aggregate %}
+            <tr>
+              <td>{{ row.quarter }}</td>
+              <td>{{ row.value_display_de }}</td>
+              <td>{{ row.data_stand }}</td>
+              <td>{{ row.source }}</td>
+              <td class="muted">{{ row.missing_firms|join(", ") or "—" }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% endif %}
+        {% if size.missing_firms %}
+        <p class="muted">Nicht verfügbare Firmen: {{ size.missing_firms|join(", ") }}</p>
+        {% endif %}
+        <table>
+          <thead><tr><th>Firma</th><th>Verfügbarkeit</th></tr></thead>
+          <tbody>
+            {% for firm_name in size.firms|sort %}
+            {% set firm = size.firms[firm_name] %}
+            <tr{% if not firm.available %} class="missing"{% endif %}>
+              <td>{{ firm_name }}</td>
+              <td>{% if firm.available %}verfügbar{% else %}{{ firm.quarters }}{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endfor %}
+
+      <h3>{{ ki_schulden.spreads.title_de }}</h3>
+      <p>{{ ki_schulden.spreads.definition_de }}</p>
+      <p class="muted">Herkunft: {{ ki_schulden.spreads.source_de }}</p>
+      <p>{{ ki_schulden.spreads.note_de }}</p>
+      {% for series_id in ki_schulden.spreads.series %}
+      {% set spread = ki_schulden.spreads.series[series_id] %}
+      <div class="card">
+        <h4>{{ series_id }} — {{ spread.title_de }}</h4>
+        {% if spread.available %}
+        <p><strong>{{ spread.value_display_de }} {{ spread.unit_de }}</strong> · Datenstand {{ spread.data_stand }} · Quelle {{ spread.source }}</p>
+        <svg class="sparkline spread-sparkline" viewBox="0 0 300 40" role="img" aria-label="Kreditspread-Verlauf">
+          <polyline points="{{ spread.sparkline_points }}"></polyline>
+        </svg>
+        <p class="muted">{{ spread.history|length }} Beobachtungen</p>
+        {% else %}
+        <p>{{ spread.value }} · Datenstand {{ spread.data_stand }} · Quelle {{ spread.source }}</p>
+        {% endif %}
+      </div>
+      {% endfor %}
+
+      <h3>{{ ki_schulden.deals.title_de }}</h3>
+      <p><span class="badge unknown">{{ ki_schulden.deals.label_de }}</span> <span class="muted">{{ ki_schulden.deals.source_de }}</span></p>
+      {% if not ki_schulden.deals.available %}
+      <p>{{ ki_schulden.deals.status_de }}</p>
+      {% endif %}
+      {% if ki_schulden.deals.messages %}
+      <ul class="muted">
+        {% for message in ki_schulden.deals.messages %}
+        <li>{{ message }}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% if ki_schulden.deals.entries %}
+      <table>
+        <thead><tr><th>Emittent</th><th>Betrag</th><th>Datum</th><th>Quelle</th></tr></thead>
+        <tbody>
+          {% for deal in ki_schulden.deals.entries %}
+          <tr>
+            <td>{{ deal.emittent }}</td>
+            <td>{{ deal.betrag_display_de }}</td>
+            <td>{{ deal.datum }}</td>
+            <td class="muted">{{ deal.quelle }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
     </section>
 
     <section id="methodik">

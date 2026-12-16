@@ -26,7 +26,7 @@ from typing import Any
 
 from jinja2 import Environment, FileSystemLoader
 
-from core import cache, composite, config, indicators, source_ladder
+from core import ai_debt, cache, composite, config, indicators, source_ladder
 from engines import backtest
 
 TEMPLATE_DIR = Path(__file__).resolve().parents[1] / "templates"
@@ -80,6 +80,9 @@ def _rounded(value: float) -> float:
 def _threshold_display(spec: config.IndicatorSpec) -> str:
     """Signal-Schwelle aus den config-Konstanten, nicht aus einem zweiten String."""
 
+    if spec.key == config.KEY_BANK_INDEX:
+        # FR-021/D-17: keine dokumentierte Schwelle — nicht der Bankausfall-Fallback.
+        return "—"
     if spec.key == config.KEY_CREDIT_GAP:
         return f"> {_de_plain(config.GAP_SIGNAL_THRESHOLD_PP)} pp"
     if spec.key in (config.KEY_HOUSEHOLD_DEBT, config.KEY_CORPORATE_DEBT):
@@ -202,7 +205,7 @@ def _source_label(
     for series_id in series_ids:
         series = config.SERIES_BY_ID.get(series_id)
         if series is not None:
-            return config.SOURCE_FRED_REST if series.source == config.FRED else "Yahoo Finance"
+            return config.SOURCE_FRED_REST if series.source == config.FRED else config.SOURCE_YAHOO
     return "unbekannt"
 
 
@@ -330,6 +333,10 @@ def _signals_for(
 
     signals: list[backtest.SignalHistory] = []
     for spec in config.INDICATOR_SPECS:
+        if spec.key == config.KEY_BANK_INDEX:
+            # D-17: Beobachtung ohne dokumentierte Schwelle ergibt KEINE (leere)
+            # Signalreihe; bank_failures behält seine Zeile (D-10-Kennzahlschwelle).
+            continue
         available_months: list[date] = []
         signal_months: list[date] = []
         for point, readings in history.monthly:
@@ -536,6 +543,11 @@ def build_document(
             for country in config.COUNTRIES
         ],
         "backtest": backtest_document,
+        "ki_schulden": ai_debt.build_ki_schulden(
+            cache_dir,
+            as_of,
+            deals_path=config.CURATED_DEALS_PATH,
+        ),
     }
     return document, limitations
 
@@ -556,6 +568,7 @@ def _render_html(
         as_of=document["generated_at"],
         mode=document["mode"],
         methodik=methodik,
+        ki_schulden=document["ki_schulden"],
         limitations=tuple(limitations),
     )
 

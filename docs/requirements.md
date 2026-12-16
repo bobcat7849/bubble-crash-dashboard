@@ -67,4 +67,4 @@ Abgedeckt sind die USA; weitere Länder werden nur aufgenommen, wenn die freien 
 
 ## Glossar und offene Fragen
 
-Domainbegriffe: [glossary.md](glossary.md). Offene Fragen: [open_questions.md](open_questions.md) — offen: OQ-005, OQ-007, OQ-008, OQ-009; FR-020 und FR-021 sind spezifiziert und warten auf Umsetzung.
+Domainbegriffe: [glossary.md](glossary.md). Offene Fragen: [open_questions.md](open_questions.md) — offen: OQ-005, OQ-007, OQ-008, OQ-009.

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
+from pathlib import Path
 
 FRED = "fred"
 YAHOO = "yahoo"
@@ -92,6 +93,38 @@ SERIES: tuple[Series, ...] = (
         date(1971, 2, 5),
         stooq_symbol="^ndq",
     ),
+    # FR-021/D-17: Bankindex als reine Beobachtung; Yahoo primär, Stooq bewusst nicht
+    # konfiguriert (ehrlicher „kein Symbol"-Ausweis statt schlechtem Fallback).
+    # Live-Alternative: KBE (SPDR S&P Bank ETF, ETF-Proxy) ab 2005-11-15 verifiziert.
+    Series(
+        "^BKX",
+        YAHOO,
+        "Bankindex (^BKX)",
+        date(1993, 2, 22),
+    ),
+)
+
+# FR-020: ICE-BofA-OAS-Kreditspreads über die bestehende FRED-Ladder (D-16).
+# ICE liefert FRED seit 2026-04 nur noch rollierend ~3 Jahre — Start-Pin 2023-12-01.
+SERIES += (
+    Series(
+        "BAMLC0A0CM",
+        FRED,
+        "Kreditspread US-Unternehmensanleihen gesamt (ICE BofA OAS, %)",
+        date(2023, 12, 1),
+    ),
+    Series(
+        "BAMLC0A4CBBB",
+        FRED,
+        "Kreditspread US-Unternehmensanleihen BBB (ICE BofA OAS, %)",
+        date(2023, 12, 1),
+    ),
+    Series(
+        "BAMLH0A0HYM2",
+        FRED,
+        "Kreditspread US-High-Yield-Anleihen (ICE BofA OAS, %)",
+        date(2023, 12, 1),
+    ),
 )
 
 SERIES_BY_ID: dict[str, Series] = {series.id: series for series in SERIES}
@@ -126,6 +159,7 @@ KEY_DEBT_SERVICE = "debt_service"
 KEY_MARGIN_DEBT = "margin_debt"
 KEY_YIELD_CURVE = "yield_curve"
 KEY_BANK_FAILURES = "bank_failures"
+KEY_BANK_INDEX = "bank_index"
 
 
 @dataclass(frozen=True)
@@ -197,6 +231,14 @@ INDICATOR_SPECS: tuple[IndicatorSpec, ...] = (
         '> 10/Jahr = „Umverteilung im Gang"',
         "FDIC via FRED; beobachten statt warnen (design.md § 5, D-10)",
     ),
+    IndicatorSpec(
+        KEY_BANK_INDEX,
+        "Bankindex (^BKX)",
+        FAMILY_OBSERVATION,
+        0.00,
+        "—",
+        "Yahoo Finance Chart API; KBW Bank Index, reine Beobachtung (design.md D-17, FR-021)",
+    ),
 )
 
 INDICATOR_BY_KEY: dict[str, IndicatorSpec] = {spec.key: spec for spec in INDICATOR_SPECS}
@@ -222,6 +264,7 @@ COUNTRY_SERIES: dict[str, dict[str, tuple[str, ...]]] = {
         KEY_MARGIN_DEBT: ("BOGZ1FL663067003Q", "NCBEILQ027S"),
         KEY_YIELD_CURVE: ("T10Y3M",),
         KEY_BANK_FAILURES: ("BNKTTLA641N",),
+        KEY_BANK_INDEX: ("^BKX",),
     },
 }
 COUNTRIES: tuple[str, ...] = tuple(COUNTRY_SERIES)
@@ -332,6 +375,23 @@ YAHOO_CHART_MIN_BARS_PER_YEAR = 200
 YAHOO_CHART_FIRST_BAR_TOLERANCE_DAYS = 45
 STOOQ_CSV_URL = "https://stooq.com/q/d/l/"
 
+# SEC EDGAR companyfacts (D-16, C-001): keyless, deklarierter User-Agent Pflicht
+# (SEC Fair-Access), genau ein GET je Korb-Firma (CIK 10-stellig).
+SEC_COMPANYFACTS_BASE = "https://data.sec.gov/api/xbrl/companyfacts"
+SEC_USER_AGENT = "bubble-crash-dashboard/0.1 (contact: bobcat7849@users.noreply.github.com)"
+SEC_TIMEOUT_SECONDS = 30.0
+
+# Parser-Heuristiken für SEC-XBRL-Fakten (D-16): YTD-Spans müssen am
+# Geschäftsjahresanfang beginnen (kleine Datumstoleranz für 52/53-Wochen-FYE),
+# Monatslängen dienen der Quartalsklassifikation, diskrete Frame-Quartale liegen
+# zwischen 60 und 110 Tagen.
+SEC_YTD_START_TOLERANCE_DAYS = 7
+SEC_YTD_DAYS_PER_MONTH = 30.44
+SEC_QUARTER_MONTHS = 3.0
+SEC_YTD_MONTHS_TOLERANCE = 1.0
+SEC_DISCRETE_QUARTER_MIN_DAYS = 60
+SEC_DISCRETE_QUARTER_MAX_DAYS = 110
+
 FETCH_TIMEOUT_SECONDS = 30.0
 
 # Quellen-Ausweis je Abruf in ``meta.json`` (FR-001, FR-003).
@@ -339,6 +399,234 @@ SOURCE_FRED_REST = "FRED (REST-API)"
 SOURCE_FRED_KEYLESS = "FRED (fredgraph.csv)"
 SOURCE_YAHOO = "Yahoo Finance (Chart API)"
 SOURCE_STOOQ = "Stooq"
+SOURCE_SEC = "SEC EDGAR (XBRL companyfacts)"
 
 MODE_KEYED = "keyed"
 MODE_KEYLESS = "keyless"
+
+# --- KI-Schulden: fester Korb, Tag-Kandidaten, Dealliste (D-16, FR-020) -----
+
+METRIC_CAPEX = "capex"
+METRIC_OCF = "ocf"
+METRIC_DEBT = "debt"
+METRIC_CASH = "cash"
+AI_METRICS: tuple[str, ...] = (METRIC_CAPEX, METRIC_OCF, METRIC_DEBT, METRIC_CASH)
+AI_METRIC_TITLES_DE: dict[str, str] = {
+    METRIC_CAPEX: "Capex",
+    METRIC_OCF: "Operativer Cashflow",
+    METRIC_DEBT: "Langfristschulden",
+    METRIC_CASH: "Cash & Equivalente",
+}
+
+
+@dataclass(frozen=True)
+class BasketFirm:
+    """Eine Korb-Firma des KI-Schulden-Korbs mit CIK, FYE und Tag-Kandidaten."""
+
+    name: str
+    ticker: str
+    cik: int
+    fye_month: int
+    fye_day: int
+    start: date
+    capex_tags: tuple[str, ...]
+    ocf_tags: tuple[str, ...]
+    debt_tags: tuple[str, ...]
+    cash_tags: tuple[str, ...]
+
+    def tags_for(self, metric: str) -> tuple[str, ...]:
+        if metric == METRIC_CAPEX:
+            return self.capex_tags
+        if metric == METRIC_OCF:
+            return self.ocf_tags
+        if metric == METRIC_DEBT:
+            return self.debt_tags
+        if metric == METRIC_CASH:
+            return self.cash_tags
+        raise KeyError(metric)
+
+
+# Tag-Matrix live verifiziert 2026-12-16 (companyconcept/companyfacts, design.md D-16).
+# Oracle operativer Schulden-Tag: LongTermNotesPayable — einmalig aus companyfacts
+# gepinnt am 2026-12-16 (LongTermDebtNoncurrent: 404; LongTermDebt: nur Null-Fakt
+# 2022-05-31; LongTermNotesPayable: Quartalsreihe 2009-05-31..2026-05-31, u. a.
+# 2025-05-31 85,297 Mrd. USD). Capex-Kandidaten geordnet: PP&E zuerst, Amazon nutzt
+# PaymentsToAcquireProductiveAssets (erster Kandidat 404).
+# CoreWeave: erstes 10-K 2026-03-02, XBRL-Fakten ab 2024-12-31; übrige Firmen ab
+# XBRL-Pflicht 2009 (Konservativer Periodenbeginn für Lücken-Ausweise).
+AI_BASKET: tuple[BasketFirm, ...] = (
+    BasketFirm(
+        name="Alphabet",
+        ticker="GOOGL",
+        cik=1652044,
+        fye_month=12,
+        fye_day=31,
+        start=date(2009, 1, 1),
+        capex_tags=(
+            "PaymentsToAcquirePropertyPlantAndEquipment",
+            "PaymentsToAcquireProductiveAssets",
+        ),
+        ocf_tags=("NetCashProvidedByUsedInOperatingActivities",),
+        debt_tags=("LongTermDebtNoncurrent", "LongTermDebt"),
+        cash_tags=("CashAndCashEquivalentsAtCarryingValue",),
+    ),
+    BasketFirm(
+        name="Amazon",
+        ticker="AMZN",
+        cik=1018724,
+        fye_month=12,
+        fye_day=31,
+        start=date(2009, 1, 1),
+        capex_tags=(
+            "PaymentsToAcquirePropertyPlantAndEquipment",
+            "PaymentsToAcquireProductiveAssets",
+        ),
+        ocf_tags=("NetCashProvidedByUsedInOperatingActivities",),
+        debt_tags=("LongTermDebtNoncurrent", "LongTermDebt"),
+        cash_tags=("CashAndCashEquivalentsAtCarryingValue",),
+    ),
+    BasketFirm(
+        name="Meta",
+        ticker="META",
+        cik=1326801,
+        fye_month=12,
+        fye_day=31,
+        start=date(2009, 1, 1),
+        capex_tags=(
+            "PaymentsToAcquirePropertyPlantAndEquipment",
+            "PaymentsToAcquireProductiveAssets",
+        ),
+        ocf_tags=("NetCashProvidedByUsedInOperatingActivities",),
+        debt_tags=("LongTermDebtNoncurrent", "LongTermDebt"),
+        cash_tags=("CashAndCashEquivalentsAtCarryingValue",),
+    ),
+    BasketFirm(
+        name="Microsoft",
+        ticker="MSFT",
+        cik=789019,
+        fye_month=6,
+        fye_day=30,
+        start=date(2009, 1, 1),
+        capex_tags=(
+            "PaymentsToAcquirePropertyPlantAndEquipment",
+            "PaymentsToAcquireProductiveAssets",
+        ),
+        ocf_tags=("NetCashProvidedByUsedInOperatingActivities",),
+        debt_tags=("LongTermDebtNoncurrent", "LongTermDebt"),
+        cash_tags=("CashAndCashEquivalentsAtCarryingValue",),
+    ),
+    BasketFirm(
+        name="Oracle",
+        ticker="ORCL",
+        cik=1341439,
+        fye_month=5,
+        fye_day=31,
+        start=date(2009, 1, 1),
+        capex_tags=(
+            "PaymentsToAcquirePropertyPlantAndEquipment",
+            "PaymentsToAcquireProductiveAssets",
+        ),
+        ocf_tags=("NetCashProvidedByUsedInOperatingActivities",),
+        debt_tags=("LongTermNotesPayable",),
+        cash_tags=("CashAndCashEquivalentsAtCarryingValue",),
+    ),
+    BasketFirm(
+        name="CoreWeave",
+        ticker="CRWV",
+        cik=1769628,
+        fye_month=12,
+        fye_day=31,
+        start=date(2024, 12, 31),
+        capex_tags=(
+            "PaymentsToAcquirePropertyPlantAndEquipment",
+            "PaymentsToAcquireProductiveAssets",
+        ),
+        ocf_tags=("NetCashProvidedByUsedInOperatingActivities",),
+        debt_tags=("LongTermDebtNoncurrent", "LongTermDebt"),
+        cash_tags=("CashAndCashEquivalentsAtCarryingValue",),
+    ),
+)
+AI_BASKET_BY_NAME: dict[str, BasketFirm] = {firm.name: firm for firm in AI_BASKET}
+
+
+def ai_series_id(firm: BasketFirm, metric: str) -> str:
+    """Deterministische Cache-Serienkennung je Korb-Firma und Größe."""
+
+    return f"{firm.ticker}_{metric}"
+
+
+CURATED_DEALS_PATH = Path(__file__).resolve().parents[1] / "curated" / "ki_deals.json"
+
+# --- KI-Schulden: deutsche Titel, Definitionen, Notes (D-14, D-16, FR-020) ---
+# Die Dashboard-Sektion rendert alle Methodik-/Notiz-Strings aus diesen Konstanten;
+# ein config-Patch ändert die angezeigte Sektion (Methodik folgt dem Code).
+
+AI_DEBT_SECTION_TITLE_DE = "KI-Schulden (Beobachtung)"
+AI_DEBT_UNAVAILABLE_DE = "nicht verfügbar"
+AI_DEBT_UNAVAILABLE_QUARTER_DE = "—"
+
+AI_DEBT_GAP_KEY = "financing_gap"
+AI_DEBT_NET_DEBT_KEY = "net_debt"
+AI_DEBT_EMISSIONS_KEY = "emissions"
+AI_DEBT_SIZE_KEYS: tuple[str, ...] = (
+    AI_DEBT_GAP_KEY,
+    AI_DEBT_NET_DEBT_KEY,
+    AI_DEBT_EMISSIONS_KEY,
+)
+
+AI_DEBT_GAP_TITLE_DE = "Finanzierungslücke"
+AI_DEBT_GAP_DEFINITION_DE = (
+    "Finanzierungslücke = Capex − operativer Cashflow, je Firma×Quartal und als "
+    "Korb-Summe nur über verfügbare Firmen"
+)
+AI_DEBT_GAP_SOURCE_DE = "SEC EDGAR (XBRL companyfacts), keyless — Capex und operativer Cashflow"
+
+AI_DEBT_NET_DEBT_TITLE_DE = "Nettoverschuldung"
+AI_DEBT_NET_DEBT_DEFINITION_DE = (
+    "Nettoverschuldung = Langfristschulden − Cash & Equivalente (bewusst schmale "
+    "Definition: Kurzfristschulden und Short-Term-Investments bleiben außen vor)"
+)
+AI_DEBT_NET_DEBT_SOURCE_DE = (
+    "SEC EDGAR (XBRL companyfacts), keyless — Langfristschulden und Cash & Equivalente"
+)
+
+AI_DEBT_EMISSIONS_TITLE_DE = "Anleiheemissionen"
+AI_DEBT_EMISSIONS_DEFINITION_DE = (
+    "Anleiheemissionen = QoQ-Anstieg der Langfristschulden (Netto-Neuemission, "
+    "Tilgungen saldiert — eine Tilgung bleibt negativ)"
+)
+AI_DEBT_EMISSIONS_SOURCE_DE = "SEC EDGAR (XBRL companyfacts), keyless — Langfristschulden"
+
+AI_DEBT_SPREADS_TITLE_DE = "Kreditspreads (ICE BofA OAS)"
+AI_DEBT_SPREADS_DEFINITION_DE = (
+    "Drei OAS-Serien (gesamt, BBB, High Yield), täglicher Schlusskurs in Prozentpunkten — "
+    "keine Schwelle, kein Signal"
+)
+AI_DEBT_SPREADS_SOURCE_DE = (
+    "FRED (ICE BofA OAS) über die D-02-Ladder (keyed primär, keyless Degrad)"
+)
+AI_DEBT_SPREADS_IDS: tuple[str, ...] = ("BAMLC0A0CM", "BAMLC0A4CBBB", "BAMLH0A0HYM2")
+
+AI_DEBT_SPREAD_NOTE_DE = (
+    "Spread-Historie rollierend ~3 Jahre seit 2026-04 (ICE-Lieferung); nie rückwärts geschätzt."
+)
+AI_DEBT_COREWEAVE_NOTE_DE = (
+    "CoreWeave erst ab 2024-12-31 (erstes 10-K 2026-03-02); Aggregate davor laufen "
+    "ohne CoreWeave, namentlich ausgewiesen."
+)
+AI_DEBT_FISCAL_NOTE_DE = (
+    "Fiscal-Quartale sind über ihr Enddatum den Kalenderquartalen zugeordnet "
+    "(MSFT/ORCL verschieben sich um 1–2 Quartale — Limitation)."
+)
+AI_DEBT_DEMARCATION_NOTE_DE = (
+    "Reine Beobachtung: Gewicht 0,00, nie SDI-Treiber, keine Schwelle, kein "
+    "Backtest-Fitting (§ 5, D-16)."
+)
+AI_DEBT_LIMITATION_NOTE_DE = (
+    "Kurzfristschulden und Short-Term-Investments bleiben bewusst außen vor "
+    "(schmale, dokumentierte Definition der Nettoverschuldung)."
+)
+
+AI_DEBT_DEALS_TITLE_DE = "Kuratierte KI-Dealliste"
+AI_DEBT_CURATED_LABEL_DE = "manuell kuratiert"
+AI_DEBT_DEALS_SOURCE_DE = "curated/ki_deals.json — manuell kuratiert (Operator-gepflegt)"

@@ -113,7 +113,12 @@ def main(argv: list[str] | None = None) -> int:
         mode = report.mode
         mode_line = f", Modus {mode}"
     else:
-        gaps = source_ladder.gaps_from_cache(args.from_cache, config.SERIES, args.as_of)
+        gaps = source_ladder.gaps_from_cache(
+            args.from_cache,
+            config.SERIES,
+            args.as_of,
+            firms=config.AI_BASKET,
+        )
         meta_mode = cache.read_meta(args.from_cache).get("mode")
         mode = str(meta_mode) if meta_mode else "offline"
         mode_line = ", offline über den Cache"

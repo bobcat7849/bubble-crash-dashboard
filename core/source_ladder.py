@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from pathlib import Path
 
-from core import cache, config, fetch_fred, fetch_market
+from core import cache, config, fetch_fred, fetch_market, fetch_sec
 
 FRESH = "fresh"
 STALE = "stale"
@@ -103,14 +103,29 @@ def gaps_from_cache(
     cache_dir: Path,
     series: Iterable[config.Series],
     as_of: date,
+    *,
+    firms: Sequence[config.BasketFirm] = (),
 ) -> tuple[Gap, ...]:
-    """Lücke für jede konfigurierte Serie, die im Cache fehlt (Offline-Stub, TC-2.1)."""
+    """Lücke für jede konfigurierte Serie, die im Cache fehlt (Offline-Stub, TC-2.1).
 
-    return tuple(
+    Für SEC-Korb-Firmen ohne jede Firmen-CSV ist die Lücke eine Firmen-Level-Lücke
+    (D-16-Rung, TC-10.1); fehlen nur einzelne Größen, wird die Größe gemeldet.
+    """
+
+    gaps = [
         Gap(item.id, item.start, as_of, NO_CACHE_ENTRY)
         for item in series
         if not cache.has_series(cache_dir, item.id)
-    )
+    ]
+    for firm in firms:
+        metric_ids = [config.ai_series_id(firm, metric) for metric in config.AI_METRICS]
+        if not any(cache.has_series(cache_dir, series_id) for series_id in metric_ids):
+            gaps.append(Gap(firm.name, firm.start, as_of, NO_CACHE_ENTRY))
+            continue
+        for series_id in metric_ids:
+            if not cache.has_series(cache_dir, series_id):
+                gaps.append(Gap(series_id, firm.start, as_of, NO_CACHE_ENTRY))
+    return tuple(gaps)
 
 
 def _failure_label(error: Exception) -> str:
@@ -256,10 +271,12 @@ def refresh_cache(
     as_of: date,
     *,
     series: Sequence[config.Series] | None = None,
+    basket: Sequence[config.BasketFirm] | None = None,
     environ: Mapping[str, str] | None = None,
     fred_transport: fetch_fred.Transport = fetch_fred.http_get,
     market_transport: fetch_fred.Transport = fetch_market.chart_http_get,
     stooq_transport: fetch_fred.Transport = fetch_market.stooq_http_get,
+    sec_transport: fetch_fred.Transport = fetch_sec.sec_http_get,
     timeout: float = config.FETCH_TIMEOUT_SECONDS,
     sleep: fetch_fred.Sleep = time.sleep,
     now: Clock = _utc_now,
@@ -268,9 +285,17 @@ def refresh_cache(
 
     Ohne ``FRED_API_KEY`` (auch als leerer String) läuft der Lauf keyless; der Modus
     steht danach je Serie und als Lauf-Stempel in ``meta.json`` (D-02, TC-5.6).
+    Der SEC-Korb läuft nur beim vollen Kaltlauf (oder explizit über ``basket``) —
+    Aufrufer mit eigener Serienliste berühren SEC nicht (Anfrage-Budget, TC-10.2).
     """
 
     configured = config.SERIES if series is None else series
+    if basket is not None:
+        configured_firms = basket
+    elif series is None:
+        configured_firms = config.AI_BASKET
+    else:
+        configured_firms = ()
     api_key = fetch_fred.load_api_key(environ)
     mode = config.MODE_KEYED if api_key is not None else config.MODE_KEYLESS
 
@@ -304,6 +329,20 @@ def refresh_cache(
                 now=now,
             )
         )
+    for firm in configured_firms:
+        reports.extend(
+            run_sec_firm_ladder(
+                cache_dir,
+                firm=firm,
+                as_of=as_of,
+                fetcher=lambda firm=firm: fetch_sec.fetch_firm_metrics(
+                    firm,
+                    transport=sec_transport,
+                    timeout=timeout,
+                ),
+                now=now,
+            )
+        )
 
     cache.write_meta(
         cache_dir,
@@ -313,6 +352,122 @@ def refresh_cache(
         fetched_at=now().isoformat(timespec="seconds"),
     )
     return FetchReport(tuple(reports), mode)
+
+
+def run_sec_firm_ladder(
+    cache_dir: Path,
+    *,
+    firm: config.BasketFirm,
+    as_of: date,
+    fetcher: Callable[[], Mapping[str, Sequence[cache.Observation]]],
+    now: Clock = _utc_now,
+) -> tuple[SeriesReport, ...]:
+    """D-16-Firmen-Rung: ein companyfacts-Fehler degradiert zur Firmen-Lücke (D-04).
+
+    Bei Erfolg entsteht je Größe eine Cache-Serie (fehlender Tag → ``missing`` je
+    Firma×Größe, ohne Firmen-Lücke). Bei vorhandenem Cache bleiben die CSVs
+    unangetastet und werden ``stale``; ohne Cache gibt es genau eine Firmen-Lücke.
+    """
+
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    fetched_at = now().isoformat(timespec="seconds")
+    url = fetch_sec.companyfacts_url(firm.cik)
+    failure: Exception | None = None
+    metrics: Mapping[str, Sequence[cache.Observation]] | None = None
+    try:
+        metrics = fetcher()
+    except Exception as error:  # noqa: BLE001 - die Ladder-Seam absorbiert jede Quellen-Ausnahme
+        failure = error
+
+    if failure is not None or metrics is None:
+        label = _failure_label(failure) if failure is not None else "keine Beobachtungen"
+        stale_reports: list[SeriesReport] = []
+        for metric in config.AI_METRICS:
+            series_id = config.ai_series_id(firm, metric)
+            if not cache.has_series(cache_dir, series_id):
+                continue
+            path = cache.series_path(cache_dir, series_id)
+            previous = cache.read_series_csv(path)
+            if not previous:
+                continue
+            newest = previous[-1].date
+            note = f"Quelle seit {newest.isoformat()} nicht aktualisiert ({label})"
+            title = f"{firm.name}: {config.AI_METRIC_TITLES_DE[metric]}"
+            entry = cache.series_entry(
+                series_id=series_id,
+                title=title,
+                source=config.SOURCE_SEC,
+                url=url,
+                mode=config.MODE_KEYLESS,
+                status=STALE,
+                fetched_at=fetched_at,
+                period_start=previous[0].date,
+                period_end=newest,
+                file_name=path.name,
+                note_de=note,
+                error=label,
+            )
+            stale_reports.append(SeriesReport(series_id, STALE, newest, note, entry))
+        if stale_reports:
+            return tuple(stale_reports)
+
+        note = f"Quelle nicht verfügbar ({label})"
+        firm_entry = cache.series_entry(
+            series_id=firm.name,
+            title=f"SEC EDGAR companyfacts {firm.name}",
+            source=config.SOURCE_SEC,
+            url=url,
+            mode=config.MODE_KEYLESS,
+            status=MISSING,
+            fetched_at=fetched_at,
+            period_start=firm.start,
+            period_end=as_of,
+            file_name=None,
+            note_de=note,
+            error=label,
+        )
+        return (SeriesReport(firm.name, MISSING, None, note, firm_entry),)
+
+    reports: list[SeriesReport] = []
+    for metric in config.AI_METRICS:
+        series_id = config.ai_series_id(firm, metric)
+        title = f"{firm.name}: {config.AI_METRIC_TITLES_DE[metric]}"
+        observations = sorted(metrics.get(metric, ()), key=lambda observation: observation.date)
+        path = cache.series_path(cache_dir, series_id)
+        if observations:
+            cache.write_series_csv(path, observations)
+            newest = observations[-1].date
+            entry = cache.series_entry(
+                series_id=series_id,
+                title=title,
+                source=config.SOURCE_SEC,
+                url=url,
+                mode=config.MODE_KEYLESS,
+                status=FRESH,
+                fetched_at=fetched_at,
+                period_start=observations[0].date,
+                period_end=newest,
+                file_name=path.name,
+            )
+            reports.append(SeriesReport(series_id, FRESH, newest, None, entry))
+        else:
+            note = f"{config.AI_METRIC_TITLES_DE[metric]}: nicht verfügbar (Tag fehlt)"
+            entry = cache.series_entry(
+                series_id=series_id,
+                title=title,
+                source=config.SOURCE_SEC,
+                url=url,
+                mode=config.MODE_KEYLESS,
+                status=MISSING,
+                fetched_at=fetched_at,
+                period_start=firm.start,
+                period_end=as_of,
+                file_name=None,
+                note_de=note,
+                error="Tag nicht verfügbar",
+            )
+            reports.append(SeriesReport(series_id, MISSING, None, note, entry))
+    return tuple(reports)
 
 
 def _fred_fetcher(
@@ -367,5 +522,6 @@ __all__ = [
     "SeriesReport",
     "gaps_from_cache",
     "refresh_cache",
+    "run_sec_firm_ladder",
     "run_source_ladder",
 ]

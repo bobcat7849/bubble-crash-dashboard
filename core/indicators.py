@@ -399,6 +399,22 @@ def _readings_at(data: _CountryData, country: str, as_of: date) -> tuple[Indicat
                         note_de="Umverteilung im Gang" if flagged else None,
                     )
                 )
+        elif spec.key == config.KEY_BANK_INDEX:
+            latest = data.series[spec.key].at_or_before(as_of)
+            if latest is None:
+                readings.append(
+                    _reading(spec.key, available=False, signal=False, note_de="nicht verfügbar")
+                )
+            else:
+                # Reine Beobachtung (D-17/FR-021): nie ein Signal, nie SDI-Treiber.
+                readings.append(
+                    _reading(
+                        spec.key,
+                        available=True,
+                        signal=False,
+                        value=latest.value,
+                    )
+                )
         else:  # pragma: no cover - config und Ausweis sind absichtlich deckungsgleich
             raise AssertionError(f"unbekannter Indikator {spec.key}")
     return tuple(readings)

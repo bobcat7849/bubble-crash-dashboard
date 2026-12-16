@@ -60,7 +60,8 @@ def test_tc_2_1_offline_stub_over_empty_cache_exits_zero_with_full_gap_list(
 
     assert result.returncode == 0, result.stderr
     gap_lines = [line for line in result.stdout.splitlines() if line.startswith("  ")]
-    assert len(gap_lines) == len(config.SERIES)
+    # #8.2/TC-10.1: je KI-Korb-Firma eine Firmen-Level-Lücke zusätzlich zu den Serien.
+    assert len(gap_lines) == len(config.SERIES) + len(config.AI_BASKET)
     for series in config.SERIES:
         assert f"{series.id}: nicht verfügbar" in result.stdout
 
