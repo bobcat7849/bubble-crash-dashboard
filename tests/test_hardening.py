@@ -23,10 +23,10 @@ REQUIREMENT_ROW = re.compile(r"^\| ((?:N?FR)-\d{3}) \|", re.MULTILINE)
 TC_REFERENCE = re.compile(r"TC-(\d+)\.(\d+)")
 TEST_ID = re.compile(r"def test_tc_(\d+)_(\d+)_")
 
-EXPECTED_FR_COUNT = 20
-# FR-020 (KI-Schulden, Anforderungsänderung 2026-12-13) ist offen und durch OQ-010
-# blockiert; die Matrix weist sie ohne Ticket/Test aus.
-PENDING_REQUIREMENTS = {"FR-020"}
+EXPECTED_FR_COUNT = 21
+# FR-020 (KI-Schulden) und FR-021 (Bankaktien) sind am 2026-12-16 spezifiziert,
+# aber noch ohne Umsetzung; die Matrix weist beide ohne Ticket/Test aus.
+PENDING_REQUIREMENTS = {"FR-020", "FR-021"}
 REPO_SIZE_LIMIT_KIB = 1024 * 1024  # NFR-006: Repo-Größe < 1 GB
 
 
@@ -60,7 +60,7 @@ def _test_ids_in_suite() -> set[str]:
 
 
 def test_tc_7_3_fr_matrix_lists_every_requirement_with_ticket_and_test() -> None:
-    """Jede FR-001–FR-019 steht mit Ticket und Test in der Matrix; FR-020 ist offen."""
+    """Jede FR-001–FR-019 steht mit Ticket und Test in der Matrix; FR-020/FR-021 sind offen."""
 
     functional = _requirement_ids(re.compile(r"FR-\d{3}"))
     rows = _matrix_rows()

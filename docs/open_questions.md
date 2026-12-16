@@ -103,6 +103,8 @@ C-005: Der keylose Stooq-CSV-Download ist mindestens seit 2026-12 durch eine Ant
 **Element:** FR-020  
 **Raised by:** /requirements, 2026-12-13  
 **Blocking:** Yes  
-**Status:** Open  
+**Status:** Resolved  
+**Antwort (Nutzer, 2026-12-16):** Reading (a) erweitert — quantitativer KI-Korb über SEC EDGAR (Finanzierungslücke, Nettoverschuldung, Emissionen), Kreditspreads über FRED, dazu eine kuratierte Dealliste großer KI-Schuldenemissionen mit Betrag, Datum, Quelle; Fehlendes bleibt „nicht verfügbar" (FR-004), nie geschätzt. SEC EDGAR wird als freie Quelle in C-001 aufgenommen.  
+**Resolved in:** `docs/requirements.md` (FR-020, C-001).  
 
 FR-020 verlangt einen eigenen KI-Schulden-Indikator, aber FRED, Stooq und Yahoo führen keine KI-spezifische Schuldenreihe; Unternehmensanleihen und Private Credit sind nur aggregiert oder gar nicht verfügbar. Bis zur Klärung bleibt der Indikator „nicht verfügbar" (FR-004). Readings: (a) Aggregierte Reihen zu Unternehmensanleihen als Näherung — billig, aber der KI-Anteil ist nicht isolierbar. (b) Kuratierte, quellenbelegte Ereignisliste großer KI-Schuldenemissionen — manuell gepflegt, außerhalb der drei automatisierten Quellen. (c) Indikator zurückstellen, bis eine belastbare freie Reihe existiert.

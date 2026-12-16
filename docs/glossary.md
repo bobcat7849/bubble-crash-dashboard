@@ -14,6 +14,7 @@
 | Haushaltsschuldenquote | Schuldenstand der Haushalte in % des BIP; Wachstumsraten (3 und 5 Jahre) messen die Kreditausweitung. | |
 | Unternehmensschuldenquote | Schuldenstand der nichtfinanziellen Unternehmen in % des BIP; Wachstumsraten (3 und 5 Jahre) messen die Kreditausweitung. | |
 | KI-Schulden | Schuldenfinanzierung der KI-Infrastruktur (Hyperscaler, Rechenzentrumsbetreiber, Zweckgesellschaften), über Anleihen oder Private Credit; eigener Indikator (FR-020, OQ-010). | |
+| Finanzierungslücke | Investitionen (Capex) minus operativer Cashflow je Periode; dauerhaft negative Lücken erfordern externe Finanzierung (FR-020). | |
 | Debt-Service-Ratio | Zins- und Tilgungszahlungen eines Sektors in % seines Einkommens. | Schuldendienstquote |
 | Margin Debt | Kredite, die Wertpapierkunden bei Brokern gegen Depotwerte aufnehmen. | |
 | Marktkapitalisierung | Börsenwert aller notierten Aktien eines Marktes; Referenzgröße für Margin Debt (FR-009). | |
