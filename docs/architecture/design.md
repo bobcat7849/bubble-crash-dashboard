@@ -1,12 +1,15 @@
 # Solution Design — Bubble-Crash-Dashboard
 
-Stage-2-Design (2026-12-13) auf Basis von `docs/requirements.md` (FR-001–FR-019, NFR-001–NFR-006,
+Stage-2-Design (2026-12-13) auf Basis von `docs/requirements.md` (FR-001–FR-021, NFR-001–NFR-006,
 C-001–C-008), `docs/glossary.md` und den am 2026-12-13 gelösten OQ-001–OQ-004
 (`docs/open_questions.md`). Bewährte Muster des Schwester-Repos `bobcat7849/market-signals`
 (öffentliche Referenz, geprüft 2026-12-13): Source-Ladder (frisch → stale → fehlend), FRED-Auth mit
 injizierbarem Transport, deterministische Snapshot-CSVs + `meta.json`, Jinja-Render zu statischem HTML,
 Monthly-Workflow mit Pages-Artifact-Deploy, Fixture-Tests ohne Shipped-Data-Assertions. Dieses Projekt
 ist ein **eigenes Repo**, kein zweites Dashboard in market-signals (Nutzerentscheidung).
+
+Nachtrag 2026-12-16 (Issue #8, OQ-010-Antwort): FR-020 (KI-Schulden) und FR-021 (Bankaktien
+beobachten) — Entscheidungen D-16/D-17; alle neuen Quellen am 2026-12-16 live verifiziert (§ 3).
 
 **Namens-Festlegungen (Vorschlag, vom Nutzer überschreibbar):** Repo
 `bobcat7849/bubble-crash-dashboard`, Pages <https://bobcat7849.github.io/bubble-crash-dashboard/>,
@@ -34,6 +37,8 @@ cron "23 5 1 * *" + workflow_dispatch (run_date-Override)
       core/fetch_fred.py    REST-API mit FRED_API_KEY (primär)
                             → ohne Key: fredgraph.csv keyless + Retry (D-02)
       core/fetch_market.py  Yahoo-Chart-API primär, Stooq keyless Fallback (D-05)
+      core/fetch_sec.py     SEC EDGAR companyfacts keyless (D-16): 6 Korb-Firmen
+                            → cache/ je Firma×Tag; jede Ausnahme → Lücke
         → cache/            Raw-CSV je Serie + meta.json (Quelle, Serie, Abrufzeitpunkt;
                             nie committet — FR-003, NFR-006)
       core/indicators.py    Credit-Gap, Schuldenquoten, DSR, Margin Debt, Bankausfälle,
@@ -51,7 +56,7 @@ cron "23 5 1 * *" + workflow_dispatch (run_date-Override)
 Alles unterhalb von `cache/` ist eine reine Funktion von `(cache, Stichtag)` — die eine Test-Seam
 dieses Systems (§ 9); der Backtest liest ausschließlich Cache-Daten (NFR-003).
 
-## 3. Verifizierte Datenquellen (Design-Zeit-Prüfung 2026-12-13, gegen FRED-Seiten)
+## 3. Verifizierte Datenquellen (Design-Zeit-Prüfung 2026-12-13; #8-Zeilen live 2026-12-16)
 
 | Indikator | Quelle / Serie | Frequenz | Verfügbar ab | Status |
 |---|---|---|---|---|
@@ -63,8 +68,14 @@ dieses Systems (§ 9); der Backtest liest ausschließlich Cache-Daten (NFR-003).
 | Yield US | `T10Y3M` (ab 1982-04), `T10Y2Y` (ab 1976-06) | Täglich | s. Spalte | verifiziert (T10Y3M auch im Schwester-Repo) |
 | Referenzindizes | Yahoo `^GSPC`, `^IXIC`; Fallback Stooq keyless | Täglich | Spans je Symbol in config gepinnt; gegen Endpunkt verifizieren (Ticket 2/6) | Schwester-Muster D-21: gepinnte Epoch-Spans, Browser-UA, Density-Guard (≥ 200 Bars/Jahr, sonst ehrlicher Abbruch), nie `range=max` |
 | FRED-Auth | REST `api.stlouisfed.org/fred/series/observations` mit `FRED_API_KEY`; ohne Secret: `fredgraph.csv` + Retry + Lücken-Ausweis | — | — | Nutzerentscheidung OQ-001; Secret-Kopie = Nutzer-Wizard-Schritt |
+| KI-Korb (FR-020) | SEC EDGAR `data.sec.gov/api/xbrl/companyfacts/CIK##########.json`, keyless, deklarierter User-Agent; 6 Firmen (D-16) | Quartal (XBRL-Fakten) | je Firma ab erster 10-Q (CoreWeave ab 2024-12-31) | live verifiziert 2026-12-16 (EDGAR-Firmenseiten + companyconcept): CIKs und Tag-Matrix s. D-16; 403 Rate-Threshold → Lücke (§ 12) |
+| Kreditspreads (FR-020) | FRED `BAMLC0A0CM` (US Corporate gesamt), `BAMLC0A4CBBB` (BBB), `BAMLH0A0HYM2` (High Yield) — ICE BofA OAS | Täglich (Close), %, NSA | rollierend ~3 Jahre (ICE liefert FRED seit 2026-04 nur noch 3 Jahre) | live verifiziert 2026-12-16 (Serienseiten; Letztwerte 1,03/1,28/3,91 pp per 2026-12-15); `fredgraph.csv` keyless antwortete nicht (Timeout) — Lauf über die D-02-Ladder |
+| Bankenindex (FR-021) | Yahoo `^BKX` (KBW Bank Index); Alternative `KBE` (ETF-Proxy) | Täglich | 1993-02-22 | live verifiziert 2026-12-16 über den Chart-Endpunkt aus `fetch_market.py`: 8 513 Bars, 251,8/Jahr — Density-Guard bestanden; KBE ab 2005-11-15 verifiziert |
+| KI-Dealliste (FR-020) | `curated/ki_deals.json` — operator-gepflegt, committet (kein Abruf) | — | — | Inhalt operator-owned; Tests asserten nie den Inhalt, nur Verhalten mit Fixtures (DoR) |
 
-Anfrage-Budget: 12 Serienabrufe (10 FRED, 2 Indizes) pro Kaltlauf — weit unter NFR-002 (≤ 10 min).
+Anfrage-Budget: 22 Abrufe pro Kaltlauf — 13 FRED (10 bestehende + 3 OAS), 3 Yahoo-Indizes
+(2 Referenz + `^BKX`), 6 SEC-companyfacts (je ~5–15 MB; die größten Einzeldownloads) — weit unter
+NFR-002 (≤ 10 min; die 6 SEC-Downloads mit Parsing bleiben einstellig in Minuten).
 Kunde ich nie: der Cache wird nie committet; veröffentlicht werden nur `dashboard.html`,
 `index.html` (byteidentische Kopie, damit die Root-URL das Dashboard zeigt) und
 `data/dashboard_data.json` (C-008, NFR-006; Nutzerentscheidung 2026-12-13).
@@ -163,6 +174,71 @@ Kunde ich nie: der Cache wird nie committet; veröffentlicht werden nur `dashboa
 - **D-15 Determinismus (NFR-003):** sortierte JSON-Keys, feste Iterationsordnung, feste
   Dezimalprägung; einzige Uhrzeit im Output ist der Erzeugungszeitstempel; zwei Läufe über
   denselben Cache sind byte-identisch (Test § 9).
+- **D-16 KI-Schulden über einen festen KI-Korb (FR-020; OQ-010-Antwort 2026-12-16; C-001):**
+  Korb wie BIS-Quartalsbericht Dezember 2026 (Box B): Alphabet (CIK 1652044, FYE 12-31),
+  Amazon (1018724, 12-31), Meta (1326801, 12-31), Microsoft (789019, 06-30), Oracle (1341439,
+  05-31), CoreWeave (1769628, 12-31, erstes 10-K 2026-03-02) — alle CIKs live verifiziert
+  (EDGAR-Firmenseiten, 2026-12-16). **Nvidia (1045810) bleibt draußen:** Chip-Lieferant, kein
+  Infrastruktur-Finanzierer im Sinne der Metrik; live-Befund 2026-12-16: NVDA-Schulden
+  (`LongTermDebt`) 8,468 → 33,366 → 32,371 Mrd. USD (2026-01-25 / 07-26 / 10-25) — die
+  „wenig Schulden"-Prämise ist teilveraltet, aber Nvidias operativer Cashflow überdeckt seine
+  Capex bei Weitem; eine Aufnahme würde die aggregierte Finanzierungslücke ins Negative kippen
+  und das Signal verwässern. NVDA-Emissionen erfasst stattdessen die kuratierte Dealliste;
+  Korb-Mitgliedschaft ist eine dokumentierte config-Änderung, falls NVDA die Nettoverschuldung
+  strukturell hält (Review-Trigger).
+  **Quelle/ Abruf:** `data.sec.gov/api/xbrl/companyfacts/CIK##########.json`, keyless,
+  deklarierter User-Agent Pflicht (SEC Fair-Access), 6 Abrufe je Kaltlauf, injizierbarer
+  Transport wie FRED; jede Ausnahme → Source-Ladder → Lücke (D-04), nie Abbruch.
+  **XBRL-Tag-Matrix (live verifiziert 2026-12-16, companyconcept-Endpunkt):** Capex
+  `PaymentsToAcquirePropertyPlantAndEquipment` (MSFT ✓, GOOGL ✓; dort ist ProductiveAssets 404)
+  bzw. `PaymentsToAcquireProductiveAssets` (AMZN ✓); OCF `NetCashProvidedByUsedInOperatingActivities`
+  (MSFT ✓); Schulden `LongTermDebtNoncurrent` (MSFT ✓, META ✓, CRWV ✓) bzw. `LongTermDebt`
+  (NVDA ✓) bzw. **Oracle: beide Kandidaten 404** — dritte Variante, in [#8.2] einmalig aus
+  companyfacts gepinnt; Cash `CashAndCashEquivalentsAtCarryingValue` (MSFT ✓). Deshalb trägt die
+  config je Firma eine geordnete Tag-Kandidatenliste; der Client löst sie lokal im einen
+  companyfacts-Abruf (keine Zusatzrequests), ohne Treffer → „nicht verfügbar" je Firma×Größe.
+  **Quartalslogik (aus den Live-Daten abgeleitet):** nur Formen 10-Q/10-K(/A) — 8-K-Rückrechnungen
+  (MSFT 2024-12-03) und TTM-Spans (AMZN) werden gefiltert; Cashflow-Tags sind im 10-Q
+  fiscal-YTD kumuliert — MSFT/AMZN taggen zusätzlich diskrete Quartale (frame `CYxxxxQn`),
+  Alphabet seit ~2022 NUR YTD-Spans → De-Kumulation ist Kernregel: Quartalswert = YTD(n) −
+  YTD(n−1) im selben Geschäftsjahr, Q4 = FY − 9-Monats-YTD; Bestandswerte (Schulden, Cash) sind
+  Instant-Fakten (frame `…QnI`); Duplikate gleicher Spanne → späteste `filed`-Datei gewinnt.
+  Alles reine Funktion über dem Cache, per Hand-Fixture getestet (§ 9).
+  **Abgeleitete Größen je Firma×Quartal (nie geschätzt, FR-004):** Finanzierungslücke = Capex −
+  operativer Cashflow; Nettoverschuldung = Langfristschulden − Cash&Equivalents (bewusst schmale,
+  dokumentierte Definition — Kurzfristschulden und Short-Term-Investments bleiben außen vor,
+  als Limitation ausgewiesen); Anleiheemissionen = QoQ-Anstieg der Langfristschulden
+  (Netto-Neuemission, Tilgungen saldiert — ausgewiesen). Korbaggregate summieren nur verfügbare
+  Firmen und listen die fehlenden namentlich; Fiscal-Quartale werden über ihr Enddatum in
+  Kalenderquartale gelegt (MSFT/ORCL verschieben um 1–2 Quartale — Limitation). Plausibilitäts-
+  Belege der Live-Daten: META `LongTermDebtNoncurrent` 28,8 Mrd. (Q4-2024) → 83,7 Mrd. (Q2-2026);
+  CRWV 5,5 → 17,3 Mrd. (Q4-2024 → Q1-2026) — genau die Bewegung, die die Sektion sichtbar macht.
+  **Kreditspreads (vierte Größe):** FRED `BAMLC0A0CM` / `BAMLC0A4CBBB` / `BAMLH0A0HYM2` (live
+  verifiziert, s. § 3); ICE liefert FRED seit 2026-04 nur noch rollierend ~3 Jahre — als
+  Datenstands-Note und Risiko (§ 12), nie rückwärts geschätzt. Keine Schwelle, reine Beobachtung.
+  **Kuratierte Dealliste:** `curated/ki_deals.json` — operator-gepflegt, committet; NICHT `data/`
+  (D-03-QA-Pin hält `data/` exklusiv für veröffentlichte JSON) und nicht `cache/` (git-ignored,
+  keine Auditspur). Schema je Eintrag: `emittent`, `betrag_usd`, `datum` (ISO), `quelle` (Beleg);
+  ungültige Einträge werden übersprungen und gemeldet, eine fehlende Datei wird als „nicht
+  verfügbar" ausgewiesen. Der Inhalt ist operator-owned: Tests asserten nie shipped data (DoR).
+  Kein SDI-Beitrag, kein Backtest-Fitting — alle vier Größen sind Beobachtung (§ 5).
+- **D-17 Bankindex via Yahoo, Gewicht 0 (FR-021):** Symbol `^BKX` (KBW Bank Index), live
+  verifiziert 2026-12-16 (s. § 3): gepinnter Span ab 1993-02-22, Yahoo primär über den bestehenden
+  Chart-Endpunkt aus `fetch_market.py` (Browser-UA, Density-Guard bestanden), Stooq nicht
+  konfiguriert (ehrlicher „kein Symbol"-Ausweis statt schlechtem Fallback); `KBE` (ab
+  2005-11-15) live verifiziert und als dokumentierte Alternative im config-Kommentar gepinnt.
+  Behandlung exakt wie Bankausfälle (D-10): `IndicatorSpec` Familie Beobachtung, Gewicht 0,00,
+  Zeile in der USA-Tabelle (Wert, Datenstand, Quelle); KEINE Schwelle — die Spezifikation
+  definiert keine, und eine erfundene Schwelle wäre eine Anforderungsänderung; Anzeige „—".
+  Nie SDI-Treiber (Gewicht 0 + Familien-Filter in `composite.py`), nie Bestätigungs-Overlay.
+  **Backtest-Anschluss an die bank_failures-Konvention:** Familie Beobachtung zählt nie in
+  `_has_debt_basis` (Krisen bleiben nur mit Schulden-/Kredit-Basis prüfbar) — unverändert. Ein
+  dokumentierter Unterschied: `bank_failures` bekommt eine Backtest-Zeile, weil D-10 eine
+  dokumentierte Kennzahl-Schwelle (>10/Jahr) definiert; Bankindex und KI-Größen haben keine
+  dokumentierte Schwelle → sie werden NICHT als Signalreihe an den Backtest übergeben — eine
+  leere Signalreihe würde für jede prüfbare Krise eine Schein-Auslassung listen. Begründung ist
+  die D-10-Logik selbst: koinaldent beobachten, nie voraussetzen. Bank-CDS und Loan-Loss-
+  Provisionen: „nicht verfügbar" (FR-004), bis eine freie Quelle existiert — als Note ausgewiesen.
 
 ## 5. SDI: Gewichte, Schwellen, Alarmlogik (FR-012, FR-017; OQ-003/004-Antworten)
 
@@ -205,6 +281,16 @@ Rückrechnung. **Alarmlogik („nie still grün"):** fehlt der Credit-Gap oder s
 Schulden-/Kreditindikatoren nicht verfügbar, trägt der Status den Zusatz „eingeschränkte
 Datenbasis" und bleibt höchstens gelb — Unvollständigkeit kann nie grün aussehen. Composite-Signal für den Backtest: SDI ≥ 50 (D-11).
 
+**Beobachtungs-Indikatoren (Gewicht 0, nie SDI-Treiber; D-10/D-16/D-17):** Bankausfälle
+(bestehend, Kennzahl-Schwelle > 10/Jahr), Bankindex `^BKX` (FR-021) sowie die vier KI-Schulden-
+Größen und die drei OAS-Kreditspreads (FR-020) erscheinen im Ausweis mit Wert, Datenstand und
+Quelle — SDI-Zähler, Nenner, Renormierung, Abdeckungsausweis, Treiberliste und Gefahrenstufen
+bleiben von ihnen unberührt. Es gibt keine Signal-Schwellen für die neuen Indikatoren: die
+Spezifikation definiert keine, und eine erfundene Schwelle wäre eine Anforderungsänderung,
+kein Design-Pin. Einzige Ausnahme bleibt die dokumentierte D-10-Kennzahl der Bankausfälle.
+Ohne dokumentierte Schwelle fließt ein Beobachtungs-Indikator auch nicht als (leere)
+Signalreihe in den Backtest — Schein-Auslassungen wären unehrlich (D-17).
+
 ## 6. Backtest-Design (FR-013–FR-016; OQ-002-Antwort)
 
 1. **Fenster je Referenzkrise (D-06):** aus Tageskursen des Referenzindex abgeleitet, mit dem
@@ -243,6 +329,23 @@ Live-Verifikation nach dem ersten Push folgt der Checkliste „Erster Deploy" im
 `scripts/update_dashboard.py` (Kaltlauf ≤ 10 min, NFR-002); `--publish` bereitet den
 Snapshot-Commit vor und meldet den ausstehenden Push (Fleet-Politik, C-008).
 
+## 7a. Dashboard-Sektionen (FR-018, FR-020, FR-021)
+
+- **USA-Tabelle:** eine Zeile je Indikator wie bisher, ergänzt um die Zeile Bankindex
+  (`^BKX`; Familie Beobachtung, Gewicht 0, „—" statt Schwelle, Wert + Datenstand + Quelle,
+  nie SDI-Treiber — D-17). Die Methodik-Tabelle rendet die neue Zeile aus denselben
+  config-Konstanten (D-14).
+- **Neue Sektion „KI-Schulden (Beobachtung)" (D-16):** die vier Größen als Korb-Quartalswerte —
+  Finanzierungslücke, Nettoverschuldung, Anleiheemissionen (je Korbquartal mit Summe über
+  verfügbare Firmen und namentlicher Lückenliste) — plus Kreditspreads (drei OAS-Serien mit
+  Wert, Verlauf, Datenstand) plus Dealliste als Tabelle (Emittent, Betrag, Datum, Quelle) plus
+  ehrliche Notes: Spread-Historie rollierend ~3 Jahre seit 2026-04, CoreWeave ab 2024-12-31,
+  Definitionen und Herkünfte aus config gerendert (D-14). Fehlt eine Größe je Firma oder der
+  Korb komplett, steht „nicht verfügbar" (FR-004) — nie geschätzt.
+- **`dashboard_data.json`:** top-level `ki_schulden`-Objekt (deterministisch, sortierte Keys,
+  D-15); der Bankindex fließt durch das bestehende indicators-Array. Seitengewicht-Pin
+  ≤ 500 KB bleibt.
+
 ## 8. Repo-Layout
 
 ```
@@ -253,14 +356,17 @@ bubble-crash-dashboard/
 │   ├── config.py                   # Serien, Lags, Schwellen, Gewichte, Krisenliste, Alarmlogik-Konstanten
 │   ├── fetch_fred.py               # REST mit Key + keyless-Degrad; injizierbarer Transport
 │   ├── fetch_market.py             # Yahoo primär, Stooq-Fallback; Quellenwahl je Abruf
+│   ├── fetch_sec.py                # SEC EDGAR companyfacts, keyless, UA-Pflicht (D-16)
 │   ├── source_ladder.py            # frisch → stale → fehlend (D-04)
 │   ├── cache.py                    # cache/-CSV + meta.json schreiben/lesen (Format-Eigentümer)
 │   ├── indicators.py                # (cache, Stichtag) → Indikatorwerte, -status, Signale
+│   ├── ai_debt.py                  # (cache, Stichtag) → KI-Korb-Ausweise + Dealliste (rein, D-16)
 │   └── composite.py                # SDI + Gefahrenstatus + Treiber + Stufenwechsel-Datum
 ├── engines/backtest.py             # Crash-Window, Signale, Precision/Recall, Falsifikationsbericht
 ├── generators/render.py            # Jinja → site/dashboard.html + byteidentisches site/index.html + site/data/dashboard_data.json
 ├── templates/dashboard.html.j2     # single-file, CSS inline, Methodik-Sektion aus config gerendert
 ├── tests/                          # Fixtures (synthetisch), offline CLI, gefaktes Transport
+├── curated/ki_deals.json           # operator-gepflegte KI-Dealliste (kein Abruf, D-16)
 ├── data/dashboard_data.json        # veröffentlichte Daten-JSON (monatlich ersetzt committet)
 ├── data/history/YYYY-MM.json       # monatliche Auditspur (Drossel NFR-006)
 └── cache/                          # Rohdaten-Cache, git-ignored (FR-003)
@@ -268,7 +374,10 @@ bubble-crash-dashboard/
 
 Modul-Hygiene: eine Verantwortlichkeit, ein Eigentümer (config hält jede Konstante, die die
 Methodik-Seite zeigt; fetch berührt das Netz; alles nach cache ist rein und offline testbar;
-`scripts/` nur Einstiegspunkt).
+`scripts/` nur Einstiegspunkt). Der Schicht-Contract scripts → generators → engines → core bleibt:
+`fetch_sec.py` hängt als dritte Quelle in die Source-Ladder (Fehler → Lücke, nie Abbruch), mit
+deklariertem User-Agent und 6 Abrufen je Kaltlauf (D-16); `ai_debt.py` liest nur Cache-CSVs und
+die operator-Datei, nie das Netz — damit gilt die eine Test-Seam (§ 9) für die KI-Schulden genauso.
 
 ## 9. Teststrategie (Fixture-basiert, ohne Shipped-Data-Assertions)
 
@@ -288,6 +397,12 @@ Schwester-Muster). Jedes Ticket liefert seine Tests mit (DoR-Test-Designe stehen
 - **Backtest:** Mini-Historien → exakte Windows, Treffer, Lead Times, Fehlalarme,
   Precision/Recall; gelistete Krise ohne Qualifikation → Meldung; „nicht prüfbar"-Ausweis;
   2022-Flag an/aus; Shift-Canary (um 12 Monate verschobene Serie muss andere Ergebnisse liefern).
+- **KI-Schulden (D-16):** synthetische companyfacts-Fixtures (frame-Einträge, YTD-only-Spans,
+  Duplikate, 8-K/TTM-Müll) → handgerechnete Quartalswerte inkl. De-Kumulation und Q4 = FY −
+  9-M-YTD; fehlender Tag je Firma → „nicht verfügbar" + Korbaggregat nur über verfügbare Firmen
+  mit Lückenliste; Deallisten-Validator mit Fixture-Dateien (gültig/ungültig/fehlend) — nie
+  Shipped-Data-Assertions (DoR); Bankindex: Zeile ohne Signal, SDI unverändert, keine
+  Backtest-Signalreihe (D-17).
 - **Ladder/Fetch:** Fake-Transport (200 JSON, 200 CSV, 403, Müll, Timeout) → frisch/stale/fehlend;
   keyless-Retry-dann-Lücke; `meta.json`-Form (Quelle, Serie, Abrufzeitpunkt); Modus-Ausweis
   keyed/keyless.
@@ -301,7 +416,9 @@ Schwester-Muster). Jedes Ticket liefert seine Tests mit (DoR-Test-Designe stehen
 
 Reihenfolge und Blockiervorderungen; jedes Ticket ein vertikaler Tracer-Bullet, für sich demoable
 und in ein Kontextfenster passend. Vorgeschlagene Issue-Titel `[<n>.<k>]` gemäß Hauskonvention
-(Nummerierung bei Anlage).
+(Nummerierung bei Anlage). Nachtrag #8 (2026-12-16): FR-020/FR-021 werden als Kind-Tickets
+[#8.1] Bankindex, [#8.2] SEC/FRED/Dealliste-Datenbeschaffung, [#8.3] KI-Indikatoren +
+Dashboard-Sektion umgesetzt (Body-Dateien zur Issue-Anlage; [#8.3] blockiert von [#8.2]).
 
 | # | Ticket | Liefert (Ende-zu-Ende) | FR/NFR/C | Blockiert von | Test-Design-Hinweise (DoR) |
 |---|---|---|---|---|---|
@@ -327,10 +444,12 @@ und in ein Kontextfenster passend. Vorgeschlagene Issue-Titel `[<n>.<k>]` gemä�
 | FR-015 Precision/Recall | § 6.6 |
 | FR-016 Falsifikationsbericht | § 6.7 |
 | FR-017 Gefahrenstatus | § 5 Alarmlogik |
-| FR-018 Dashboard | D-14, Ticket 5 |
+| FR-018 Dashboard | D-14, Ticket 5, § 7a |
 | FR-019 Deploy | D-12, § 7 |
+| FR-020 KI-Schulden | D-16, § 3, § 7a |
+| FR-021 Bankaktien beobachten | D-17, § 5, § 7a |
 | NFR-001–NFR-006 | D-15; § 2 Budget; § 9 Canary; § 7; D-12/D-03 |
-| C-001–C-008 | D-02 (C-001, Re-Pin 2026-12-13); § 3/D-07 (C-002); § 3/§ 6 (C-003); D-10/§ 3 (C-004); D-05 (C-005); § 6.7 (C-006); § 3 (C-007); D-12/§ 7 (C-008) |
+| C-001–C-008 | D-02 (C-001, Re-Pin 2026-12-13), D-16 (C-001, SEC-Neuaufnahme 2026-12-16); § 3/D-07 (C-002); § 3/§ 6 (C-003); D-10/§ 3 (C-004); D-05 (C-005); § 6.7 (C-006); § 3 (C-007); D-12/§ 7 (C-008) |
 
 ## 12. Offene Design-Risiken
 
@@ -349,3 +468,22 @@ und in ein Kontextfenster passend. Vorgeschlagene Issue-Titel `[<n>.<k>]` gemä�
 - **Offene, nicht-blockierende OQs:** OQ-007 2022 (Config-Flag, Default an), OQ-008 Snapshot-Takt
   (monatliche Commits erfüllen „höchstens wöchentlich"), OQ-005 Bankausfälle US-only (D-10 folgt der
   Annahme); OQ-006 ist entschieden (USA only, Anforderungsänderung 2026-12-13).
+- **SEC-Rate-Limit (D-16):** SEC EDGAR weist programmgesteuerte Abrufe IP-basiert mit 403
+  „Request Rate Threshold Exceeded" ab — zur Design-Zeit (2026-12-16) vom Pipeline-Egress
+  reproduziert. Der Läufer deklariert einen User-Agent, hält 6 Abrufe je Kaltlauf ein und weist
+  403 als Lücke aus (D-04); ein Runner mit frischer IP trifft die Schwelle nicht, getroffen
+  degradiert er ehrlich.
+- **XBRL-Tag-Vielfalt (D-16):** zwei Capex-Tags, drei Schulden-Tags (Oracles operatives Tag ist
+  offen — beide Kandidaten 404, [#8.2] pinnt es einmalig aus companyfacts), YTD-kumulierte 10-Q-
+  Spans ohne diskrete Quartale (Alphabet seit ~2022). Kandidatenlisten je Firma, De-Kumulationsregel
+  und Firmen-Lücken fangen das auf; die Matrix ist für MSFT/GOOGL/AMZN/META/CRWV live verifiziert.
+- **Kurze CoreWeave-Historie (D-16):** XBRL-Fakten erst ab 2024-12-31 (erstes 10-K 2026-03-02) —
+  Korbaggregate vor 2025 laufen ohne CoreWeave, namentlich ausgewiesen.
+- **FRED-OAS nur rollierend ~3 Jahre (D-16):** ICE-Lizenzänderung seit 2026-04; der Spread-Verlauf
+  beginnt ~2023-12, und der Cache konserviert ältere Stände erst, sobald sie einmal geholt wurden —
+  als Datenstands-Note ausgewiesen, nie rückwärts geschätzt; keylos antwortete `fredgraph.csv`
+  zur Design-Zeit gar nicht (OQ-001-Befund bestätigt).
+- **Kuratierte Dealliste ist manuell gepflegt (D-16):** Vollständigkeit und Aktualität sind
+  Operator-Verantwortung; die Sektion weist „manuell kuratiert" aus; ungültige Einträge werden
+  gemeldet, nicht gerettet. NVDA-Beobachtung: Nvidias 2026er-Emissionen (~+25 Mrd. USD im
+  Quartal bis 2026-07-26) gehören in die Dealliste, nicht in den Korb (D-16-Review-Trigger).
