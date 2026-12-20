@@ -255,7 +255,9 @@ Kunde ich nie: der Cache wird nie committet; veröffentlicht werden nur `dashboa
   bonds, misc; Mrd. USD), die Notiz nennt Anteil am BIP (gegen FRED `GDP`) und effektiven
   Zins (Summe ÷ letzter öffentlich gehaltener Schuldenstand aus `debt_to_penny`); jede
   Lücke bleibt „nicht verfügbar" (FR-004). `IndicatorSpec` trägt dafür `unit_de`,
-  `value_decimals` und `has_signal_threshold`.
+  `value_decimals` und `has_signal_threshold`. Perzentile erscheinen erst ab 24 Monatswerten,
+  sonst „zu kurze Historie"; nicht verfügbare KI-Größen fasst eine gemeinsame Lückenbox mit
+  Ursache (z. B. HTTP 403) und einer Firmenliste zusammen.
 
 ## 5. SDI: Gewichte, Schwellen, Alarmlogik (FR-012, FR-017; OQ-003/004-Antworten)
 

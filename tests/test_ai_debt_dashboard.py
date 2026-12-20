@@ -651,7 +651,7 @@ def test_tc_11_10_deals_render_valid_invalid_and_missing_with_curated_label(
     )
     valid_html = valid_result.html_path.read_text(encoding="utf-8")
     assert "Beispiel AG" in valid_html
-    assert "30.000.000.000 USD" in valid_html
+    assert "30,0 Mrd. USD" in valid_html
     assert "2025-11-03" in valid_html
     assert "https://example.invalid/q1" in valid_html
     assert config.AI_DEBT_CURATED_LABEL_DE in valid_html

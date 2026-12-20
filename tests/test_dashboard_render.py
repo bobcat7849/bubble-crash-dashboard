@@ -257,6 +257,10 @@ def test_tc_3_4_german_strings_and_limitations_are_visible(
     # Die Fehlalarm-Liste steht nur im Falsifikationsbericht, nicht zusätzlich im Backtest.
     assert html.count("<h3>Fehlalarme</h3>") == 1
     assert '<a href="#falsifikation">Falsifikationsbericht</a>' in html
+    assert "Lauf vom" in html
+    assert "function stageLegend" in html
+    assert "Fehlalarm = Signal-Episode" in html
+    assert "kein Signal" in html
 
 
 # --- TC-3.5: Seitengewicht ≤ 500 KB ---------------------------------------

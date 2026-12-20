@@ -786,9 +786,10 @@ AI_DEBT_GAP_BRIDGE_TITLE_DE = "Brücke Capex − operativer Cashflow (letztes Qu
 
 BUBBLE_BOARD_TITLE_DE = "Kreditblase USA"
 BUBBLE_BOARD_SUMMARY_TITLE_DE = "Lage in einem Satz"
+PERCENTILE_MIN_OBSERVATIONS = 24
 BUBBLE_BOARD_NOTE_DE = (
     "Perzentile und Schwellenabstände sind reine Einordnung: kein Signal, nicht kalibriert, "
-    "keine Backtest-Grundlage."
+    f"keine Backtest-Grundlage; Perzentile erst ab {PERCENTILE_MIN_OBSERVATIONS} Monatswerten."
 )
 BUBBLE_BOARD_CLAIMS_TITLE_DE = "These in drei Prüfungen"
 BUBBLE_BOARD_CLAIM_EXPANSION_DE = "Schulden wachsen übermäßig"
@@ -816,7 +817,7 @@ BUBBLE_BOARD_LAYERS: tuple[tuple[str, str, str], ...] = (
         "Yield Curve, Kreditspreads, Bankausfälle, Bankindex und sein Drawdown.",
     ),
 )
-BUBBLE_BOARD_OBSERVATION_LABEL_DE = "Beobachtung (Gewicht 0, keine Schwelle)"
+BUBBLE_BOARD_OBSERVATION_LABEL_DE = "Beobachtung (Gewicht 0)"
 BUBBLE_BOARD_BANK_CONTEXT_TITLE_DE = "Bankstress im Kontext"
 BUBBLE_BOARD_BANK_DRAWDOWN_DE = "Drawdown vom Höchststand"
 BUBBLE_BOARD_BANK_RELATIVE_DE = "Relativstärke zu ^GSPC (1 Jahr)"

@@ -99,7 +99,7 @@
   <header>
     <h1>Schuldendruck-Index</h1>
     <p class="stamp">
-      Datenstand <time datetime="{{ as_of }}">{{ as_of }}</time> · Datenmodus: <span id="modus">{{ mode }}</span>
+      Lauf vom <time datetime="{{ as_of }}">{{ as_of }}</time> · Datenmodus: <span id="modus">{{ mode }}</span> · Datenstände je Indikator in der Tabelle
     </p>
     <nav>
       <a href="#kreditblase">Kreditblase</a>
@@ -127,7 +127,7 @@
           {% for claim in bubble_board.claims %}
           <tr>
             <td><strong>{{ claim.title_de }}</strong></td>
-            <td>{{ claim.status_de }}</td>
+            <td><span class="badge {% if claim.status_de in ['Signal', 'Ereignis'] %}red{% elif claim.status_de == board_text.BUBBLE_BOARD_NO_DATA_DE %}unknown{% else %}green{% endif %}">{{ claim.status_de }}</span></td>
             <td class="muted">{{ claim.detail_de }}</td>
           </tr>
           {% endfor %}
@@ -143,7 +143,7 @@
             <div>{{ item.title_de }}</div>
             <div class="tile-value">{{ item.value_display_de }}</div>
             <div class="tile-meta">
-              {% if item.percentile_display_de %}{{ board_text.BUBBLE_BOARD_PERCENTILE_LABEL_DE }}: {{ item.percentile_display_de }}{% if item.history_start_year %} (seit {{ item.history_start_year }}){% endif %} · {% endif %}{{ item.threshold_distance_de }} · {{ item.status_de }}{% if item.data_stand and item.data_stand != board_text.BUBBLE_BOARD_NO_DATA_DE %} · Stand {{ item.data_stand }}{% endif %}
+              {% if item.percentile_display_de %}{{ item.percentile_display_de }}{% if item.history_start_year %} (seit {{ item.history_start_year }}){% endif %} · {% endif %}{{ item.threshold_distance_de }} · {{ item.status_de }}{% if item.data_stand and item.data_stand != board_text.BUBBLE_BOARD_NO_DATA_DE %} · Stand {{ item.data_stand }}{% endif %}
             </div>
             {% if item.detail_de %}<div class="tile-meta">{{ item.detail_de }}</div>{% endif %}
           </div>
@@ -190,6 +190,15 @@
         {% endfor %}
       </ul>
 
+      {% if ki_gap %}
+      <div class="card">
+        <h3>{{ ki_gap.title_de }}</h3>
+        <p><strong>{{ ki_gap.reason_text }}.</strong> Betroffen: {{ ki_gap.firms_text }}.</p>
+        <p>{{ ki_gap.sizes_text }}</p>
+        {% if ki_gap.available_text %}<p class="muted">{{ ki_gap.available_text }}</p>{% endif %}
+      </div>
+      {% endif %}
+
       {% for size_key in ki_schulden.sizes %}
       {% set size = ki_schulden.sizes[size_key] %}
       <div class="card">
@@ -197,7 +206,7 @@
         <p>{{ size.definition_de }}</p>
         <p class="muted">Herkunft: {{ size.source_de }} · Einheit: {{ size.unit_de }}</p>
         {% if not size.available %}
-        <p>{{ ki_schulden.unavailable_de }}</p>
+        <p class="muted">{{ ki_schulden.unavailable_de }}{% if ki_gap %} — siehe Übersicht oben{% endif %}</p>
         {% else %}
         <table>
           <thead>
@@ -219,9 +228,8 @@
           </tbody>
         </table>
         {% endif %}
-        {% if size_key == board_text.AI_DEBT_GAP_KEY and size.bridge %}
+        {% if size_key == board_text.AI_DEBT_GAP_KEY and size.bridge and size.available %}
         <h4>{{ ki_schulden.gap_bridge_title_de }}</h4>
-        {% if size.available %}
         <table>
           <thead><tr><th>Firma</th><th>Quartal</th><th>Capex ({{ size.unit_de }})</th><th>Operativer Cashflow ({{ size.unit_de }})</th><th>Lücke ({{ size.unit_de }})</th></tr></thead>
           <tbody>
@@ -236,10 +244,8 @@
             {% endfor %}
           </tbody>
         </table>
-        {% else %}
-        <p class="muted">{{ ki_schulden.unavailable_de }}</p>
         {% endif %}
-        {% endif %}
+        {% if size.available %}
         {% if size.missing_firms %}
         <p class="muted">Nicht verfügbare Firmen: {{ size.missing_firms|join(", ") }}</p>
         {% endif %}
@@ -255,6 +261,7 @@
             {% endfor %}
           </tbody>
         </table>
+        {% endif %}
       </div>
       {% endfor %}
 
@@ -474,6 +481,25 @@
       var COMPOSITE_THRESHOLD = Number("{{ methodik.composite_threshold }}".replace(",", "."));
       var SPARK_SERIES = [];
 
+      function stageLegend() {
+        var labels = ["grün", "gelb", "orange", "rot"];
+        var parts = [];
+        var lower = 0;
+        for (var index = 0; index < STAGE_BOUNDS.length && index < labels.length; index += 1) {
+          var upper = STAGE_BOUNDS[index];
+          if (index === 0) {
+            parts.push(labels[index] + " < " + deNumber(upper, 0));
+          } else {
+            parts.push(labels[index] + " " + deNumber(lower, 0) + "–<" + deNumber(upper, 0));
+          }
+          lower = upper;
+        }
+        if (STAGE_BOUNDS.length < labels.length) {
+          parts.push(labels[STAGE_BOUNDS.length] + " ≥ " + deNumber(lower, 0));
+        }
+        return "Stufen (SDI 0–100): " + parts.join(" · ") + ".";
+      }
+
       function includeTime(domain, iso) {
         if (!iso) { return; }
         var time = Date.parse(iso);
@@ -660,7 +686,9 @@
         var value = indicator.available && indicator.value !== null
           ? (indicator.value_display_de || deNumber(indicator.value, 3))
           : "nicht verfügbar";
-        var signal = indicator.signal ? "Signal" : "–";
+        var signal = !indicator.available
+          ? "nicht verfügbar"
+          : (indicator.signal ? "Signal" : "kein Signal");
         var note = indicator.note_de ? ' <span class="muted">(' + esc(indicator.note_de) + ")</span>" : "";
         var percentile = "";
         if (indicator.available && indicator.percentile_display_de) {
@@ -711,11 +739,22 @@
         var limited = sdi.note_de ? ' <span class="badge limited">' + esc(sdi.note_de) + "</span>" : "";
         var drivers = sdi.drivers.length ? sdi.drivers.map(esc).join(", ") : "keine";
         var score = sdi.score === null ? "–" : deNumber(sdi.score, 2);
+        var totalIndicators = country.indicators.length;
+        var availableIndicators = country.indicators.filter(function (indicator) {
+          return indicator.available;
+        }).length;
+        var basisText = availableIndicators === totalIndicators
+          ? "alle " + totalIndicators + " Indikatoren verfügbar"
+          : availableIndicators + " von " + totalIndicators + " Indikatoren verfügbar";
+        if (sdi.coverage !== null && sdi.coverage !== undefined) {
+          basisText += " (Gewichtsabdeckung " + percent(sdi.coverage) + ")";
+        }
         var heading = "<div class=\"card\">" +
           "<p><span class=\"score\">SDI " + score + "</span>" +
           '<span class="badge ' + stageClass(sdi.stage) + '">Gefahrenstatus: ' + esc(stage) + "</span>" + limited + "</p>" +
-          "<p>Abdeckung: " + percent(sdi.coverage) +
+          "<p>Datenbasis: " + esc(basisText) +
           " · Letzter Stufenwechsel: " + esc(sdi.last_change_date || "–") + "</p>" +
+          '<p class="muted">' + esc(stageLegend()) + "</p>" +
           "<p>Treiber: " + drivers + "</p>" +
           (sdi.basis_missing ? '<p class="muted">keine Schulden-/Kredit-Basis — kein SDI-Wert, keine Gefahrenstufe</p>' : "") +
           (sdi.missing.length ? '<p class="muted">Nicht verfügbar: ' + sdi.missing.map(esc).join(", ") + "</p>" : "") +
@@ -779,7 +818,11 @@
 
       function falsificationSection(data) {
         var report = data.backtest.falsification;
-        var html = '<div class="card"><p>' + esc(report.summary_de) + "</p></div>";
+        var html = '<p class="muted">Begriffe: Treffer = Signal-Episode, die eine Referenzkrise trifft; ' +
+          "Fehlalarm = Signal-Episode ohne folgenden Crash binnen 12 Monaten; " +
+          "Auslassung = prüfbare Krise ohne vorausgehendes Signal; " +
+          "Lead Time = Monate zwischen Signal-Beginn und Crash-Fenster-Beginn.</p>";
+        html += '<div class="card"><p>' + esc(report.summary_de) + "</p></div>";
         html += "<h3>Fehlalarme</h3>";
         if (report.false_alarms.length) {
           html += "<ul>";

@@ -314,7 +314,7 @@ def test_tc_12_3_credit_stress_observations_are_read_and_never_signal_rows(
     ):
         assert views[key]["signal"] is False
         assert views[key]["threshold_value"] is None
-        assert views[key]["threshold_distance_de"] == "keine Schwelle (Beobachtung)"
+        assert views[key]["threshold_distance_de"] == "keine Schwelle"
     assert views[config.KEY_BAA_SPREAD]["value_display_de"] == "1,60 pp"
     assert views[config.KEY_GOV_INTEREST]["value_display_de"] == "1200,0 Mrd. USD"
 
@@ -367,14 +367,16 @@ def test_tc_12_4_bubble_board_has_layers_claims_percentile_summary_and_html(
     assert "SDI" in board["summary_de"]
     assert "Perzentil der Historie" in board["summary_de"]
     assert "KI-Schulden" in board["summary_de"]
-    assert views[config.KEY_BAA_SPREAD]["percentile"] == 50.0
-    assert views[config.KEY_BAA_SPREAD]["percentile_display_de"] == "50. Perzentil"
+    assert views[config.KEY_BAA_SPREAD]["percentile"] is None
+    assert views[config.KEY_BAA_SPREAD]["percentile_display_de"] == "zu kurze Historie"
+    assert tiles[config.KEY_GOV_INTEREST]["percentile_display_de"] == "zu kurze Historie"
     html = result.html_path.read_text(encoding="utf-8")
     assert 'id="kreditblase"' in html
     assert config.BUBBLE_BOARD_TITLE_DE in html
     assert config.BUBBLE_BOARD_NOTE_DE in html
     assert config.BUBBLE_BOARD_CLAIMS_TITLE_DE in html
     assert "Perzentil der Historie" in html
+    assert "zu kurze Historie" in html
 
     monkeypatch.setattr(config, "GAP_SIGNAL_THRESHOLD_PP", 12.0)
     patched = render.render_dashboard(cache_dir, AS_OF, tmp_path / "patched", mode="offline")
@@ -519,7 +521,7 @@ def test_tc_12_6_ai_deals_timeline_bars_and_gap_bridge(
     ki = result.document["ki_schulden"]
     deals_view = ki["deals"]
     assert deals_view["total_usd"] == 55000000000.0
-    assert deals_view["total_display_de"] == "55.000.000.000 USD"
+    assert deals_view["total_display_de"] == "55,0 Mrd. USD"
     assert deals_view["incomplete_note_de"] == config.AI_DEBT_DEALS_INCOMPLETE_NOTE_DE
     assert [row["emittent"] for row in deals_view["by_issuer"]] == [
         "Beispiel AG",
@@ -554,3 +556,45 @@ def test_tc_12_6_ai_deals_timeline_bars_and_gap_bridge(
     assert config.AI_DEBT_DEALS_TIMELINE_TITLE_DE in html
     assert config.AI_DEBT_GAP_BRIDGE_TITLE_DE in html
     assert "bar-track" in html
+
+
+def test_tc_12_6_ki_gap_box_consolidates_unavailable_sizes_and_reason(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    firm = config.BasketFirm(
+        name="Firma A",
+        ticker="FIA",
+        cik=1111111,
+        fye_month=12,
+        fye_day=31,
+        start=date(2025, 9, 30),
+        capex_tags=("CapexTag",),
+        ocf_tags=("OcfTag",),
+        debt_tags=("DebtTag",),
+        cash_tags=("CashTag",),
+    )
+    monkeypatch.setattr(config, "AI_BASKET", (firm,))
+    deals_path = tmp_path / "deals.json"
+    deal = {
+        "emittent": "Beispiel AG",
+        "betrag_usd": 30000000000,
+        "datum": "2025-11-03",
+        "quelle": "https://example.invalid/q1",
+    }
+    deals_path.write_text(json.dumps([deal]), encoding="utf-8")
+    monkeypatch.setattr(config, "CURATED_DEALS_PATH", deals_path)
+    cache_dir = _seed_cache(tmp_path)
+    gaps = (
+        source_ladder.Gap("Firma A", firm.start, AS_OF, "SourceUnavailable: SEC Firma A: HTTP 403"),
+    )
+    result = render.render_dashboard(cache_dir, AS_OF, tmp_path / "site", mode="offline", gaps=gaps)
+    html = result.html_path.read_text(encoding="utf-8")
+
+    assert "Nicht verfügbare KI-Daten" in html
+    assert "SEC EDGAR nicht erreichbar (HTTP 403)" in html
+    assert "Betroffen: Firma A." in html
+    assert "Damit sind 3 von 3 Größen nicht verfügbar" in html
+    assert "Verfügbar bleibt: kuratierte Dealliste." in html
+    assert "Verfügbarkeit" not in html
+    assert "Nicht verfügbare Firmen:" not in html
+    assert "30,0 Mrd. USD" in html

@@ -133,10 +133,17 @@ def _display_number(value: int | float | str) -> str:
 
 
 def _format_usd(value: int | float) -> str:
-    if float(value).is_integer():
-        text = f"{int(value):,}".replace(",", ".")
+    """Beträge in Mrd./Mio. USD statt langen Ziffernreihen (Lesbarkeit)."""
+
+    amount = float(value)
+    if abs(amount) >= 1_000_000_000:
+        return f"{amount / 1_000_000_000:.1f}".replace(".", ",") + " Mrd. USD"
+    if abs(amount) >= 1_000_000:
+        return f"{amount / 1_000_000:.1f}".replace(".", ",") + " Mio. USD"
+    if amount.is_integer():
+        text = f"{int(amount):,}".replace(",", ".")
     else:
-        text = f"{value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+        text = f"{amount:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
     return f"{text} USD"
 
 

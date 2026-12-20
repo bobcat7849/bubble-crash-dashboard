@@ -17,6 +17,7 @@ Stichtag; zwei Läufe über denselben Cache sind byte-identisch (NFR-003, D-15).
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -235,6 +236,12 @@ def _percentile_view(history: indicators.CountryHistory, key: str) -> dict[str, 
                 first_year = point.year
     if not values:
         return {"percentile": None, "percentile_display_de": None, "history_start_year": None}
+    if len(values) < config.PERCENTILE_MIN_OBSERVATIONS:
+        return {
+            "percentile": None,
+            "percentile_display_de": "zu kurze Historie",
+            "history_start_year": first_year,
+        }
     latest = values[-1]
     below = sum(1 for value in values if value < latest)
     equal = sum(1 for value in values if value == latest)
@@ -264,7 +271,7 @@ def _threshold_distance_de(reading: indicators.IndicatorReading) -> str:
     if not reading.available:
         return config.BUBBLE_BOARD_NO_DATA_DE
     if not config.INDICATOR_BY_KEY[reading.key].has_signal_threshold:
-        return "keine Schwelle (Beobachtung)"
+        return "keine Schwelle"
     if reading.signal:
         return "über Schwelle (Signal)"
     value = reading.value
@@ -842,7 +849,7 @@ def _bubble_board(
             "detail_de": None,
             "percentile_display_de": None,
             "history_start_year": None,
-            "threshold_distance_de": "keine Schwelle (Beobachtung)",
+            "threshold_distance_de": "keine Schwelle",
             "status_de": config.BUBBLE_BOARD_OBSERVATION_LABEL_DE,
             "data_stand": latest_debt.date.isoformat(),
         }
@@ -854,7 +861,7 @@ def _bubble_board(
             "detail_de": None,
             "percentile_display_de": None,
             "history_start_year": None,
-            "threshold_distance_de": "keine Schwelle (Beobachtung)",
+            "threshold_distance_de": "keine Schwelle",
             "status_de": config.BUBBLE_BOARD_NO_DATA_DE,
             "data_stand": config.BUBBLE_BOARD_NO_DATA_DE,
         }
@@ -874,7 +881,7 @@ def _bubble_board(
                 "detail_de": None,
                 "percentile_display_de": None,
                 "history_start_year": None,
-                "threshold_distance_de": "keine Schwelle (Beobachtung)",
+                "threshold_distance_de": "keine Schwelle",
                 "status_de": (
                     "Beobachtung" if spread["available"] else config.BUBBLE_BOARD_NO_DATA_DE
                 ),
@@ -1098,6 +1105,73 @@ def build_document(
     return document, limitations
 
 
+def _ki_gap_view(
+    ki: Mapping[str, Any],
+    gaps: Sequence[Mapping[str, Any]],
+) -> dict[str, Any] | None:
+    """Eine gemeinsame Lückenbox für nicht verfügbare KI-Größen (Lesbarkeit, FR-004)."""
+
+    sizes = ki["sizes"]
+    unavailable_sizes = sorted(size["title_de"] for size in sizes.values() if not size["available"])
+    if not unavailable_sizes:
+        return None
+
+    firms: list[str] = []
+    for size in sizes.values():
+        if size["available"]:
+            continue
+        for firm in size.get("missing_firms", []):
+            if firm not in firms:
+                firms.append(firm)
+    firms.sort()
+
+    firm_names = set(firms)
+    relevant_gaps = [gap for gap in gaps if gap.get("series") in firm_names]
+    codes = sorted(
+        {
+            match.group(1)
+            for gap in relevant_gaps
+            for match in re.finditer(r"HTTP (\d{3})", str(gap.get("reason", "")))
+        }
+    )
+    if codes:
+        reason_text = f"SEC EDGAR nicht erreichbar (HTTP {', '.join(codes)})"
+    elif relevant_gaps:
+        reason_text = "SEC EDGAR nicht verfügbar (siehe Datenbasis und Lücken)"
+    else:
+        reason_text = "SEC EDGAR derzeit nicht verfügbar"
+
+    spreads = ki.get("spreads", {}).get("series", {})
+    deals = ki.get("deals", {})
+    available_parts: list[str] = []
+    if spreads and all(series["available"] for series in spreads.values()):
+        available_parts.append("Kreditspreads")
+    if deals.get("available") and deals.get("entries"):
+        available_parts.append("kuratierte Dealliste")
+    if len(available_parts) == 1:
+        available_text = f"Verfügbar bleibt: {available_parts[0]}."
+    elif available_parts:
+        available_text = f"Verfügbar bleiben: {' und '.join(available_parts)}."
+    else:
+        available_text = ""
+
+    count = len(unavailable_sizes)
+    total = len(sizes)
+    sizes_text = (
+        f"Damit ist 1 von {total} Größen nicht verfügbar: {unavailable_sizes[0]}."
+        if count == 1
+        else f"Damit sind {count} von {total} Größen nicht verfügbar: "
+        f"{', '.join(unavailable_sizes)}."
+    )
+    return {
+        "title_de": "Nicht verfügbare KI-Daten",
+        "reason_text": reason_text,
+        "firms_text": ", ".join(firms) if firms else "keine Firmen benannt",
+        "sizes_text": sizes_text,
+        "available_text": available_text,
+    }
+
+
 def _render_html(
     document: Mapping[str, Any],
     methodik: Mapping[str, Any],
@@ -1115,6 +1189,7 @@ def _render_html(
         mode=document["mode"],
         methodik=methodik,
         ki_schulden=document["ki_schulden"],
+        ki_gap=_ki_gap_view(document["ki_schulden"], document.get("gaps", [])),
         bubble_board=document.get("bubble_board"),
         board_text=config,
         limitations=tuple(limitations),
