@@ -252,6 +252,11 @@ def test_tc_3_4_german_strings_and_limitations_are_visible(
         "grob",
     ):
         assert text in html
+    assert "Gefahrenstatus USA" in html
+    assert "Gefahrenstatus je Land" not in html
+    # Die Fehlalarm-Liste steht nur im Falsifikationsbericht, nicht zusätzlich im Backtest.
+    assert html.count("<h3>Fehlalarme</h3>") == 1
+    assert '<a href="#falsifikation">Falsifikationsbericht</a>' in html
 
 
 # --- TC-3.5: Seitengewicht ≤ 500 KB ---------------------------------------

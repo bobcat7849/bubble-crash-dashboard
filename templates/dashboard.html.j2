@@ -161,7 +161,7 @@
     {% endif %}
 
     <section id="laender">
-      <h2>Gefahrenstatus je Land</h2>
+      <h2>Gefahrenstatus USA</h2>
       <p id="ladehinweis" class="muted">Daten werden geladen …</p>
       <div id="laender-inhalt"></div>
     </section>
@@ -763,38 +763,6 @@
         return html + "</tbody></table>";
       }
 
-      function alarmList(countryBacktest) {
-        var html = "";
-        if (countryBacktest.false_alarms.length) {
-          html += "<h3>Fehlalarme</h3><ul>";
-          countryBacktest.false_alarms.forEach(function (alarm) {
-            html += "<li>" + esc(alarm.indicator_title_de) + ": " + esc(alarm.episode.start) +
-              " bis " + esc(alarm.episode.end) + " (" + alarm.episode.months + " Monate)</li>";
-          });
-          html += "</ul>";
-        } else {
-          html += "<h3>Fehlalarme</h3><p>keine</p>";
-        }
-        if (countryBacktest.omissions.length) {
-          html += "<h3>Auslassungen</h3><ul>";
-          countryBacktest.omissions.forEach(function (omission) {
-            html += "<li>" + esc(omission.indicator_title_de) + ": " + esc(omission.crisis_key) + "</li>";
-          });
-          html += "</ul>";
-        } else {
-          html += "<h3>Auslassungen</h3><p>keine</p>";
-        }
-        if (countryBacktest.non_checkable.length) {
-          html += "<h3>Nicht prüfbare Krisen</h3><ul>";
-          countryBacktest.non_checkable.forEach(function (item) {
-            html += "<li>" + esc(item.title_de) + " (Window-Beginn " + esc(item.window_start) +
-              "): " + esc(item.note_de) + "</li>";
-          });
-          html += "</ul>";
-        }
-        return html;
-      }
-
       function backtestSection(data) {
         var backtest = data.backtest;
         var html = "<h3>Crash-Fenster je Referenzkrise</h3>" + crisisTable(backtest.crises);
@@ -802,8 +770,9 @@
           html += "<h3>" + esc(countryBacktest.country) + "</h3>" +
             "<p>Gesamt: Precision " + percent(countryBacktest.overall_precision) +
             " · Recall " + percent(countryBacktest.overall_recall) + "</p>" +
-            "<p>" + esc(countryBacktest.summary_de) + "</p>" +
-            metricsTable(countryBacktest) + alarmList(countryBacktest);
+            metricsTable(countryBacktest) +
+            '<p class="muted">Einzelne Fehlalarme, Auslassungen und nicht prüfbare Krisen stehen im ' +
+            '<a href="#falsifikation">Falsifikationsbericht</a>.</p>';
         });
         return html;
       }

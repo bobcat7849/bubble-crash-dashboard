@@ -1,6 +1,6 @@
 # Bubble-Crash-Dashboard
 
-Prüft die Schuldenumverteilungs-These empirisch und veröffentlicht den Gefahrenstatus je Land als statische Seite auf GitHub Pages. Spezifikation: [docs/requirements.md](docs/requirements.md), Design: [docs/architecture/design.md](docs/architecture/design.md), Begriffe: [docs/glossary.md](docs/glossary.md).
+Prüft die Schuldenumverteilungs-These empirisch und veröffentlicht den Gefahrenstatus USA als statische Seite auf GitHub Pages. Spezifikation: [docs/requirements.md](docs/requirements.md), Design: [docs/architecture/design.md](docs/architecture/design.md), Begriffe: [docs/glossary.md](docs/glossary.md).
 
 ## Setup
 
