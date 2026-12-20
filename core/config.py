@@ -132,6 +132,7 @@ SERIES += (
 # Beobachtungsreihen — FB-004: keyless über FRED bzw. Treasury Fiscal Data API.
 TREASURY_INTEREST_SERIES_ID = "TREASURY_INTEREST"
 TREASURY_DEBT_SERIES_ID = "TREASURY_DEBT"
+TREASURY_DEBT_PUBLIC_SERIES_ID = "TREASURY_DEBT_PUBLIC"
 SERIES += (
     Series(
         "DRCCLACBS",
@@ -164,6 +165,12 @@ SERIES += (
         TREASURY_DEBT_SERIES_ID,
         TREASURY,
         "US-Gesamtschuldenstand (Mrd. USD, Treasury Fiscal Data)",
+        date(2025, 1, 1),
+    ),
+    Series(
+        TREASURY_DEBT_PUBLIC_SERIES_ID,
+        TREASURY,
+        "Öffentlich gehaltener Bundesschuldenstand (Mrd. USD, Treasury Fiscal Data)",
         date(2025, 1, 1),
     ),
 )
@@ -386,7 +393,7 @@ COUNTRIES: tuple[str, ...] = tuple(COUNTRY_SERIES)
 # Zusatz-Serien für abgeleitete Ausweise (nicht selbst Indikator): Staatszinslast
 # braucht Schuldenstand (effektiver Zins) und nominales BIP (Anteil am BIP).
 COUNTRY_AUX_SERIES: dict[str, tuple[str, ...]] = {
-    KEY_GOV_INTEREST: (TREASURY_DEBT_SERIES_ID, "GDP"),
+    KEY_GOV_INTEREST: (TREASURY_DEBT_PUBLIC_SERIES_ID, "GDP"),
 }
 GOV_INTEREST_TRAILING_MONTHS = 12
 
@@ -532,7 +539,8 @@ TREASURY_DEBT_ENDPOINT = "/v2/accounting/od/debt_to_penny"
 TREASURY_FETCH_WINDOW_DAYS = 420
 TREASURY_DEBT_FETCH_WINDOW_DAYS = 45
 TREASURY_PAGE_SIZE = 1000
-TREASURY_INTEREST_GROUP = "ACCRUED INTEREST EXPENSE"
+# Zinsausgaben auf öffentliche Schulden: alle Buchungsgruppen der Kategorie
+# (accrued interest, amortized discount/premium inkl. Bills, savings bonds, misc).
 TREASURY_INTEREST_CATEGORY = "INTEREST EXPENSE ON PUBLIC ISSUES"
 TREASURY_EXCLUDED_INTEREST_TYPES = ("Total",)
 

@@ -33,7 +33,6 @@ def interest_expense_url(as_of: date) -> str:
         (
             f"record_date:gte:{start.isoformat()}",
             f"record_date:lte:{as_of.isoformat()}",
-            f"expense_group_desc:eq:{config.TREASURY_INTEREST_GROUP}",
             f"expense_catg_desc:eq:{config.TREASURY_INTEREST_CATEGORY}",
         )
     )
@@ -48,9 +47,7 @@ def interest_expense_url(as_of: date) -> str:
     )
 
 
-def debt_to_penny_url(as_of: date) -> str:
-    """Die eine GET-URL des täglichen Gesamtschuldenstands (kurzes Fenster bis as_of)."""
-
+def _debt_url(as_of: date, field: str) -> str:
     start = as_of - timedelta(days=config.TREASURY_DEBT_FETCH_WINDOW_DAYS)
     filters = ",".join(
         (
@@ -62,11 +59,23 @@ def debt_to_penny_url(as_of: date) -> str:
         config.TREASURY_DEBT_ENDPOINT,
         {
             "filter": filters,
-            "fields": "record_date,tot_pub_debt_out_amt",
+            "fields": f"record_date,{field}",
             "sort": "record_date",
             "page[size]": "500",
         },
     )
+
+
+def debt_to_penny_url(as_of: date) -> str:
+    """Die eine GET-URL des täglichen Gesamtschuldenstands (kurzes Fenster bis as_of)."""
+
+    return _debt_url(as_of, "tot_pub_debt_out_amt")
+
+
+def debt_to_penny_public_url(as_of: date) -> str:
+    """Die eine GET-URL des öffentlich gehaltenen Schuldenstands."""
+
+    return _debt_url(as_of, "debt_held_public_amt")
 
 
 def _request(transport: Transport, url: str, label: str, timeout: float) -> str:
@@ -126,14 +135,19 @@ def parse_interest_expense(payload: str) -> list[cache.Observation]:
     ]
 
 
-def parse_debt_to_penny(payload: str) -> list[cache.Observation]:
-    """Täglicher Gesamtschuldenstand in Mrd. USD."""
+def parse_debt_to_penny(
+    payload: str,
+    *,
+    series_id: str = config.TREASURY_DEBT_SERIES_ID,
+    field: str = "tot_pub_debt_out_amt",
+) -> list[cache.Observation]:
+    """Täglicher Schuldenstand in Mrd. USD (Gesamt oder öffentlich gehalten)."""
 
-    rows = _rows(payload, config.TREASURY_DEBT_SERIES_ID)
+    rows = _rows(payload, series_id)
     by_date: dict[date, float] = {}
     for row in rows:
         raw_date = row.get("record_date")
-        raw_amount = row.get("tot_pub_debt_out_amt")
+        raw_amount = row.get(field)
         if not isinstance(raw_date, str) or not isinstance(raw_amount, str):
             continue
         try:
@@ -144,9 +158,7 @@ def parse_debt_to_penny(payload: str) -> list[cache.Observation]:
         if math.isfinite(amount_billion):
             by_date[observation_date] = round(amount_billion, 6)
     if not by_date:
-        raise SourceUnavailable(
-            f"Treasury {config.TREASURY_DEBT_SERIES_ID}: keine brauchbaren Beobachtungen"
-        )
+        raise SourceUnavailable(f"Treasury {series_id}: keine brauchbaren Beobachtungen")
     return [
         cache.Observation(observation_date, by_date[observation_date])
         for observation_date in sorted(by_date)
@@ -172,6 +184,13 @@ def fetch_treasury_series(
         observations = parse_debt_to_penny(
             _request(transport, url, config.TREASURY_DEBT_SERIES_ID, timeout)
         )
+    elif series_id == config.TREASURY_DEBT_PUBLIC_SERIES_ID:
+        url = debt_to_penny_public_url(as_of)
+        observations = parse_debt_to_penny(
+            _request(transport, url, config.TREASURY_DEBT_PUBLIC_SERIES_ID, timeout),
+            series_id=config.TREASURY_DEBT_PUBLIC_SERIES_ID,
+            field="debt_held_public_amt",
+        )
     else:
         raise SourceUnavailable(f"Treasury: unbekannte Serie {series_id}")
     return cache.FetchedSeries(
@@ -183,6 +202,7 @@ def fetch_treasury_series(
 
 
 __all__ = [
+    "debt_to_penny_public_url",
     "debt_to_penny_url",
     "fetch_treasury_series",
     "interest_expense_url",

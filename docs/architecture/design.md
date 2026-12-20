@@ -250,8 +250,10 @@ Kunde ich nie: der Cache wird nie committet; veröffentlicht werden nur `dashboa
   U.S. Treasury Fiscal Data API (`interest_expense`, `debt_to_penny`) keyless über einen neuen
   injizierbaren Transport `fetch_treasury.py` mit rollierendem Abruf (~14 Monate Zinsausgaben,
   45 Tage Schuldenstand; die API ist bei größeren Fenstern timeout-gefährdet). Die
-  Staatszinslast ist die 12-Monats-Summe der Monats-Zinsausgaben (Mrd. USD), die Notiz nennt
-  Anteil am BIP (gegen FRED `GDP`) und effektiven Zins (Summe ÷ letzter Schuldenstand); jede
+  Staatszinslast ist die 12-Monats-Summe der Monats-Zinsausgaben auf öffentliche Schulden
+  (alle Buchungsgruppen: accrued, amortized discount/premium inkl. Treasury Bills, savings
+  bonds, misc; Mrd. USD), die Notiz nennt Anteil am BIP (gegen FRED `GDP`) und effektiven
+  Zins (Summe ÷ letzter öffentlich gehaltener Schuldenstand aus `debt_to_penny`); jede
   Lücke bleibt „nicht verfügbar" (FR-004). `IndicatorSpec` trägt dafür `unit_de`,
   `value_decimals` und `has_signal_threshold`.
 

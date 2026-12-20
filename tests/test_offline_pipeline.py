@@ -125,6 +125,8 @@ def _timed_refresh(cache_dir: Path, series: tuple[config.Series, ...]) -> float:
                 '{"data":[{"record_date":"2024-12-31","expense_type_desc":"Treasury Notes",'
                 '"month_expense_amt":"1000000000"}]}'
             )
+        elif "debt_held_public_amt" in url:
+            body = '{"data":[{"record_date":"2024-12-31","debt_held_public_amt":"900000000000"}]}'
         else:
             body = '{"data":[{"record_date":"2024-12-31","tot_pub_debt_out_amt":"1000000000000"}]}'
         return fetch_fred.HttpResponse(200, body)

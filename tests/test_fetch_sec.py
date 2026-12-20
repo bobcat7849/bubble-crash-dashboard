@@ -651,7 +651,14 @@ def test_tc_10_9_oas_series_use_fred_ladder_with_pinned_start(tmp_path: Path) ->
         assert series.start == date(2023, 12, 1)
         assert series.source == config.FRED
 
-    new_ids = {"DRCCLACBS", "DRBLACBS", "BAA10Y", "TREASURY_INTEREST", "TREASURY_DEBT"}
+    new_ids = {
+        "DRCCLACBS",
+        "DRBLACBS",
+        "BAA10Y",
+        "TREASURY_INTEREST",
+        "TREASURY_DEBT",
+        "TREASURY_DEBT_PUBLIC",
+    }
     existing = tuple(
         (item.id, item.source, item.start, item.stooq_symbol)
         for item in config.SERIES

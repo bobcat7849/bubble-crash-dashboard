@@ -483,7 +483,7 @@ def _read_gov_interest(data: _CountryData, as_of: date) -> IndicatorReading:
         observation.value for observation in observations[-config.GOV_INTEREST_TRAILING_MONTHS :]
     )
     details: list[str] = []
-    debt = data.aux.get(config.TREASURY_DEBT_SERIES_ID)
+    debt = data.aux.get(config.TREASURY_DEBT_PUBLIC_SERIES_ID)
     latest_debt = debt.at_or_before(as_of) if debt is not None else None
     if latest_debt is not None and latest_debt.value > 0.0:
         details.append(f"effektiver Zins {_format_de(total / latest_debt.value * 100.0, 2)} %")

@@ -95,6 +95,13 @@ def _seed_cache(tmp_path: Path, *, include_new_observations: bool = True) -> Pat
                 cache.Observation(date(2026, 11, 30), 40000.0),
             ],
         )
+        cache.write_series_csv(
+            cache.series_path(cache_dir, config.TREASURY_DEBT_PUBLIC_SERIES_ID),
+            [
+                cache.Observation(date(2026, 11, 28), 32000.0),
+                cache.Observation(date(2026, 11, 30), 33000.0),
+            ],
+        )
     cache.write_meta(cache_dir, {}, mode="keyless", as_of=AS_OF, fetched_at=FETCHED_AT)
     return cache_dir
 
@@ -138,6 +145,7 @@ def test_tc_12_1_treasury_fetch_parses_and_ladder_records_source(tmp_path: Path)
             {
                 "record_date": "2026-11-30",
                 "tot_pub_debt_out_amt": "40859375553777.73",
+                "debt_held_public_amt": "33079510784784.59",
             }
         ]
     }
@@ -154,6 +162,9 @@ def test_tc_12_1_treasury_fetch_parses_and_ladder_records_source(tmp_path: Path)
     debt = fetch_treasury.fetch_treasury_series(
         config.TREASURY_DEBT_SERIES_ID, as_of=AS_OF, transport=transport
     )
+    public_debt = fetch_treasury.fetch_treasury_series(
+        config.TREASURY_DEBT_PUBLIC_SERIES_ID, as_of=AS_OF, transport=transport
+    )
     assert interest.source == config.SOURCE_TREASURY
     assert interest.mode == config.MODE_KEYLESS
     assert len(interest.observations) == 1
@@ -162,6 +173,10 @@ def test_tc_12_1_treasury_fetch_parses_and_ladder_records_source(tmp_path: Path)
         (45006031484.36 + 15596831223.85) / 1_000_000_000
     )
     assert debt.observations[0].value == pytest.approx(40859.37555377773)
+    assert public_debt.observations[0].value == pytest.approx(33079.51078478459)
+    interest_url = fetch_treasury.interest_expense_url(AS_OF)
+    assert "expense_catg_desc%3Aeq%3AINTEREST+EXPENSE+ON+PUBLIC+ISSUES" in interest_url
+    assert "expense_group_desc" not in interest_url
 
     cache_dir = tmp_path / "cache"
     report = source_ladder.refresh_cache(
@@ -170,6 +185,7 @@ def test_tc_12_1_treasury_fetch_parses_and_ladder_records_source(tmp_path: Path)
         series=(
             config.SERIES_BY_ID[config.TREASURY_INTEREST_SERIES_ID],
             config.SERIES_BY_ID[config.TREASURY_DEBT_SERIES_ID],
+            config.SERIES_BY_ID[config.TREASURY_DEBT_PUBLIC_SERIES_ID],
         ),
         environ={},
         fred_transport=FakeTransport(lambda url: (403, "")),
@@ -180,6 +196,7 @@ def test_tc_12_1_treasury_fetch_parses_and_ladder_records_source(tmp_path: Path)
     entries = cache.read_series_entries(cache_dir)
     assert entries[config.TREASURY_INTEREST_SERIES_ID]["source"] == config.SOURCE_TREASURY
     assert entries[config.TREASURY_DEBT_SERIES_ID]["mode"] == config.MODE_KEYLESS
+    assert entries[config.TREASURY_DEBT_PUBLIC_SERIES_ID]["source"] == config.SOURCE_TREASURY
 
     bad = FakeTransport(lambda url: (503, ""))
     with pytest.raises(fetch_fred.SourceUnavailable):
@@ -197,7 +214,7 @@ def test_tc_12_1_government_interest_reading_sums_12_months_and_details(
     assert reading.available is True
     assert reading.value == pytest.approx(1200.0)
     assert reading.signal is False
-    assert reading.detail_de == "effektiver Zins 3,00 % · 6,0 % des BIP"
+    assert reading.detail_de == "effektiver Zins 3,64 % · 6,0 % des BIP"
     spec = config.INDICATOR_BY_KEY[config.KEY_GOV_INTEREST]
     assert spec.family == config.FAMILY_OBSERVATION
     assert spec.weight == 0.0
@@ -342,7 +359,7 @@ def test_tc_12_4_bubble_board_has_layers_claims_percentile_summary_and_html(
     assert gap_tile["percentile_display_de"].endswith("Perzentil")
     assert gap_tile["threshold_distance_de"].startswith("noch ")
     assert gap_tile["threshold_distance_de"].endswith("pp bis Schwelle")
-    assert tiles[config.KEY_GOV_INTEREST]["detail_de"] == "effektiver Zins 3,00 % · 6,0 % des BIP"
+    assert tiles[config.KEY_GOV_INTEREST]["detail_de"] == "effektiver Zins 3,64 % · 6,0 % des BIP"
     assert tiles["TREASURY_DEBT"]["value_display_de"] == "40,00 Bio. USD"
     assert tiles[config.KEY_CREDIT_CARD_DELINQUENCY]["status_de"] == (
         config.BUBBLE_BOARD_OBSERVATION_LABEL_DE
