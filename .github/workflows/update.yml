@@ -40,6 +40,7 @@ jobs:
       - name: Run pipeline (refresh + render)
         env:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+          ALPHA_VANTAGE_API_KEY: ${{ secrets.ALPHA_VANTAGE_API_KEY }}
           RUN_DATE: ${{ inputs.run_date }}
         run: |
           AS_OF="${RUN_DATE:-$(date -u +%F)}"

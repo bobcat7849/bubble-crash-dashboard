@@ -400,6 +400,7 @@ def test_tc_3_8_update_workflow_pins_cron_dispatch_pages_and_commit() -> None:
     assert "Deploy-Verifikation" in workflow
     assert "gh workflow run update.yml" in workflow
     assert "secrets.FRED_API_KEY" in workflow
+    assert "secrets.ALPHA_VANTAGE_API_KEY" in workflow
 
 
 # --- TC-3.9: --publish bereitet Commit vor und meldet den Push ------------

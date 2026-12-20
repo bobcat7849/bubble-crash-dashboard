@@ -10,13 +10,17 @@ Prüft die Schuldenumverteilungs-These empirisch und veröffentlicht den Gefahre
    - GitHub → Repo `bobcat7849/bubble-crash-dashboard` → Settings → Secrets and variables → Actions → New repository secret: Name `FRED_API_KEY`, Wert aus `bobcat7849/market-signals`.
    - oder per CLI: `gh secret set FRED_API_KEY --repo bobcat7849/bubble-crash-dashboard`.
    Fehlt das Secret, läuft die Pipeline keyless über `fredgraph.csv` und weist abgewiesene Serien als Datenlücke aus (Design D-02). CI und Tests brauchen kein Secret.
-2. **Pages aktivieren — vor dem ersten Deploy.** Ein neues Repo hat Pages nicht aktiviert, sonst scheitert der erste Deploy. Einmalig:
+2. **Secret `ALPHA_VANTAGE_API_KEY` anlegen (Fallback für KI-Firmendaten).** Kostenloser Key bei Alpha Vantage (E-Mail, keine Kreditkarte) als Repository-Secret setzen:
+   - GitHub → Repo `bobcat7849/bubble-crash-dashboard` → Settings → Secrets and variables → Actions → New repository secret: Name `ALPHA_VANTAGE_API_KEY`.
+   - oder per CLI: `gh secret set ALPHA_VANTAGE_API_KEY --repo bobcat7849/bubble-crash-dashboard`.
+   Fehlt das Secret oder weist auch Alpha Vantage ab, bleiben die KI-Größen nach SEC-Abweisung „nicht verfügbar" (FR-004). Lokal liest der CLI-Einstieg zusätzlich eine ignorierte `.env` im Repo-Root (`FRED_API_KEY`, `ALPHA_VANTAGE_API_KEY`); echte Umgebungsvariablen haben Vorrang.
+3. **Pages aktivieren — vor dem ersten Deploy.** Ein neues Repo hat Pages nicht aktiviert, sonst scheitert der erste Deploy. Einmalig:
    `gh api -X POST repos/bobcat7849/bubble-crash-dashboard/pages -f build_type=workflow`
    (oder Settings → Pages → Source: GitHub Actions).
 
 ### Erster Deploy — Live-Checkliste (TC-3.10)
 
-Voraussetzung: Pages ist aktiviert (Wizard-Schritt 2). Nach dem ersten Push einmal prüfen:
+Voraussetzung: Pages ist aktiviert (Wizard-Schritt 3). Nach dem ersten Push einmal prüfen:
 
 1. Der Mensch pusht (`git push`) — Fleet-Politik: Agenten pushen nie.
 2. Der Pages-Run `Dashboard update` in GitHub Actions ist grün.
@@ -41,7 +45,7 @@ Offline-Lauf über einen vorhandenen Cache (ohne Netz; weist jede fehlende Serie
 python -m scripts.update_dashboard --from-cache cache --as-of 2026-12-01
 ```
 
-Abruf-Lauf, der den Cache füllt (FRED keyed mit `FRED_API_KEY`, sonst keyless; Yahoo/Stooq):
+Abruf-Lauf, der den Cache füllt (FRED keyed mit `FRED_API_KEY`, sonst keyless; Yahoo/Stooq; KI-Firmendaten SEC EDGAR primär, Alpha Vantage als Fallback bei `ALPHA_VANTAGE_API_KEY`):
 
 ```sh
 python -m scripts.update_dashboard --from-cache cache --as-of 2026-12-01 --refresh

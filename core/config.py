@@ -10,6 +10,7 @@ OQ-002/OQ-007).
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -509,6 +510,38 @@ SEC_COMPANYFACTS_BASE = "https://data.sec.gov/api/xbrl/companyfacts"
 SEC_USER_AGENT = "bubble-crash-dashboard/0.1 (contact: bobcat7849@users.noreply.github.com)"
 SEC_TIMEOUT_SECONDS = 30.0
 
+# Alpha Vantage Fundamentals API (FR-020, D-16, C-001): kostenloser API-Key als
+# Fallback für die KI-Korb-Firmendaten, wenn SEC EDGAR den Abruf abweist (z. B.
+# HTTP 403). Free-Tarif: 25 Abrufe/Tag; 12 Abrufe je Lauf (6 Firmen × 2 Statements).
+ALPHA_VANTAGE_API_BASE = "https://www.alphavantage.co/query"
+ALPHA_VANTAGE_API_KEY_ENV = "ALPHA_VANTAGE_API_KEY"
+ALPHA_VANTAGE_TIMEOUT_SECONDS = 30.0
+ALPHA_VANTAGE_CASH_FLOW_FUNCTION = "CASH_FLOW"
+ALPHA_VANTAGE_BALANCE_SHEET_FUNCTION = "BALANCE_SHEET"
+
+ROOT_DIR = Path(__file__).resolve().parents[1]
+DOTENV_PATH = ROOT_DIR / ".env"
+DOTENV_KEYS = frozenset({FRED_API_KEY_ENV, ALPHA_VANTAGE_API_KEY_ENV})
+
+
+def load_dotenv(path: Path | None = None) -> None:
+    """Liest .env im Repo-Wurzelverzeichnis; echte Umgebungsvariablen haben Vorrang."""
+
+    env_path = DOTENV_PATH if path is None else path
+    try:
+        lines = env_path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return
+    for line in lines:
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#") or "=" not in stripped:
+            continue
+        key, _, value = stripped.partition("=")
+        key = key.strip()
+        if key in DOTENV_KEYS:
+            os.environ.setdefault(key, value.strip().strip('"').strip("'"))
+
+
 # Parser-Heuristiken für SEC-XBRL-Fakten (D-16): YTD-Spans müssen am
 # Geschäftsjahresanfang beginnen (kleine Datumstoleranz für 52/53-Wochen-FYE),
 # Monatslängen dienen der Quartalsklassifikation, diskrete Frame-Quartale liegen
@@ -528,6 +561,7 @@ SOURCE_FRED_KEYLESS = "FRED (fredgraph.csv)"
 SOURCE_YAHOO = "Yahoo Finance (Chart API)"
 SOURCE_STOOQ = "Stooq"
 SOURCE_SEC = "SEC EDGAR (XBRL companyfacts)"
+SOURCE_ALPHA_VANTAGE = "Alpha Vantage (Fundamentals API)"
 SOURCE_TREASURY = "U.S. Treasury Fiscal Data API"
 
 # Treasury Fiscal Data API (FR-022, D-18): keyless, offizielle JSON-API; der Abruf
@@ -722,7 +756,10 @@ AI_DEBT_GAP_DEFINITION_DE = (
     "Finanzierungslücke = Capex − operativer Cashflow, je Firma×Quartal und als "
     "Korb-Summe nur über verfügbare Firmen"
 )
-AI_DEBT_GAP_SOURCE_DE = "SEC EDGAR (XBRL companyfacts), keyless — Capex und operativer Cashflow"
+AI_DEBT_GAP_SOURCE_DE = (
+    "SEC EDGAR (XBRL companyfacts, keyless); bei Abweisung Alpha Vantage (Fallback) — "
+    "Capex und operativer Cashflow"
+)
 
 AI_DEBT_NET_DEBT_TITLE_DE = "Nettoverschuldung"
 AI_DEBT_NET_DEBT_DEFINITION_DE = (
@@ -730,7 +767,8 @@ AI_DEBT_NET_DEBT_DEFINITION_DE = (
     "Definition: Kurzfristschulden und Short-Term-Investments bleiben außen vor)"
 )
 AI_DEBT_NET_DEBT_SOURCE_DE = (
-    "SEC EDGAR (XBRL companyfacts), keyless — Langfristschulden und Cash & Equivalente"
+    "SEC EDGAR (XBRL companyfacts, keyless); bei Abweisung Alpha Vantage (Fallback) — "
+    "Langfristschulden und Cash & Equivalente"
 )
 
 AI_DEBT_EMISSIONS_TITLE_DE = "Anleiheemissionen"
@@ -738,7 +776,10 @@ AI_DEBT_EMISSIONS_DEFINITION_DE = (
     "Anleiheemissionen = QoQ-Anstieg der Langfristschulden (Netto-Neuemission, "
     "Tilgungen saldiert — eine Tilgung bleibt negativ)"
 )
-AI_DEBT_EMISSIONS_SOURCE_DE = "SEC EDGAR (XBRL companyfacts), keyless — Langfristschulden"
+AI_DEBT_EMISSIONS_SOURCE_DE = (
+    "SEC EDGAR (XBRL companyfacts, keyless); bei Abweisung Alpha Vantage (Fallback) — "
+    "Langfristschulden"
+)
 
 AI_DEBT_SPREADS_TITLE_DE = "Kreditspreads (ICE BofA OAS)"
 AI_DEBT_SPREADS_DEFINITION_DE = (

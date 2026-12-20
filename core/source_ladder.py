@@ -15,7 +15,15 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from pathlib import Path
 
-from core import cache, config, fetch_fred, fetch_market, fetch_sec, fetch_treasury
+from core import (
+    cache,
+    config,
+    fetch_alpha,
+    fetch_fred,
+    fetch_market,
+    fetch_sec,
+    fetch_treasury,
+)
 
 FRESH = "fresh"
 STALE = "stale"
@@ -283,6 +291,7 @@ def refresh_cache(
     market_transport: fetch_fred.Transport = fetch_market.chart_http_get,
     stooq_transport: fetch_fred.Transport = fetch_market.stooq_http_get,
     sec_transport: fetch_fred.Transport = fetch_sec.sec_http_get,
+    alpha_transport: fetch_fred.Transport = fetch_fred.http_get,
     treasury_transport: fetch_fred.Transport = fetch_fred.http_get,
     timeout: float = config.FETCH_TIMEOUT_SECONDS,
     sleep: fetch_fred.Sleep = time.sleep,
@@ -294,6 +303,8 @@ def refresh_cache(
     steht danach je Serie und als Lauf-Stempel in ``meta.json`` (D-02, TC-5.6).
     Der SEC-Korb läuft nur beim vollen Kaltlauf (oder explizit über ``basket``) —
     Aufrufer mit eigener Serienliste berühren SEC nicht (Anfrage-Budget, TC-10.2).
+    Ist SEC EDGAR nicht verfügbar und ``ALPHA_VANTAGE_API_KEY`` gesetzt, versucht
+    die Ladder Alpha Vantage als Fallback für die vier Korb-Größen (D-16, FR-020).
     """
 
     configured = config.SERIES if series is None else series
@@ -303,20 +314,25 @@ def refresh_cache(
         configured_firms = config.AI_BASKET
     else:
         configured_firms = ()
-    api_key = fetch_fred.load_api_key(environ)
-    mode = config.MODE_KEYED if api_key is not None else config.MODE_KEYLESS
+    fred_api_key = fetch_fred.load_api_key(environ)
+    alpha_api_key = fetch_alpha.load_api_key(environ)
+    mode = (
+        config.MODE_KEYED
+        if fred_api_key is not None or alpha_api_key is not None
+        else config.MODE_KEYLESS
+    )
 
     reports: list[SeriesReport] = []
     for item in configured:
         if item.source == config.FRED:
             fetcher: LadderFetcher = _fred_fetcher(
                 item,
-                api_key,
+                fred_api_key,
                 fred_transport=fred_transport,
                 timeout=timeout,
                 sleep=sleep,
             )
-            item_mode = mode
+            item_mode = config.MODE_KEYED if fred_api_key is not None else config.MODE_KEYLESS
         elif item.source == config.TREASURY:
             fetcher = _treasury_fetcher(
                 item,
@@ -345,19 +361,36 @@ def refresh_cache(
             )
         )
     for firm in configured_firms:
-        reports.extend(
-            run_sec_firm_ladder(
+        sec_reports = run_sec_firm_ladder(
+            cache_dir,
+            firm=firm,
+            as_of=as_of,
+            fetcher=lambda firm=firm: fetch_sec.fetch_firm_metrics(
+                firm,
+                transport=sec_transport,
+                timeout=timeout,
+            ),
+            now=now,
+        )
+        if alpha_api_key is None or any(report.status == FRESH for report in sec_reports):
+            reports.extend(sec_reports)
+            continue
+        try:
+            alpha_reports = _run_alpha_firm_reports(
                 cache_dir,
                 firm=firm,
                 as_of=as_of,
-                fetcher=lambda firm=firm: fetch_sec.fetch_firm_metrics(
+                fetcher=lambda firm=firm: fetch_alpha.fetch_firm_metrics(
                     firm,
-                    transport=sec_transport,
+                    alpha_api_key,
+                    transport=alpha_transport,
                     timeout=timeout,
                 ),
                 now=now,
             )
-        )
+        except Exception:  # noqa: BLE001 - Fallback-Fehler lässt SEC-Bericht stehen
+            alpha_reports = None
+        reports.extend(alpha_reports if alpha_reports is not None else sec_reports)
 
     cache.write_meta(
         cache_dir,
@@ -396,6 +429,7 @@ def run_sec_firm_ladder(
 
     if failure is not None or metrics is None:
         label = _failure_label(failure) if failure is not None else "keine Beobachtungen"
+        previous_entries = cache.read_series_entries(cache_dir)
         stale_reports: list[SeriesReport] = []
         for metric in config.AI_METRICS:
             series_id = config.ai_series_id(firm, metric)
@@ -408,12 +442,24 @@ def run_sec_firm_ladder(
             newest = previous[-1].date
             note = f"Quelle seit {newest.isoformat()} nicht aktualisiert ({label})"
             title = f"{firm.name}: {config.AI_METRIC_TITLES_DE[metric]}"
+            previous_entry = previous_entries.get(series_id, {})
+            previous_source = previous_entry.get("source")
+            previous_url = previous_entry.get("url")
+            previous_mode = previous_entry.get("mode")
             entry = cache.series_entry(
                 series_id=series_id,
                 title=title,
-                source=config.SOURCE_SEC,
-                url=url,
-                mode=config.MODE_KEYLESS,
+                source=(
+                    str(previous_source)
+                    if isinstance(previous_source, str) and previous_source
+                    else config.SOURCE_SEC
+                ),
+                url=str(previous_url) if isinstance(previous_url, str) and previous_url else url,
+                mode=(
+                    str(previous_mode)
+                    if isinstance(previous_mode, str) and previous_mode
+                    else config.MODE_KEYLESS
+                ),
                 status=STALE,
                 fetched_at=fetched_at,
                 period_start=previous[0].date,
@@ -480,6 +526,71 @@ def run_sec_firm_ladder(
                 file_name=None,
                 note_de=note,
                 error="Tag nicht verfügbar",
+            )
+            reports.append(SeriesReport(series_id, MISSING, None, note, entry))
+    return tuple(reports)
+
+
+def _run_alpha_firm_reports(
+    cache_dir: Path,
+    *,
+    firm: config.BasketFirm,
+    as_of: date,
+    fetcher: Callable[[], Mapping[str, Sequence[cache.Observation]]],
+    now: Clock = _utc_now,
+) -> tuple[SeriesReport, ...] | None:
+    """Alpha-Vantage-Fallback je Korb-Firma; ``None`` heißt: nichts Verwertbares."""
+
+    metrics = fetcher()
+    if not any(metrics.get(metric) for metric in config.AI_METRICS):
+        return None
+    fetched_at = now().isoformat(timespec="seconds")
+    reports: list[SeriesReport] = []
+    for metric in config.AI_METRICS:
+        series_id = config.ai_series_id(firm, metric)
+        title = f"{firm.name}: {config.AI_METRIC_TITLES_DE[metric]}"
+        function = (
+            config.ALPHA_VANTAGE_CASH_FLOW_FUNCTION
+            if metric in (config.METRIC_CAPEX, config.METRIC_OCF)
+            else config.ALPHA_VANTAGE_BALANCE_SHEET_FUNCTION
+        )
+        url = fetch_alpha.public_url(function, firm.ticker)
+        observations = sorted(metrics.get(metric, ()), key=lambda observation: observation.date)
+        path = cache.series_path(cache_dir, series_id)
+        if observations:
+            cache.write_series_csv(path, observations)
+            newest = observations[-1].date
+            entry = cache.series_entry(
+                series_id=series_id,
+                title=title,
+                source=config.SOURCE_ALPHA_VANTAGE,
+                url=url,
+                mode=config.MODE_KEYED,
+                status=FRESH,
+                fetched_at=fetched_at,
+                period_start=observations[0].date,
+                period_end=newest,
+                file_name=path.name,
+            )
+            reports.append(SeriesReport(series_id, FRESH, newest, None, entry))
+        else:
+            note = (
+                f"{config.AI_METRIC_TITLES_DE[metric]}: nicht verfügbar "
+                "(Feld fehlt bei Alpha Vantage)"
+            )
+            entry = cache.series_entry(
+                series_id=series_id,
+                title=title,
+                source=config.SOURCE_ALPHA_VANTAGE,
+                url=url,
+                mode=config.MODE_KEYED,
+                status=MISSING,
+                fetched_at=fetched_at,
+                period_start=firm.start,
+                period_end=as_of,
+                file_name=None,
+                note_de=note,
+                error="Feld nicht verfügbar",
             )
             reports.append(SeriesReport(series_id, MISSING, None, note, entry))
     return tuple(reports)

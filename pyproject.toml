@@ -60,6 +60,7 @@ layers = [
     "core.composite",
     "core.indicators",
     "core.source_ladder",
+    "core.fetch_alpha",
     "core.fetch_market",
     "core.fetch_fred",
     "core.cache",

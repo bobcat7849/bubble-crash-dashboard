@@ -16,6 +16,7 @@ def test_tc_2_4_readme_documents_secret_source_and_pages_activation() -> None:
 
     assert "Secret" in text
     assert "FRED_API_KEY" in text
+    assert "ALPHA_VANTAGE_API_KEY" in text
     assert "bobcat7849/market-signals" in text
     assert "Pages" in text
     assert "vor dem ersten Deploy" in text

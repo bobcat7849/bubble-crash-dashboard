@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import math
 import re
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -168,6 +169,29 @@ def _read_metric(
     }
 
 
+def _metric_source(
+    entries: Mapping[str, Mapping[str, Any]],
+    firm: config.BasketFirm,
+    metric: str,
+) -> str:
+    entry = entries.get(config.ai_series_id(firm, metric))
+    source = entry.get("source") if entry is not None else None
+    return source if isinstance(source, str) and source else config.SOURCE_SEC
+
+
+def _join_sources(sources: Iterable[str]) -> str:
+    unique = sorted(set(sources))
+    return " / ".join(unique) if unique else config.SOURCE_SEC
+
+
+def _source_metrics(key: str) -> tuple[str, ...]:
+    if key == config.AI_DEBT_GAP_KEY:
+        return (config.METRIC_CAPEX, config.METRIC_OCF)
+    if key == config.AI_DEBT_NET_DEBT_KEY:
+        return (config.METRIC_DEBT, config.METRIC_CASH)
+    return (config.METRIC_DEBT,)
+
+
 def _derived_items(
     key: str,
     cache_dir: Path,
@@ -254,7 +278,9 @@ def _size_section(
     source_de: str,
 ) -> dict[str, Any]:
     firm_views: dict[str, dict[str, Any]] = {}
-    quarter_entries: dict[str, list[tuple[str, float | str, str]]] = {}
+    quarter_entries: dict[str, list[tuple[str, float | str, str, str]]] = {}
+    entries_meta = cache.read_series_entries(cache_dir)
+    source_metrics = _source_metrics(key)
     for firm in firms:
         items = _derived_items(key, cache_dir, firm, as_of)
         if not items:
@@ -263,6 +289,9 @@ def _size_section(
                 "quarters": config.AI_DEBT_UNAVAILABLE_DE,
             }
             continue
+        firm_source = _join_sources(
+            _metric_source(entries_meta, firm, metric) for metric in source_metrics
+        )
         quarters: list[dict[str, Any]] = []
         for day, raw_value in items:
             quarter = _quarter_key(day)
@@ -272,10 +301,12 @@ def _size_section(
                     "value": raw_value,
                     "value_display_de": _display_number(raw_value),
                     "data_stand": day.isoformat(),
-                    "source": config.SOURCE_SEC,
+                    "source": firm_source,
                 }
             )
-            quarter_entries.setdefault(quarter, []).append((firm.name, raw_value, day.isoformat()))
+            quarter_entries.setdefault(quarter, []).append(
+                (firm.name, raw_value, day.isoformat(), firm_source)
+            )
         firm_views[firm.name] = {"available": True, "quarters": quarters}
 
     ordered_names = sorted(firm.name for firm in firms)
@@ -290,25 +321,25 @@ def _size_section(
             entries = quarter_entries[quarter]
             numeric = [
                 (name, value, stand)
-                for name, value, stand in entries
+                for name, value, stand, _source in entries
                 if isinstance(value, (int, float)) and not isinstance(value, bool)
             ]
-            present_names = {name for name, _value, _stand in entries}
+            present_names = {name for name, _value, _stand, _source in entries}
             missing_quarter = [name for name in ordered_names if name not in present_names]
             if numeric:
                 total = _normalise(sum(float(value) for _n, value, _s in numeric))
                 aggregate_value: float | str = total
-                data_stand = max(stand for _n, _v, stand in entries)
+                data_stand = max(stand for _n, _v, stand, _source in entries)
             else:
                 aggregate_value = config.AI_DEBT_UNAVAILABLE_QUARTER_DE
-                data_stand = max(stand for _n, _v, stand in entries)
+                data_stand = max(stand for _n, _v, stand, _source in entries)
             aggregate_rows.append(
                 {
                     "quarter": quarter,
                     "value": aggregate_value,
                     "value_display_de": _display_number(aggregate_value),
                     "data_stand": data_stand,
-                    "source": config.SOURCE_SEC,
+                    "source": _join_sources(source for _n, _v, _s, source in entries),
                     "missing_firms": missing_quarter,
                     "bar_width_percent": 0.0,
                     "bar_negative": False,

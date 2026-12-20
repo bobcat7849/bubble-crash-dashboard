@@ -39,6 +39,8 @@ cron "23 5 1 * *" + workflow_dispatch (run_date-Override)
       core/fetch_market.py  Yahoo-Chart-API primär, Stooq keyless Fallback (D-05)
       core/fetch_sec.py     SEC EDGAR companyfacts keyless (D-16): 6 Korb-Firmen
                             → cache/ je Firma×Tag; jede Ausnahme → Lücke
+      core/fetch_alpha.py   Alpha Vantage Fundamentals (Fallback bei SEC-Abweisung,
+                            ALPHA_VANTAGE_API_KEY): 2 GETs je Firma (CASH_FLOW/BALANCE_SHEET)
         → cache/            Raw-CSV je Serie + meta.json (Quelle, Serie, Abrufzeitpunkt;
                             nie committet — FR-003, NFR-006)
       core/indicators.py    Credit-Gap, Schuldenquoten, DSR, Margin Debt, Bankausfälle,
@@ -69,13 +71,16 @@ dieses Systems (§ 9); der Backtest liest ausschließlich Cache-Daten (NFR-003).
 | Referenzindizes | Yahoo `^GSPC`, `^IXIC`; Fallback Stooq keyless | Täglich | Spans je Symbol in config gepinnt; gegen Endpunkt verifizieren (Ticket 2/6) | Schwester-Muster D-21: gepinnte Epoch-Spans, Browser-UA, Density-Guard (≥ 200 Bars/Jahr, sonst ehrlicher Abbruch), nie `range=max` |
 | FRED-Auth | REST `api.stlouisfed.org/fred/series/observations` mit `FRED_API_KEY`; ohne Secret: `fredgraph.csv` + Retry + Lücken-Ausweis | — | — | Nutzerentscheidung OQ-001; Secret-Kopie = Nutzer-Wizard-Schritt |
 | KI-Korb (FR-020) | SEC EDGAR `data.sec.gov/api/xbrl/companyfacts/CIK##########.json`, keyless, deklarierter User-Agent; 6 Firmen (D-16) | Quartal (XBRL-Fakten) | je Firma ab erster 10-Q (CoreWeave ab 2024-12-31) | live verifiziert 2026-12-16 (EDGAR-Firmenseiten + companyconcept): CIKs und Tag-Matrix s. D-16; 403 Rate-Threshold → Lücke (§ 12) |
+| KI-Korb-Fallback (FR-020) | Alpha Vantage Fundamentals API (`CASH_FLOW`, `BALANCE_SHEET`), kostenloser Key `ALPHA_VANTAGE_API_KEY`, 25 Abrufe/Tag | Quartal | je Firma verfügbare Historie (live 2026-12-20: 81 Quartale, META 64–67, CRWV 12) | live verifiziert 2026-12-20 für alle 6 Ticker; `longTermDebt` fehlt bei ORCL im neuesten Quartal → `shortLongTermDebtTotal − shortTermDebt` (D-16) |
 | Kreditspreads (FR-020) | FRED `BAMLC0A0CM` (US Corporate gesamt), `BAMLC0A4CBBB` (BBB), `BAMLH0A0HYM2` (High Yield) — ICE BofA OAS | Täglich (Close), %, NSA | rollierend ~3 Jahre (ICE liefert FRED seit 2026-04 nur noch 3 Jahre) | live verifiziert 2026-12-16 (Serienseiten; Letztwerte 1,03/1,28/3,91 pp per 2026-12-15); `fredgraph.csv` keyless antwortete nicht (Timeout) — Lauf über die D-02-Ladder |
 | Bankenindex (FR-021) | Yahoo `^BKX` (KBW Bank Index); Alternative `KBE` (ETF-Proxy) | Täglich | 1993-02-22 | live verifiziert 2026-12-16 über den Chart-Endpunkt aus `fetch_market.py`: 8 513 Bars, 251,8/Jahr — Density-Guard bestanden; KBE ab 2005-11-15 verifiziert |
 | KI-Dealliste (FR-020) | `curated/ki_deals.json` — operator-gepflegt, committet (kein Abruf) | — | — | Inhalt operator-owned; Tests asserten nie den Inhalt, nur Verhalten mit Fixtures (DoR) |
 
 Anfrage-Budget: 22 Abrufe pro Kaltlauf — 13 FRED (10 bestehende + 3 OAS), 3 Yahoo-Indizes
 (2 Referenz + `^BKX`), 6 SEC-companyfacts (je ~5–15 MB; die größten Einzeldownloads) — weit unter
-NFR-002 (≤ 10 min; die 6 SEC-Downloads mit Parsing bleiben einstellig in Minuten).
+NFR-002 (≤ 10 min; die 6 SEC-Downloads mit Parsing bleiben einstellig in Minuten). Nur wenn SEC
+abweist und der Alpha-Vantage-Key gesetzt ist, kommen bis zu 12 Alpha-Abrufe hinzu (6 Firmen ×
+`CASH_FLOW`/`BALANCE_SHEET`; Free-Limit 25/Tag).
 Kunde ich nie: der Cache wird nie committet; veröffentlicht werden nur `dashboard.html`,
 `index.html` (byteidentische Kopie, damit die Root-URL das Dashboard zeigt) und
 `data/dashboard_data.json` (C-008, NFR-006; Nutzerentscheidung 2026-12-13).
@@ -213,6 +218,19 @@ Kunde ich nie: der Cache wird nie committet; veröffentlicht werden nur `dashboa
   Kalenderquartale gelegt (MSFT/ORCL verschieben um 1–2 Quartale — Limitation). Plausibilitäts-
   Belege der Live-Daten: META `LongTermDebtNoncurrent` 28,8 Mrd. (Q4-2024) → 83,7 Mrd. (Q2-2026);
   CRWV 5,5 → 17,3 Mrd. (Q4-2024 → Q1-2026) — genau die Bewegung, die die Sektion sichtbar macht.
+  **Alpha-Vantage-Fallback (C-001, FR-020, Nutzerentscheidung 2026-12-20):** Weist SEC EDGAR
+  den Abruf ab (z. B. HTTP 403; live beobachtet 2026-12-20 von VM und GitHub-Runnern), versucht
+  die Ladder je Firma `CASH_FLOW` und `BALANCE_SHEET` über die freie Alpha-Vantage-API
+  (kostenloser Key, Actions-Secret `ALPHA_VANTAGE_API_KEY`; lokal zusätzlich `.env` im
+  Repo-Root, echte Umgebungsvariablen haben Vorrang). Zwei GETs je Firma, 12 Abrufe je Lauf,
+  Free-Limit 25/Tag; SEC bleibt Primärquelle und ihre Einträge keyless, Alpha-Einträge keyed.
+  Felder: `operatingCashflow`, `capitalExpenditures` (positiv), `cashAndCashEquivalentsAtCarryingValue`,
+  `longTermDebt`; fehlt `longTermDebt` (Oracle neuestes Quartal 2026-11-30), wird der gemeldete
+  Wert `shortLongTermDebtTotal − shortTermDebt` abgeleitet, nie geschätzt. Ist auch Alpha nicht
+  verfügbar, bleibt der SEC-Bericht (stale oder Lücke); eine Alpha-Lücke nennt nur die fehlende
+  Größe. Meta-URLs speichern nie den API-Key; der Key erscheint auch nicht in Fehlermeldungen.
+  Live verifiziert 2026-12-20: alle 6 Ticker liefern Quartalsdaten (GOOGL/AMZN/MSFT/ORCL 81,
+  META 64–67, CRWV 12).
   **Kreditspreads (vierte Größe):** FRED `BAMLC0A0CM` / `BAMLC0A4CBBB` / `BAMLH0A0HYM2` (live
   verifiziert, s. § 3); ICE liefert FRED seit 2026-04 nur noch rollierend ~3 Jahre — als
   Datenstands-Note und Risiko (§ 12), nie rückwärts geschätzt. Keine Schwelle, reine Beobachtung.
@@ -376,6 +394,7 @@ bubble-crash-dashboard/
 │   ├── fetch_fred.py               # REST mit Key + keyless-Degrad; injizierbarer Transport
 │   ├── fetch_market.py             # Yahoo primär, Stooq-Fallback; Quellenwahl je Abruf
 │   ├── fetch_sec.py                # SEC EDGAR companyfacts, keyless, UA-Pflicht (D-16)
+│   ├── fetch_alpha.py              # Alpha Vantage Fundamentals, Free-Key-Fallback (D-16)
 │   ├── source_ladder.py            # frisch → stale → fehlend (D-04)
 │   ├── cache.py                    # cache/-CSV + meta.json schreiben/lesen (Format-Eigentümer)
 │   ├── indicators.py                # (cache, Stichtag) → Indikatorwerte, -status, Signale
