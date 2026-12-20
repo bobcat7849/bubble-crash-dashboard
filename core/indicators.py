@@ -35,6 +35,7 @@ class IndicatorReading:
     change_3y: float | None = None
     change_5y: float | None = None
     note_de: str | None = None
+    detail_de: str | None = None
 
 
 def _reading(
@@ -46,6 +47,7 @@ def _reading(
     change_3y: float | None = None,
     change_5y: float | None = None,
     note_de: str | None = None,
+    detail_de: str | None = None,
 ) -> IndicatorReading:
     spec = config.INDICATOR_BY_KEY[key]
     return IndicatorReading(
@@ -59,6 +61,7 @@ def _reading(
         change_3y=change_3y,
         change_5y=change_5y,
         note_de=note_de,
+        detail_de=detail_de,
     )
 
 
@@ -221,10 +224,11 @@ class _Series:
 
 @dataclass(frozen=True)
 class _CountryData:
-    """Alle Indikator-Serien eines Landes plus die vorberechnete Gap-Reihe."""
+    """Alle Indikator-Serien eines Landes plus Gap-Reihe und Zusatz-Serien."""
 
     series: Mapping[str, _Series]
     gap: _Series | None
+    aux: Mapping[str, _Series]
 
 
 def _load_series(cache_dir: Path, series_id: str, as_of: date) -> _Series:
@@ -269,7 +273,13 @@ def _load_country(cache_dir: Path, country: str, as_of: date) -> _CountryData:
             if gap_value is not None
         ]
         gap = _Series.from_observations(gap_points)
-    return _CountryData(series=series, gap=gap)
+    aux_ids: list[str] = []
+    for key in configured:
+        aux_ids.extend(config.COUNTRY_AUX_SERIES.get(key, ()))
+    aux = {
+        series_id: _load_series(cache_dir, series_id, as_of) for series_id in dict.fromkeys(aux_ids)
+    }
+    return _CountryData(series=series, gap=gap, aux=aux)
 
 
 def _growth_change(series: _Series | None, latest: cache.Observation, years: int) -> float | None:
@@ -415,9 +425,79 @@ def _readings_at(data: _CountryData, country: str, as_of: date) -> tuple[Indicat
                         value=latest.value,
                     )
                 )
+        elif spec.key == config.KEY_GOV_INTEREST:
+            readings.append(_read_gov_interest(data, as_of))
+        elif spec.key in (
+            config.KEY_CREDIT_CARD_DELINQUENCY,
+            config.KEY_BUSINESS_DELINQUENCY,
+            config.KEY_BAA_SPREAD,
+        ):
+            latest = data.series[spec.key].at_or_before(as_of)
+            if latest is None:
+                readings.append(
+                    _reading(spec.key, available=False, signal=False, note_de="nicht verfügbar")
+                )
+            else:
+                # Reine Beobachtung (D-18/FR-023): keine Schwelle, kein Signal.
+                readings.append(
+                    _reading(spec.key, available=True, signal=False, value=latest.value)
+                )
         else:  # pragma: no cover - config und Ausweis sind absichtlich deckungsgleich
             raise AssertionError(f"unbekannter Indikator {spec.key}")
     return tuple(readings)
+
+
+def _consecutive_months(observations: Sequence[cache.Observation], count: int) -> bool:
+    """True, wenn die letzten ``count`` Beobachtungen Monat für Monat aufeinanderfolgen."""
+
+    if len(observations) < count:
+        return False
+    tail = observations[-count:]
+    return all(
+        (later.date.year - earlier.date.year) * 12 + (later.date.month - earlier.date.month) == 1
+        for earlier, later in zip(tail, tail[1:], strict=False)
+    )
+
+
+def _format_de(value: float, digits: int) -> str:
+    return f"{value:.{digits}f}".replace(".", ",")
+
+
+def _read_gov_interest(data: _CountryData, as_of: date) -> IndicatorReading:
+    """Staatszinslast: Summe der letzten 12 Monats-Zinsausgaben plus Einordnung."""
+
+    interest = data.series.get(config.KEY_GOV_INTEREST)
+    observations = (
+        [observation for observation in interest.observations if observation.date <= as_of]
+        if interest is not None
+        else []
+    )
+    if not _consecutive_months(observations, config.GOV_INTEREST_TRAILING_MONTHS):
+        return _reading(
+            config.KEY_GOV_INTEREST,
+            available=False,
+            signal=False,
+            note_de="nicht verfügbar (unvollständige Monatsreihe)",
+        )
+    total = sum(
+        observation.value for observation in observations[-config.GOV_INTEREST_TRAILING_MONTHS :]
+    )
+    details: list[str] = []
+    debt = data.aux.get(config.TREASURY_DEBT_SERIES_ID)
+    latest_debt = debt.at_or_before(as_of) if debt is not None else None
+    if latest_debt is not None and latest_debt.value > 0.0:
+        details.append(f"effektiver Zins {_format_de(total / latest_debt.value * 100.0, 2)} %")
+    gdp = data.aux.get("GDP")
+    latest_gdp = gdp.at_or_before(as_of) if gdp is not None else None
+    if latest_gdp is not None and latest_gdp.value > 0.0:
+        details.append(f"{_format_de(total / latest_gdp.value * 100.0, 1)} % des BIP")
+    return _reading(
+        config.KEY_GOV_INTEREST,
+        available=True,
+        signal=False,
+        value=round(total, 6),
+        detail_de=" · ".join(details) if details else None,
+    )
 
 
 def _history_start(data: _CountryData) -> date | None:

@@ -16,6 +16,7 @@ from pathlib import Path
 
 FRED = "fred"
 YAHOO = "yahoo"
+TREASURY = "treasury"
 
 
 @dataclass(frozen=True)
@@ -127,6 +128,46 @@ SERIES += (
     ),
 )
 
+# FR-022/FR-023 (design.md D-18): Kreditstress und Staatszinslast als reine
+# Beobachtungsreihen — FB-004: keyless über FRED bzw. Treasury Fiscal Data API.
+TREASURY_INTEREST_SERIES_ID = "TREASURY_INTEREST"
+TREASURY_DEBT_SERIES_ID = "TREASURY_DEBT"
+SERIES += (
+    Series(
+        "DRCCLACBS",
+        FRED,
+        "Delinquenzrate Kreditkarten, alle US-Banken (%, Fed)",
+        date(1991, 1, 1),
+    ),
+    Series(
+        "DRBLACBS",
+        FRED,
+        "Delinquenzrate Unternehmenskredite, alle US-Banken (%, Fed)",
+        date(1987, 1, 1),
+    ),
+    Series(
+        "BAA10Y",
+        FRED,
+        "Kreditspread Baa-Unternehmensanleihen minus 10-Jahres-Treasury (pp)",
+        date(1986, 1, 2),
+    ),
+    # Treasury-Serien: der Abruf holt rollierend ~14 Monate (Zinsausgaben) bzw.
+    # 45 Tage (Schuldenstand) bis as_of; start ist die Fenster-Untergrenze des
+    # Lücken-Ausweises (12-Monats-Summe braucht 12 Monate, design.md D-18).
+    Series(
+        TREASURY_INTEREST_SERIES_ID,
+        TREASURY,
+        "US-Zinsausgaben je Monat (Mrd. USD, Treasury Fiscal Data)",
+        date(2025, 1, 1),
+    ),
+    Series(
+        TREASURY_DEBT_SERIES_ID,
+        TREASURY,
+        "US-Gesamtschuldenstand (Mrd. USD, Treasury Fiscal Data)",
+        date(2025, 1, 1),
+    ),
+)
+
 SERIES_BY_ID: dict[str, Series] = {series.id: series for series in SERIES}
 
 # --- Indikatoren und SDI (design.md § 5, D-07–D-09; OQ-003/OQ-004-Antworten) ---
@@ -160,6 +201,10 @@ KEY_MARGIN_DEBT = "margin_debt"
 KEY_YIELD_CURVE = "yield_curve"
 KEY_BANK_FAILURES = "bank_failures"
 KEY_BANK_INDEX = "bank_index"
+KEY_CREDIT_CARD_DELINQUENCY = "credit_card_delinquency"
+KEY_BUSINESS_DELINQUENCY = "business_delinquency"
+KEY_BAA_SPREAD = "baa_spread"
+KEY_GOV_INTEREST = "gov_interest"
 
 
 @dataclass(frozen=True)
@@ -172,6 +217,9 @@ class IndicatorSpec:
     weight: float
     threshold_de: str
     source_de: str
+    unit_de: str = ""
+    value_decimals: int = 1
+    has_signal_threshold: bool = True
 
 
 INDICATOR_SPECS: tuple[IndicatorSpec, ...] = (
@@ -182,6 +230,8 @@ INDICATOR_SPECS: tuple[IndicatorSpec, ...] = (
         0.30,
         "> 10 pp",
         "BIS-Frühwarn-Referenz (design.md § 5, D-09)",
+        unit_de="pp",
+        value_decimals=2,
     ),
     IndicatorSpec(
         KEY_HOUSEHOLD_DEBT,
@@ -190,6 +240,8 @@ INDICATOR_SPECS: tuple[IndicatorSpec, ...] = (
         0.15,
         "3-J-Anstieg > 10 pp oder 5-J-Anstieg > 15 pp",
         "Boom-Screen-Größenordnung der BIS-Gap-Skala (design.md § 5, D-09)",
+        unit_de="% des BIP",
+        value_decimals=1,
     ),
     IndicatorSpec(
         KEY_CORPORATE_DEBT,
@@ -198,6 +250,8 @@ INDICATOR_SPECS: tuple[IndicatorSpec, ...] = (
         0.15,
         "3-J-Anstieg > 10 pp oder 5-J-Anstieg > 15 pp",
         "Boom-Screen-Größenordnung der BIS-Gap-Skala (design.md § 5, D-09)",
+        unit_de="% des BIP",
+        value_decimals=1,
     ),
     IndicatorSpec(
         KEY_DEBT_SERVICE,
@@ -206,6 +260,8 @@ INDICATOR_SPECS: tuple[IndicatorSpec, ...] = (
         0.10,
         "> 14 %",
         "Fed-DSR-Release; Niveau vor 2008 (design.md § 5, D-09)",
+        unit_de="%",
+        value_decimals=1,
     ),
     IndicatorSpec(
         KEY_MARGIN_DEBT,
@@ -214,6 +270,8 @@ INDICATOR_SPECS: tuple[IndicatorSpec, ...] = (
         0.10,
         "> 2,0 %",
         "Z.1-Serie; Boom-Bereiche 2000/2007 (design.md § 5, D-09)",
+        unit_de="%",
+        value_decimals=2,
     ),
     IndicatorSpec(
         KEY_YIELD_CURVE,
@@ -222,6 +280,8 @@ INDICATOR_SPECS: tuple[IndicatorSpec, ...] = (
         0.20,
         "≤ 0 pp (Inversion)",
         "Konvention; nur bestätigend (design.md § 5, FR-011)",
+        unit_de="pp",
+        value_decimals=2,
     ),
     IndicatorSpec(
         KEY_BANK_FAILURES,
@@ -230,6 +290,8 @@ INDICATOR_SPECS: tuple[IndicatorSpec, ...] = (
         0.00,
         '> 10/Jahr = „Umverteilung im Gang"',
         "FDIC via FRED; beobachten statt warnen (design.md § 5, D-10)",
+        unit_de="/Jahr",
+        value_decimals=0,
     ),
     IndicatorSpec(
         KEY_BANK_INDEX,
@@ -238,6 +300,55 @@ INDICATOR_SPECS: tuple[IndicatorSpec, ...] = (
         0.00,
         "—",
         "Yahoo Finance Chart API; KBW Bank Index, reine Beobachtung (design.md D-17, FR-021)",
+        unit_de="Punkte",
+        value_decimals=2,
+        has_signal_threshold=False,
+    ),
+    IndicatorSpec(
+        KEY_CREDIT_CARD_DELINQUENCY,
+        "Kreditkarten-Delinquenzrate (Beobachtung)",
+        FAMILY_OBSERVATION,
+        0.00,
+        "—",
+        "FRED (Fed, DRCCLACBS); reine Beobachtung, keine Schwelle (design.md D-18, FR-023)",
+        unit_de="%",
+        value_decimals=2,
+        has_signal_threshold=False,
+    ),
+    IndicatorSpec(
+        KEY_BUSINESS_DELINQUENCY,
+        "Unternehmenskredit-Delinquenzrate (Beobachtung)",
+        FAMILY_OBSERVATION,
+        0.00,
+        "—",
+        "FRED (Fed, DRBLACBS); reine Beobachtung, keine Schwelle (design.md D-18, FR-023)",
+        unit_de="%",
+        value_decimals=2,
+        has_signal_threshold=False,
+    ),
+    IndicatorSpec(
+        KEY_BAA_SPREAD,
+        "Kreditspread Baa (Langzeitserie, Beobachtung)",
+        FAMILY_OBSERVATION,
+        0.00,
+        "—",
+        "FRED (Moody's Baa minus 10-Jahres-Treasury, BAA10Y); reine Beobachtung "
+        "(design.md D-18, FR-023)",
+        unit_de="pp",
+        value_decimals=2,
+        has_signal_threshold=False,
+    ),
+    IndicatorSpec(
+        KEY_GOV_INTEREST,
+        "Staatszinslast 12 Monate (Beobachtung)",
+        FAMILY_OBSERVATION,
+        0.00,
+        "—",
+        "U.S. Treasury Fiscal Data (keyless); Zinsausgaben 12M, Anteil BIP und "
+        "effektiver Zins in der Notiz (design.md D-18, FR-022)",
+        unit_de="Mrd. USD",
+        value_decimals=1,
+        has_signal_threshold=False,
     ),
 )
 
@@ -265,9 +376,19 @@ COUNTRY_SERIES: dict[str, dict[str, tuple[str, ...]]] = {
         KEY_YIELD_CURVE: ("T10Y3M",),
         KEY_BANK_FAILURES: ("BNKTTLA641N",),
         KEY_BANK_INDEX: ("^BKX",),
+        KEY_CREDIT_CARD_DELINQUENCY: ("DRCCLACBS",),
+        KEY_BUSINESS_DELINQUENCY: ("DRBLACBS",),
+        KEY_BAA_SPREAD: ("BAA10Y",),
+        KEY_GOV_INTEREST: (TREASURY_INTEREST_SERIES_ID,),
     },
 }
 COUNTRIES: tuple[str, ...] = tuple(COUNTRY_SERIES)
+# Zusatz-Serien für abgeleitete Ausweise (nicht selbst Indikator): Staatszinslast
+# braucht Schuldenstand (effektiver Zins) und nominales BIP (Anteil am BIP).
+COUNTRY_AUX_SERIES: dict[str, tuple[str, ...]] = {
+    KEY_GOV_INTEREST: (TREASURY_DEBT_SERIES_ID, "GDP"),
+}
+GOV_INTEREST_TRAILING_MONTHS = 12
 
 # --- Referenzkrisen und Backtest (design.md D-06, D-11, § 6; OQ-002/OQ-007) --
 
@@ -400,6 +521,20 @@ SOURCE_FRED_KEYLESS = "FRED (fredgraph.csv)"
 SOURCE_YAHOO = "Yahoo Finance (Chart API)"
 SOURCE_STOOQ = "Stooq"
 SOURCE_SEC = "SEC EDGAR (XBRL companyfacts)"
+SOURCE_TREASURY = "U.S. Treasury Fiscal Data API"
+
+# Treasury Fiscal Data API (FR-022, D-18): keyless, offizielle JSON-API; der Abruf
+# holt nur das rollierende Fenster bis as_of (API-Fensterabfragen über > 1 Jahr
+# sind langsam/timeout-gefährdet). Einheiten werden auf Mrd. USD normalisiert.
+TREASURY_API_BASE = "https://api.fiscaldata.treasury.gov/services/api/fiscal_service"
+TREASURY_INTEREST_ENDPOINT = "/v2/accounting/od/interest_expense"
+TREASURY_DEBT_ENDPOINT = "/v2/accounting/od/debt_to_penny"
+TREASURY_FETCH_WINDOW_DAYS = 420
+TREASURY_DEBT_FETCH_WINDOW_DAYS = 45
+TREASURY_PAGE_SIZE = 1000
+TREASURY_INTEREST_GROUP = "ACCRUED INTEREST EXPENSE"
+TREASURY_INTEREST_CATEGORY = "INTEREST EXPENSE ON PUBLIC ISSUES"
+TREASURY_EXCLUDED_INTEREST_TYPES = ("Total",)
 
 MODE_KEYED = "keyed"
 MODE_KEYLESS = "keyless"
@@ -630,3 +765,64 @@ AI_DEBT_LIMITATION_NOTE_DE = (
 AI_DEBT_DEALS_TITLE_DE = "Kuratierte KI-Dealliste"
 AI_DEBT_CURATED_LABEL_DE = "manuell kuratiert"
 AI_DEBT_DEALS_SOURCE_DE = "curated/ki_deals.json — manuell kuratiert (Operator-gepflegt)"
+AI_DEBT_DEALS_INCOMPLETE_NOTE_DE = (
+    "Kuratierte Auswahl — nicht vollständig; Vollständigkeit und Aktualität sind Operator-Pflege."
+)
+AI_DEBT_DEALS_TOTAL_TITLE_DE = "Summe nach Emittent"
+AI_DEBT_DEALS_TIMELINE_TITLE_DE = "Zeitachse der angekündigten Emissionen (kumuliert)"
+AI_DEBT_GAP_BRIDGE_TITLE_DE = "Brücke Capex − operativer Cashflow (letztes Quartal)"
+
+# --- Kreditblasen-Board und These-Prüfung (design.md D-18, FR-024) ----------
+# Alle Anzeige-Strings des Boards leben hier (D-14); Perzentile und
+# Schwellenabstände sind reine Einordnung und ändern nie ein Signal.
+
+BUBBLE_BOARD_TITLE_DE = "Kreditblase USA"
+BUBBLE_BOARD_SUMMARY_TITLE_DE = "Lage in einem Satz"
+BUBBLE_BOARD_NOTE_DE = (
+    "Perzentile und Schwellenabstände sind reine Einordnung: kein Signal, nicht kalibriert, "
+    "keine Backtest-Grundlage."
+)
+BUBBLE_BOARD_CLAIMS_TITLE_DE = "These in drei Prüfungen"
+BUBBLE_BOARD_CLAIM_EXPANSION_DE = "Schulden wachsen übermäßig"
+BUBBLE_BOARD_CLAIM_SERVICE_DE = "Schulden nicht mehr bedienbar"
+BUBBLE_BOARD_CLAIM_BANKS_DE = "Banken gehen bankrott"
+BUBBLE_BOARD_LAYERS: tuple[tuple[str, str, str], ...] = (
+    (
+        "ausweitung",
+        "Ausweitung",
+        "Kredit wächst schneller als die Wirtschaft; steigende Schuldenquoten (3 J/5 J).",
+    ),
+    (
+        "bestand",
+        "Bestand",
+        "Schuldenstand der privaten Sektoren in % des BIP und der Bundesschuldenstand absolut.",
+    ),
+    (
+        "last",
+        "Last",
+        "Zins- und Tilgungslast: DSR, Margin Debt, Staatszinslast und Kreditstress.",
+    ),
+    (
+        "stress",
+        "Stress und Banken",
+        "Yield Curve, Kreditspreads, Bankausfälle, Bankindex und sein Drawdown.",
+    ),
+)
+BUBBLE_BOARD_OBSERVATION_LABEL_DE = "Beobachtung (Gewicht 0, keine Schwelle)"
+BUBBLE_BOARD_BANK_CONTEXT_TITLE_DE = "Bankstress im Kontext"
+BUBBLE_BOARD_BANK_DRAWDOWN_DE = "Drawdown vom Höchststand"
+BUBBLE_BOARD_BANK_RELATIVE_DE = "Relativstärke zu ^GSPC (1 Jahr)"
+BUBBLE_BOARD_BANK_FAILURES_DE = "Bankausfälle im Vergleich zum historischen Median"
+BUBBLE_BOARD_NO_DATA_DE = "nicht verfügbar"
+BUBBLE_BOARD_PERCENTILE_LABEL_DE = "Perzentil der Historie"
+BUBBLE_BOARD_CARD_GROWTH_DE = "3-J-/5-J-Anstieg"
+BUBBLE_BOARD_CRISIS_COMPARISON_TITLE_DE = "Wert 12 Monate vor dem Crash-Fenster vs. heute"
+BUBBLE_BOARD_CRISIS_COMPARISON_NOTE_DE = (
+    "Nur Einordnung: Monatswert (Niveau) ≤ 12 Monate vor dem Crash-Window-Beginn; "
+    "das Backtest-Signal selbst bleibt unberührt."
+)
+BUBBLE_BOARD_SDI_HISTORY_TITLE_DE = "SDI-Verlauf (monatliche Rückrechnung)"
+BUBBLE_BOARD_SDI_HISTORY_NOTE_DE = (
+    "Stufenbänder aus den dokumentierten SDI-Grenzen; Crash-Fenster rot hinterlegt, "
+    "Composite-Signal-Schwelle gestrichelt."
+)

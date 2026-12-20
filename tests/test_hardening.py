@@ -23,7 +23,7 @@ REQUIREMENT_ROW = re.compile(r"^\| ((?:N?FR)-\d{3}) \|", re.MULTILINE)
 TC_REFERENCE = re.compile(r"TC-(\d+)\.(\d+)")
 TEST_ID = re.compile(r"def test_tc_(\d+)_(\d+)_")
 
-EXPECTED_FR_COUNT = 21
+EXPECTED_FR_COUNT = 24
 REPO_SIZE_LIMIT_KIB = 1024 * 1024  # NFR-006: Repo-Größe < 1 GB
 
 

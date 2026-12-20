@@ -651,10 +651,11 @@ def test_tc_10_9_oas_series_use_fred_ladder_with_pinned_start(tmp_path: Path) ->
         assert series.start == date(2023, 12, 1)
         assert series.source == config.FRED
 
+    new_ids = {"DRCCLACBS", "DRBLACBS", "BAA10Y", "TREASURY_INTEREST", "TREASURY_DEBT"}
     existing = tuple(
         (item.id, item.source, item.start, item.stooq_symbol)
         for item in config.SERIES
-        if item.id not in oas_ids and item.id != "^BKX"
+        if item.id not in oas_ids and item.id != "^BKX" and item.id not in new_ids
     )
     assert existing == (
         ("QUSPAM770A", config.FRED, date(1945, 10, 1), None),

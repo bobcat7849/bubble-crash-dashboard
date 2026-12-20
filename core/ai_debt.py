@@ -197,6 +197,45 @@ def _derived_items(
     raise KeyError(key)
 
 
+def _gap_bridge(
+    cache_dir: Path,
+    firms: tuple[config.BasketFirm, ...],
+    as_of: date,
+) -> list[dict[str, Any]]:
+    """Brücke Capex − operativer Cashflow = Finanzierungslücke je Firma (letztes Quartal)."""
+
+    rows: list[dict[str, Any]] = []
+    for firm in firms:
+        capex = _read_metric(cache_dir, firm, config.METRIC_CAPEX, as_of)
+        ocf = _read_metric(cache_dir, firm, config.METRIC_OCF, as_of)
+        common = sorted(set(capex) & set(ocf))
+        if not common:
+            rows.append(
+                {
+                    "firm": firm.name,
+                    "available": False,
+                    "quarter": config.AI_DEBT_UNAVAILABLE_DE,
+                    "capex_display_de": config.AI_DEBT_UNAVAILABLE_DE,
+                    "ocf_display_de": config.AI_DEBT_UNAVAILABLE_DE,
+                    "gap_display_de": config.AI_DEBT_UNAVAILABLE_DE,
+                }
+            )
+            continue
+        day = common[-1]
+        gap = capex[day] - ocf[day]
+        rows.append(
+            {
+                "firm": firm.name,
+                "available": True,
+                "quarter": _quarter_key(day),
+                "capex_display_de": _display_number(capex[day]),
+                "ocf_display_de": _display_number(ocf[day]),
+                "gap_display_de": _display_number(_normalise(gap)),
+            }
+        )
+    return rows
+
+
 def _size_section(
     key: str,
     cache_dir: Path,
@@ -264,10 +303,25 @@ def _size_section(
                     "data_stand": data_stand,
                     "source": config.SOURCE_SEC,
                     "missing_firms": missing_quarter,
+                    "bar_width_percent": 0.0,
+                    "bar_negative": False,
                 }
             )
+        numeric_values = [
+            abs(float(row["value"]))
+            for row in aggregate_rows
+            if isinstance(row["value"], (int, float)) and not isinstance(row["value"], bool)
+        ]
+        max_abs = max(numeric_values) if numeric_values else 0.0
+        if max_abs > 0.0:
+            for row in aggregate_rows:
+                raw_value = row["value"]
+                if isinstance(raw_value, (int, float)) and not isinstance(raw_value, bool):
+                    row["bar_width_percent"] = round(abs(float(raw_value)) / max_abs * 100.0, 1)
+                    row["bar_negative"] = float(raw_value) < 0.0
         aggregate = aggregate_rows
 
+    bridge = _gap_bridge(cache_dir, firms, as_of) if key == config.AI_DEBT_GAP_KEY else []
     return {
         "key": key,
         "title_de": title_de,
@@ -278,6 +332,7 @@ def _size_section(
         "missing_firms": unavailable_firms,
         "aggregate": aggregate,
         "firms": firm_views,
+        "bridge": bridge,
     }
 
 
@@ -372,13 +427,77 @@ def _deals_section(path: Path | None) -> dict[str, Any]:
         status = "leer"
     else:
         status = "verfügbar"
+
+    by_issuer_totals: dict[str, int | float] = {}
+    for entry in result.entries:
+        by_issuer_totals[entry.emittent] = (
+            by_issuer_totals.get(entry.emittent, 0) + entry.betrag_usd
+        )
+    issuer_max = max(by_issuer_totals.values()) if by_issuer_totals else 0
+    by_issuer = [
+        {
+            "emittent": emittent,
+            "total_usd": total,
+            "total_display_de": _format_usd(total),
+            "count": sum(1 for entry in result.entries if entry.emittent == emittent),
+            "bar_width_percent": round(float(total) / float(issuer_max) * 100.0, 1)
+            if issuer_max
+            else 0.0,
+        }
+        for emittent, total in sorted(
+            by_issuer_totals.items(), key=lambda item: (-float(item[1]), item[0])
+        )
+    ]
+
+    ordered_entries = sorted(result.entries, key=lambda entry: (entry.datum, entry.emittent))
+    cumulative = 0.0
+    timeline_raw: list[dict[str, Any]] = []
+    for entry in ordered_entries:
+        cumulative += float(entry.betrag_usd)
+        timeline_raw.append(
+            {
+                "datum": entry.datum,
+                "emittent": entry.emittent,
+                "betrag_usd": entry.betrag_usd,
+                "betrag_display_de": _format_usd(entry.betrag_usd),
+                "cumulative_usd": _normalise(cumulative),
+                "cumulative_display_de": _format_usd(cumulative),
+            }
+        )
+    timeline_max = max((row["cumulative_usd"] for row in timeline_raw), default=0.0)
+    timeline = [
+        {
+            **row,
+            "bar_width_percent": round(
+                float(row["cumulative_usd"]) / float(timeline_max) * 100.0, 1
+            )
+            if timeline_max
+            else 0.0,
+        }
+        for row in timeline_raw
+    ]
+
+    total_usd = sum(float(entry.betrag_usd) for entry in result.entries)
+    if not result.available:
+        total_display_de = config.AI_DEBT_UNAVAILABLE_DE
+    elif not entries:
+        total_display_de = _format_usd(0)
+    else:
+        total_display_de = _format_usd(total_usd)
     return {
         "title_de": config.AI_DEBT_DEALS_TITLE_DE,
         "label_de": config.AI_DEBT_CURATED_LABEL_DE,
         "source_de": config.AI_DEBT_DEALS_SOURCE_DE,
+        "incomplete_note_de": config.AI_DEBT_DEALS_INCOMPLETE_NOTE_DE,
+        "total_title_de": config.AI_DEBT_DEALS_TOTAL_TITLE_DE,
+        "timeline_title_de": config.AI_DEBT_DEALS_TIMELINE_TITLE_DE,
         "available": result.available,
         "status_de": status,
         "entries": entries,
+        "total_usd": _normalise(total_usd),
+        "total_display_de": total_display_de,
+        "by_issuer": by_issuer,
+        "timeline": timeline,
         "messages": list(result.messages),
     }
 
@@ -443,6 +562,7 @@ def build_ki_schulden(
         "sizes": sizes,
         "spreads": _spreads_section(cache_dir, as_of),
         "deals": _deals_section(resolved_deals_path),
+        "gap_bridge_title_de": config.AI_DEBT_GAP_BRIDGE_TITLE_DE,
     }
 
 

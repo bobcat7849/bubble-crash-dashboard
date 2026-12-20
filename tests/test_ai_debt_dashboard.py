@@ -586,6 +586,7 @@ def test_tc_11_8_ki_schulden_json_deterministic_pinned_and_page_light(
             "missing_firms",
             "aggregate",
             "firms",
+            "bridge",
         }
     assert set(ki["spreads"]["series"]) == set(config.AI_DEBT_SPREADS_IDS)
     assert set(ki["spreads"]) == {
@@ -599,9 +600,16 @@ def test_tc_11_8_ki_schulden_json_deterministic_pinned_and_page_light(
         "title_de",
         "label_de",
         "source_de",
+        "incomplete_note_de",
+        "total_title_de",
+        "timeline_title_de",
         "available",
         "status_de",
         "entries",
+        "total_usd",
+        "total_display_de",
+        "by_issuer",
+        "timeline",
         "messages",
     }
     assert isinstance(ki["notes"], list) and ki["notes"]

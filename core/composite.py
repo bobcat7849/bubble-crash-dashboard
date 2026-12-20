@@ -196,6 +196,7 @@ class IndicatorReport:
                             "change_3y": reading.change_3y,
                             "change_5y": reading.change_5y,
                             "note_de": reading.note_de,
+                            "detail_de": reading.detail_de,
                         }
                         for reading in report.indicators
                     ],

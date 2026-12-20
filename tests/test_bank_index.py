@@ -177,7 +177,7 @@ def test_tc_9_1_bank_index_row_has_value_source_weight_and_dash_threshold(
     import re
 
     rows = re.findall(r"<tr>.*?</tr>", html, flags=re.DOTALL)
-    bank_row = next(row for row in rows if "Bankindex (^BKX)" in row)
+    bank_row = next(row for row in rows if "Bankindex (^BKX)" in row and "<td>0,00</td>" in row)
     assert "<td>—</td>" in bank_row
     assert "> 10/Jahr" not in bank_row
 
@@ -372,10 +372,16 @@ def test_tc_9_6_bank_index_config_and_spec_pins() -> None:
     assert spec.threshold_de == "—"
     assert "Bankindex" in spec.title_de
 
+    new_observation_keys = {
+        config.KEY_CREDIT_CARD_DELINQUENCY,
+        config.KEY_BUSINESS_DELINQUENCY,
+        config.KEY_BAA_SPREAD,
+        config.KEY_GOV_INTEREST,
+    }
     existing = tuple(
         (item.key, item.family, item.weight, item.threshold_de)
         for item in config.INDICATOR_SPECS
-        if item.key != config.KEY_BANK_INDEX
+        if item.key != config.KEY_BANK_INDEX and item.key not in new_observation_keys
     )
     assert existing == (
         (

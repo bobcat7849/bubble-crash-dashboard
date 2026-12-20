@@ -119,6 +119,16 @@ def _timed_refresh(cache_dir: Path, series: tuple[config.Series, ...]) -> float:
     def market_transport(url: str, timeout: float) -> fetch_fred.HttpResponse:
         return fetch_fred.HttpResponse(200, chart)
 
+    def treasury_transport(url: str, timeout: float) -> fetch_fred.HttpResponse:
+        if "interest_expense" in url:
+            body = (
+                '{"data":[{"record_date":"2024-12-31","expense_type_desc":"Treasury Notes",'
+                '"month_expense_amt":"1000000000"}]}'
+            )
+        else:
+            body = '{"data":[{"record_date":"2024-12-31","tot_pub_debt_out_amt":"1000000000000"}]}'
+        return fetch_fred.HttpResponse(200, body)
+
     started = time.perf_counter()
     report = source_ladder.refresh_cache(
         cache_dir,
@@ -128,6 +138,7 @@ def _timed_refresh(cache_dir: Path, series: tuple[config.Series, ...]) -> float:
         fred_transport=fred_transport,
         market_transport=market_transport,
         stooq_transport=market_transport,
+        treasury_transport=treasury_transport,
         sleep=lambda seconds: None,
     )
     elapsed = time.perf_counter() - started

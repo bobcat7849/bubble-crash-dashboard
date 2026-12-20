@@ -239,6 +239,21 @@ Kunde ich nie: der Cache wird nie committet; veröffentlicht werden nur `dashboa
   leere Signalreihe würde für jede prüfbare Krise eine Schein-Auslassung listen. Begründung ist
   die D-10-Logik selbst: koinaldent beobachten, nie voraussetzen. Bank-CDS und Loan-Loss-
   Provisionen: „nicht verfügbar" (FR-004), bis eine freie Quelle existiert — als Note ausgewiesen.
+- **D-18 Kreditblasen-Board, Staatszinslast und Kreditstress (FR-022–FR-024):** Das Board trennt
+  Blasengröße (Niveau, Perzentil der eigenen Monatshistorie) und Alarmsignal (absolute Schwellen)
+  in vier Lagen — Perzentile/Schwellenabstände sind reine Einordnung („kein Signal, nicht
+  kalibriert") und ändern weder SDI-Gewichte noch Schwellen noch Backtest. Schwellenlinien,
+  Min/Max-Labels, aktueller Punkt und Tooltip sind reine Anzeige; der SDI-Zeitverlauf nutzt die
+  bestehende monatliche Rückrechnung, der Krisenvergleich Monatswerte ≤ 12 Monate vor dem
+  Crash-Window-Beginn. Neue Beobachtungsreihen (Gewicht 0, keine Schwelle, keine
+  Backtest-Signalreihe): FRED `DRCCLACBS`, `DRBLACBS`, `BAA10Y` über die bestehende FRED-Ladder;
+  U.S. Treasury Fiscal Data API (`interest_expense`, `debt_to_penny`) keyless über einen neuen
+  injizierbaren Transport `fetch_treasury.py` mit rollierendem Abruf (~14 Monate Zinsausgaben,
+  45 Tage Schuldenstand; die API ist bei größeren Fenstern timeout-gefährdet). Die
+  Staatszinslast ist die 12-Monats-Summe der Monats-Zinsausgaben (Mrd. USD), die Notiz nennt
+  Anteil am BIP (gegen FRED `GDP`) und effektiven Zins (Summe ÷ letzter Schuldenstand); jede
+  Lücke bleibt „nicht verfügbar" (FR-004). `IndicatorSpec` trägt dafür `unit_de`,
+  `value_decimals` und `has_signal_threshold`.
 
 ## 5. SDI: Gewichte, Schwellen, Alarmlogik (FR-012, FR-017; OQ-003/004-Antworten)
 

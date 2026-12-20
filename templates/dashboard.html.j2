@@ -62,11 +62,34 @@
     svg.sparkline .crash-window { fill: var(--band); }
     svg.sparkline .signal { fill: var(--red); }
     svg.sparkline .grid { stroke: var(--line); stroke-width: 0.6; }
+    svg.sparkline .threshold { stroke: var(--muted); stroke-width: 0.8; stroke-dasharray: 3 2; }
+    svg.sparkline .current { fill: var(--fg); }
+    svg.sparkline text { fill: var(--muted); font-size: 8px; }
     svg.axis { display: block; width: 340px; height: 15px; max-width: 100%; color: var(--muted); }
     svg.axis line { stroke: currentColor; }
     svg.axis text { fill: currentColor; font-size: 11px; }
+    svg.sdi-chart { display: block; width: 100%; height: 90px; max-width: 640px; color: var(--fg); }
+    svg.sdi-chart .line { fill: none; stroke: currentColor; stroke-width: 1.4; }
+    svg.sdi-chart .crash-window { fill: var(--band); }
+    svg.sdi-chart .composite-line { stroke: var(--red); stroke-width: 0.8; stroke-dasharray: 4 3; }
+    svg.sdi-chart .stage-green { fill: var(--green); opacity: 0.10; }
+    svg.sdi-chart .stage-yellow { fill: var(--yellow); opacity: 0.12; }
+    svg.sdi-chart .stage-orange { fill: var(--orange); opacity: 0.12; }
+    svg.sdi-chart .stage-red { fill: var(--red); opacity: 0.10; }
+    svg.sdi-chart text { fill: var(--muted); font-size: 9px; }
     tfoot td { border-bottom: 0; padding-top: 0.1rem; }
     .axis-label { font-size: 0.78rem; }
+    .spark-tip { min-height: 1em; font-size: 0.78rem; }
+    .board-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 0.75rem; margin: 0.75rem 0; }
+    .board-card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 0.75rem 0.9rem; }
+    .board-card h3 { margin-top: 0; }
+    .tile { border-top: 1px solid var(--line); padding-top: 0.4rem; margin-top: 0.4rem; }
+    .tile-value { font-weight: 700; font-size: 1.02rem; }
+    .tile-meta { color: var(--muted); font-size: 0.8rem; }
+    .bar-track { background: var(--line); border-radius: 3px; height: 9px; overflow: hidden; margin-top: 0.15rem; min-width: 80px; }
+    .bar-fill { background: var(--orange); height: 9px; }
+    .bar-fill.negative { background: var(--muted); }
+    table.claims-table td:first-child { width: 240px; }
     ul { margin: 0.4rem 0 0.8rem; padding-left: 1.2rem; }
     code { background: var(--card); padding: 0.05rem 0.3rem; border-radius: 4px; }
     footer { padding: 2rem 0 3rem; color: var(--muted); font-size: 0.88rem; }
@@ -79,6 +102,7 @@
       Datenstand <time datetime="{{ as_of }}">{{ as_of }}</time> · Datenmodus: <span id="modus">{{ mode }}</span>
     </p>
     <nav>
+      <a href="#kreditblase">Kreditblase</a>
       <a href="#laender">Gefahrenstatus</a>
       <a href="#backtest">Backtest</a>
       <a href="#falsifikation">Falsifikationsbericht</a>
@@ -89,6 +113,53 @@
     <noscript><p class="card">Dieses Dashboard lädt seine Daten clientseitig; bitte JavaScript aktivieren.</p></noscript>
   </header>
   <main>
+    {% if bubble_board %}
+    <section id="kreditblase">
+      <h2>{{ bubble_board.title_de }}</h2>
+      <div class="card">
+        <p><strong>{{ bubble_board.summary_title_de }}:</strong> {{ bubble_board.summary_de }}</p>
+        <p class="muted">{{ bubble_board.note_de }}</p>
+      </div>
+      <h3>{{ bubble_board.claims_title_de }}</h3>
+      <table class="claims-table">
+        <thead><tr><th>Teilbehauptung</th><th>Befund</th><th>Evidenz</th></tr></thead>
+        <tbody>
+          {% for claim in bubble_board.claims %}
+          <tr>
+            <td><strong>{{ claim.title_de }}</strong></td>
+            <td>{{ claim.status_de }}</td>
+            <td class="muted">{{ claim.detail_de }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <div class="board-grid">
+        {% for layer in bubble_board.layers %}
+        <div class="board-card">
+          <h3>{{ layer.title_de }}</h3>
+          <p class="muted">{{ layer.note_de }}</p>
+          {% for item in layer["items"] %}
+          <div class="tile">
+            <div>{{ item.title_de }}</div>
+            <div class="tile-value">{{ item.value_display_de }}</div>
+            <div class="tile-meta">
+              {% if item.percentile_display_de %}{{ board_text.BUBBLE_BOARD_PERCENTILE_LABEL_DE }}: {{ item.percentile_display_de }}{% if item.history_start_year %} (seit {{ item.history_start_year }}){% endif %} · {% endif %}{{ item.threshold_distance_de }} · {{ item.status_de }}{% if item.data_stand and item.data_stand != board_text.BUBBLE_BOARD_NO_DATA_DE %} · Stand {{ item.data_stand }}{% endif %}
+            </div>
+            {% if item.detail_de %}<div class="tile-meta">{{ item.detail_de }}</div>{% endif %}
+          </div>
+          {% endfor %}
+        </div>
+        {% endfor %}
+      </div>
+      <h3>{{ bubble_board.bank_context.title_de }}</h3>
+      <ul>
+        {% for row in bubble_board.bank_context.rows %}
+        <li><strong>{{ row.title_de }}:</strong> {{ row.value_de }}</li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+
     <section id="laender">
       <h2>Gefahrenstatus je Land</h2>
       <p id="ladehinweis" class="muted">Daten werden geladen …</p>
@@ -130,7 +201,7 @@
         {% else %}
         <table>
           <thead>
-            <tr><th>Korbquartal</th><th>Wert ({{ size.unit_de }})</th><th>Datenstand</th><th>Quelle</th><th>Fehlende Firmen</th></tr>
+            <tr><th>Korbquartal</th><th>Wert ({{ size.unit_de }})</th><th>Datenstand</th><th>Quelle</th><th>Fehlende Firmen</th><th>Verlauf</th></tr>
           </thead>
           <tbody>
             {% for row in size.aggregate %}
@@ -140,10 +211,34 @@
               <td>{{ row.data_stand }}</td>
               <td>{{ row.source }}</td>
               <td class="muted">{{ row.missing_firms|join(", ") or "—" }}</td>
+              <td>
+                <div class="bar-track"><div class="bar-fill{% if row.bar_negative %} negative{% endif %}" style="width: {{ row.bar_width_percent }}%"></div></div>
+              </td>
             </tr>
             {% endfor %}
           </tbody>
         </table>
+        {% endif %}
+        {% if size_key == board_text.AI_DEBT_GAP_KEY and size.bridge %}
+        <h4>{{ ki_schulden.gap_bridge_title_de }}</h4>
+        {% if size.available %}
+        <table>
+          <thead><tr><th>Firma</th><th>Quartal</th><th>Capex ({{ size.unit_de }})</th><th>Operativer Cashflow ({{ size.unit_de }})</th><th>Lücke ({{ size.unit_de }})</th></tr></thead>
+          <tbody>
+            {% for row in size.bridge %}
+            <tr{% if not row.available %} class="missing"{% endif %}>
+              <td>{{ row.firm }}</td>
+              <td>{{ row.quarter }}</td>
+              <td>{{ row.capex_display_de }}</td>
+              <td>{{ row.ocf_display_de }}</td>
+              <td>{{ row.gap_display_de }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <p class="muted">{{ ki_schulden.unavailable_de }}</p>
+        {% endif %}
         {% endif %}
         {% if size.missing_firms %}
         <p class="muted">Nicht verfügbare Firmen: {{ size.missing_firms|join(", ") }}</p>
@@ -185,7 +280,10 @@
 
       <h3>{{ ki_schulden.deals.title_de }}</h3>
       <p><span class="badge unknown">{{ ki_schulden.deals.label_de }}</span> <span class="muted">{{ ki_schulden.deals.source_de }}</span></p>
-      {% if not ki_schulden.deals.available %}
+      <p class="muted">{{ ki_schulden.deals.incomplete_note_de }}</p>
+      {% if ki_schulden.deals.available %}
+      <p>Gesamt: <strong>{{ ki_schulden.deals.total_display_de }}</strong></p>
+      {% else %}
       <p>{{ ki_schulden.deals.status_de }}</p>
       {% endif %}
       {% if ki_schulden.deals.messages %}
@@ -194,6 +292,39 @@
         <li>{{ message }}</li>
         {% endfor %}
       </ul>
+      {% endif %}
+      {% if ki_schulden.deals.by_issuer %}
+      <h4>{{ ki_schulden.deals.total_title_de }}</h4>
+      <table>
+        <thead><tr><th>Emittent</th><th>Betrag</th><th>Anzahl</th><th>Anteil</th></tr></thead>
+        <tbody>
+          {% for issuer in ki_schulden.deals.by_issuer %}
+          <tr>
+            <td>{{ issuer.emittent }}</td>
+            <td>{{ issuer.total_display_de }}</td>
+            <td>{{ issuer.count }}</td>
+            <td><div class="bar-track"><div class="bar-fill" style="width: {{ issuer.bar_width_percent }}%"></div></div></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+      {% if ki_schulden.deals.timeline %}
+      <h4>{{ ki_schulden.deals.timeline_title_de }}</h4>
+      <table>
+        <thead><tr><th>Datum</th><th>Emittent</th><th>Betrag</th><th>Kumuliert</th><th>Verlauf</th></tr></thead>
+        <tbody>
+          {% for row in ki_schulden.deals.timeline %}
+          <tr>
+            <td>{{ row.datum }}</td>
+            <td>{{ row.emittent }}</td>
+            <td>{{ row.betrag_display_de }}</td>
+            <td>{{ row.cumulative_display_de }}</td>
+            <td><div class="bar-track"><div class="bar-fill" style="width: {{ row.bar_width_percent }}%"></div></div></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
       {% endif %}
       {% if ki_schulden.deals.entries %}
       <table>
@@ -339,6 +470,9 @@
       var CHART_WIDTH = 340;
       var CHART_HEIGHT = 54;
       var CHART_PAD = 3;
+      var STAGE_BOUNDS = {{ methodik.stage_bounds|tojson }};
+      var COMPOSITE_THRESHOLD = Number("{{ methodik.composite_threshold }}".replace(",", "."));
+      var SPARK_SERIES = [];
 
       function includeTime(domain, iso) {
         if (!iso) { return; }
@@ -393,6 +527,11 @@
         var numbers = values.map(function (point) { return point[1]; });
         var minValue = Math.min.apply(null, numbers);
         var maxValue = Math.max.apply(null, numbers);
+        var threshold = (typeof indicator.threshold_value === "number") ? indicator.threshold_value : null;
+        if (threshold !== null) {
+          minValue = Math.min(minValue, threshold);
+          maxValue = Math.max(maxValue, threshold);
+        }
         if (maxValue === minValue) { maxValue = minValue + 1; }
         function y(value) {
           return height - CHART_PAD - (value - minValue) / (maxValue - minValue) * (height - 2 * CHART_PAD);
@@ -410,6 +549,14 @@
           bands += '<rect class="crash-window" x="' + start.toFixed(1) + '" y="0" width="' +
             Math.max(2, end - start).toFixed(1) + '" height="' + height + '"></rect>';
         });
+        var thresholdLine = "";
+        if (threshold !== null) {
+          var ty = y(threshold).toFixed(1);
+          thresholdLine = '<line class="threshold" x1="0" y1="' + ty + '" x2="' + CHART_WIDTH +
+            '" y2="' + ty + '"></line><text x="' + (CHART_WIDTH - 2) + '" y="' +
+            Math.max(8, y(threshold) - 2).toFixed(1) + '" text-anchor="end">Schwelle ' +
+            deNumber(threshold, 2) + "</text>";
+        }
         var path = values.map(function (point, index) {
           return (index === 0 ? "M" : "L") + x(Date.parse(point[0])).toFixed(1) + " " + y(point[1]).toFixed(1);
         }).join(" ");
@@ -423,12 +570,75 @@
             if (distance < best) { best = distance; nearest = point; }
           });
           signals += '<circle class="signal" cx="' + x(Date.parse(nearest[0])).toFixed(1) +
-            '" cy="' + y(nearest[1]).toFixed(1) + '" r="1.9"></circle>';
+            '" cy="' + y(nearest[1]).toFixed(1) + '" r="1.9"><title>Signal ' +
+            esc(nearest[0]) + ": " + deNumber(nearest[1], 2) + "</title></circle>";
         });
-        return '<svg class="sparkline" viewBox="0 0 ' + CHART_WIDTH + " " + height +
+        var lastPoint = values[values.length - 1];
+        var current = '<circle class="current" cx="' + x(Date.parse(lastPoint[0])).toFixed(1) +
+          '" cy="' + y(lastPoint[1]).toFixed(1) + '" r="2.2"><title>Letzter Wert ' +
+          esc(lastPoint[0]) + ": " + deNumber(lastPoint[1], 2) + "</title></circle>";
+        var labels = '<text x="2" y="8">max ' + deNumber(maxValue, 2) + "</text>" +
+          '<text x="2" y="' + (height - 1) + '">min ' + deNumber(minValue, 2) + "</text>";
+        var index = SPARK_SERIES.length;
+        SPARK_SERIES.push({
+          values: values,
+          domain: domain,
+          decimals: typeof indicator.value_decimals === "number" ? indicator.value_decimals : 2
+        });
+        return '<svg class="sparkline" data-spark="' + index + '" viewBox="0 0 ' + CHART_WIDTH + " " + height +
           '" role="img" aria-label="Signalverlauf, Crash-Fenster markiert">' +
-          '<title>Signalverlauf; rote Bänder sind Crash-Fenster</title>' + grid + bands +
-          '<path class="line" d="' + path + '"></path>' + signals + "</svg>";
+          "<title>Signalverlauf; rote Bänder sind Crash-Fenster, gestrichelt die Signal-Schwelle</title>" +
+          grid + bands + thresholdLine + '<path class="line" d="' + path + '"></path>' +
+          signals + current + labels + "</svg>";
+      }
+
+      function sdiChart(country, domain) {
+        var points = (country.sdi && country.sdi.history) ? country.sdi.history : [];
+        if (points.length === 0 || !domain) {
+          return '<span class="muted">keine SDI-Historie</span>';
+        }
+        var width = 640;
+        var height = 90;
+        var pad = 5;
+        function sx(time) {
+          return pad + (time - domain.min) / (domain.max - domain.min) * (width - 2 * pad);
+        }
+        function sy(value) {
+          return height - pad - Math.max(0, Math.min(100, value)) / 100 * (height - 2 * pad);
+        }
+        var bandClasses = ["stage-green", "stage-yellow", "stage-orange", "stage-red"];
+        var edges = STAGE_BOUNDS.concat([100]);
+        var previous = 0;
+        var bands = "";
+        edges.forEach(function (bound, index) {
+          var upper = Math.min(100, bound);
+          if (upper > previous) {
+            var top = sy(upper);
+            var bottom = sy(previous);
+            bands += '<rect class="' + bandClasses[Math.min(index, bandClasses.length - 1)] +
+              '" x="' + pad + '" y="' + top.toFixed(1) + '" width="' + (width - 2 * pad) +
+              '" height="' + Math.max(0, bottom - top).toFixed(1) + '"></rect>';
+          }
+          previous = bound;
+        });
+        var crash = "";
+        (country.crash_windows || []).forEach(function (window) {
+          if (!window.start || !window.end) { return; }
+          var start = sx(Date.parse(window.start));
+          var end = sx(Date.parse(window.end));
+          crash += '<rect class="crash-window" x="' + start.toFixed(1) + '" y="0" width="' +
+            Math.max(2, end - start).toFixed(1) + '" height="' + height + '"></rect>';
+        });
+        var path = points.map(function (point, index) {
+          return (index === 0 ? "M" : "L") + sx(Date.parse(point[0])).toFixed(1) + " " + sy(point[1]).toFixed(1);
+        }).join(" ");
+        var threshold = '<line class="composite-line" x1="' + pad + '" y1="' + sy(COMPOSITE_THRESHOLD).toFixed(1) +
+          '" x2="' + (width - pad) + '" y2="' + sy(COMPOSITE_THRESHOLD).toFixed(1) + '"></line>';
+        var labels = '<text x="2" y="10">100</text><text x="2" y="' + (sy(COMPOSITE_THRESHOLD) + 3).toFixed(1) +
+          '">' + deNumber(COMPOSITE_THRESHOLD, 0) + '</text><text x="2" y="' + (height - 2) + '">0</text>';
+        return '<svg class="sdi-chart" viewBox="0 0 ' + width + " " + height +
+          '" role="img" aria-label="SDI-Verlauf mit Stufenbändern"><title>SDI-Verlauf; Bänder = Gefahrenstufen, rot = Crash-Fenster, gestrichelt = Composite-Signal-Schwelle</title>' +
+          bands + crash + threshold + '<path class="line" d="' + path + '"></path>' + labels + "</svg>";
       }
 
       function axisSvg(domain) {
@@ -448,18 +658,50 @@
 
       function indicatorRow(indicator, windows, domain) {
         var value = indicator.available && indicator.value !== null
-          ? deNumber(indicator.value, 3)
+          ? (indicator.value_display_de || deNumber(indicator.value, 3))
           : "nicht verfügbar";
         var signal = indicator.signal ? "Signal" : "–";
         var note = indicator.note_de ? ' <span class="muted">(' + esc(indicator.note_de) + ")</span>" : "";
+        var percentile = "";
+        if (indicator.available && indicator.percentile_display_de) {
+          percentile = '<div class="muted">' + esc(indicator.percentile_display_de) +
+            (indicator.history_start_year ? " (seit " + indicator.history_start_year + ")" : "") + "</div>";
+        }
+        var distance = indicator.threshold_distance_de
+          ? '<div class="muted">' + esc(indicator.threshold_distance_de) + "</div>"
+          : "";
+        var details = [];
+        if (indicator.detail_de) { details.push(esc(indicator.detail_de)); }
+        if (indicator.growth_display_de) { details.push(esc(indicator.growth_display_de)); }
+        var detailHtml = details.length ? '<div class="muted">' + details.join(" · ") + "</div>" : "";
         return '<tr class="' + (indicator.available ? "" : "missing") + '">' +
           "<td>" + esc(indicator.title_de) + '<div class="muted">' + esc(indicator.family) + "</div></td>" +
-          "<td>" + value + "</td>" +
+          "<td>" + esc(value) + percentile + detailHtml + "</td>" +
           "<td>" + esc(indicator.data_stand || "–") + "</td>" +
           "<td>" + esc(indicator.source || "unbekannt") + "</td>" +
-          "<td>" + signal + note + "</td>" +
-          "<td>" + sparkline(indicator, windows, domain) + "</td>" +
+          "<td>" + signal + distance + note + "</td>" +
+          '<td class="spark-cell">' + sparkline(indicator, windows, domain) +
+          '<div class="spark-tip muted"></div></td>' +
           "</tr>";
+      }
+
+      function crisisComparisonTable(comparison) {
+        if (!comparison || !comparison.rows || !comparison.rows.length) { return ""; }
+        var html = "<h3>" + esc(comparison.title_de) + '</h3><p class="muted">' +
+          esc(comparison.note_de) + "</p>";
+        html += "<table><thead><tr><th>Indikator</th><th>heute</th>";
+        comparison.columns.forEach(function (column) {
+          html += '<th title="' + esc(column.title_de) + '">' + esc(column.year) + "</th>";
+        });
+        html += "</tr></thead><tbody>";
+        comparison.rows.forEach(function (row) {
+          html += "<tr><td>" + esc(row.title_de) + "</td><td>" + esc(row.today_display_de) + "</td>";
+          comparison.columns.forEach(function (column) {
+            html += "<td>" + esc(row.values[column.key] || "—") + "</td>";
+          });
+          html += "</tr>";
+        });
+        return html + "</tbody></table>";
       }
 
       function countrySection(country, domain) {
@@ -478,6 +720,9 @@
           (sdi.basis_missing ? '<p class="muted">keine Schulden-/Kredit-Basis — kein SDI-Wert, keine Gefahrenstufe</p>' : "") +
           (sdi.missing.length ? '<p class="muted">Nicht verfügbar: ' + sdi.missing.map(esc).join(", ") + "</p>" : "") +
           "</div>" +
+          "<h3>" + esc(country.sdi_history_title_de || "SDI-Verlauf") + "</h3>" +
+          '<p class="muted">' + esc(country.sdi_history_note_de || "") + "</p>" +
+          sdiChart(country, domain) +
           "<h3>Indikatoren</h3>" +
           '<table class="indicator-table"><thead><tr><th>Indikator</th><th>Wert</th><th>Datenstand</th><th>Quelle</th><th>Signal</th><th>Signalverlauf (Crash-Fenster markiert)</th></tr></thead><tbody>';
         country.indicators.forEach(function (indicator) {
@@ -485,6 +730,7 @@
         });
         heading += "</tbody><tfoot><tr><td colspan=\"5\"></td><td>" + axisSvg(domain) +
           '<div class="muted axis-label">Jahre</div></td></tr></tfoot></table>';
+        heading += crisisComparisonTable(country.crisis_comparison);
         return heading;
       }
 
@@ -605,6 +851,29 @@
         return html;
       }
 
+      function bindSparkTips() {
+        var charts = document.querySelectorAll("svg.sparkline[data-spark]");
+        charts.forEach(function (chart) {
+          var series = SPARK_SERIES[Number(chart.getAttribute("data-spark"))];
+          var tip = chart.parentNode.querySelector(".spark-tip");
+          if (!series || !tip) { return; }
+          chart.addEventListener("mousemove", function (event) {
+            var rect = chart.getBoundingClientRect();
+            if (rect.width === 0) { return; }
+            var ratio = (event.clientX - rect.left) / rect.width;
+            var targetTime = series.domain.min + ratio * (series.domain.max - series.domain.min);
+            var nearest = series.values[0];
+            var best = Infinity;
+            series.values.forEach(function (point) {
+              var distance = Math.abs(Date.parse(point[0]) - targetTime);
+              if (distance < best) { best = distance; nearest = point; }
+            });
+            tip.textContent = nearest[0] + ": " + deNumber(nearest[1], series.decimals);
+          });
+          chart.addEventListener("mouseleave", function () { tip.textContent = ""; });
+        });
+      }
+
       function dataBasisSection(data) {
         var html = "<p>Datenmodus: <strong>" + esc(data.mode) + "</strong> · Abrufzeitpunkt: " +
           esc(data.fetched_at || "–") + "</p>";
@@ -641,6 +910,7 @@
               countrySection(country, domain) + "</section>";
           });
           document.getElementById("laender-inhalt").innerHTML = countries;
+          bindSparkTips();
           document.getElementById("backtest-inhalt").innerHTML = backtestSection(data);
           document.getElementById("falsifikation-inhalt").innerHTML = falsificationSection(data);
           document.getElementById("datenbasis-inhalt").innerHTML = dataBasisSection(data);
