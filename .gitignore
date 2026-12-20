@@ -1,6 +1,11 @@
 # Lokaler Rohdaten-Cache — nie committen (design.md D-03/§ 8, FR-003, NFR-006)
 /cache/
 
+# Lokale Umgebungsdatei mit Secrets — nie committen (Fleet-Konvention wie oil-stats)
+.env
+.env.*
+!.env.example
+
 # Lokale Builds und Umgebungen
 .venv/
 site/
