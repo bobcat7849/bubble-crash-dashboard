@@ -15,13 +15,14 @@ from __future__ import annotations
 import json
 import math
 import os
+import time
 import urllib.parse
 from collections.abc import Mapping
 from datetime import date
 from typing import Any
 
 from core import cache, config
-from core.fetch_fred import SourceUnavailable, Transport, http_get
+from core.fetch_fred import Sleep, SourceUnavailable, Transport, http_get
 
 _MISSING_TEXT = frozenset({"", "none", "null", "nan", "-"})
 
@@ -77,6 +78,8 @@ def _parse_number(raw: Any) -> float | None:
 
 def _api_message_reason(message: str) -> str:
     lowered = message.lower()
+    if "1 request per second" in lowered or "spreading out" in lowered:
+        return "Rate-Limit (max. 1 Abruf/Sekunde)"
     if "rate limit" in lowered or "25 requests" in lowered or "call frequency" in lowered:
         return "Rate-Limit (Free-Tarif 25 Abrufe/Tag)"
     if "apikey" in lowered or "api key" in lowered or "demo" in lowered:
@@ -197,15 +200,23 @@ def fetch_firm_metrics(
     *,
     transport: Transport = http_get,
     timeout: float = config.ALPHA_VANTAGE_TIMEOUT_SECONDS,
+    sleep: Sleep = time.sleep,
 ) -> dict[str, list[cache.Observation]]:
-    """Zwei GETs je Firma; Key nur im Query, Fehler ohne URL/Key."""
+    """Zwei GETs je Firma; Key nur im Query, Fehler ohne URL/Key.
+
+    Alpha Vantage drosselt den Free-Key auf einen Abruf pro Sekunde; deshalb
+    wartet jeder Abruf ``ALPHA_VANTAGE_MIN_INTERVAL_SECONDS`` (auch zwischen
+    Firmen, weil der Aufruf je Firma sequenziell läuft).
+    """
 
     cleaned_key = api_key.strip()
     if not cleaned_key:
         raise SourceUnavailable("Alpha Vantage: API-Key fehlt")
     cash_url = request_url(config.ALPHA_VANTAGE_CASH_FLOW_FUNCTION, firm.ticker, cleaned_key)
+    sleep(config.ALPHA_VANTAGE_MIN_INTERVAL_SECONDS)
     cash_body = _request(transport, cash_url, f"Alpha Vantage {firm.name} CASH_FLOW", timeout)
     balance_url = request_url(config.ALPHA_VANTAGE_BALANCE_SHEET_FUNCTION, firm.ticker, cleaned_key)
+    sleep(config.ALPHA_VANTAGE_MIN_INTERVAL_SECONDS)
     balance_body = _request(
         transport, balance_url, f"Alpha Vantage {firm.name} BALANCE_SHEET", timeout
     )

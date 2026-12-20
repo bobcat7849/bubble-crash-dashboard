@@ -223,9 +223,19 @@ def test_fetch_firm_metrics_two_gets_filters_start_and_key_never_in_meta() -> No
         "capitalExpenditures": "2.0",
     }
     transport = FakeTransport(_alpha_handler(extra_cash=[older]))
-    metrics = fetch_alpha.fetch_firm_metrics(FIRM, "secret-alpha-key", transport=transport)
+    sleeps: list[float] = []
+    metrics = fetch_alpha.fetch_firm_metrics(
+        FIRM,
+        "secret-alpha-key",
+        transport=transport,
+        sleep=sleeps.append,
+    )
 
     assert len(transport.calls) == 2
+    assert sleeps == [
+        config.ALPHA_VANTAGE_MIN_INTERVAL_SECONDS,
+        config.ALPHA_VANTAGE_MIN_INTERVAL_SECONDS,
+    ]
     assert [_query(url, "function") for url in transport.calls] == [
         config.ALPHA_VANTAGE_CASH_FLOW_FUNCTION,
         config.ALPHA_VANTAGE_BALANCE_SHEET_FUNCTION,
@@ -247,6 +257,18 @@ def test_fetch_firm_metrics_two_gets_filters_start_and_key_never_in_meta() -> No
             "Rate-Limit",
         ),
         (
+            json.dumps(
+                {
+                    "Information": (
+                        "Please consider spreading out your free API requests more "
+                        "sparingly (1 request per second)."
+                    )
+                }
+            ),
+            200,
+            "1 Abruf/Sekunde",
+        ),
+        (
             json.dumps({"Information": "The demo API key is for demo purposes only."}),
             200,
             "API-Key",
@@ -260,7 +282,12 @@ def test_fetch_errors_are_unavailable_without_leaking_key(
 ) -> None:
     transport = FakeTransport(lambda url, timeout: fetch_fred.HttpResponse(status, body))
     with pytest.raises(fetch_fred.SourceUnavailable) as error:
-        fetch_alpha.fetch_firm_metrics(FIRM, "secret-alpha-key", transport=transport)
+        fetch_alpha.fetch_firm_metrics(
+            FIRM,
+            "secret-alpha-key",
+            transport=transport,
+            sleep=lambda seconds: None,
+        )
     assert expected in str(error.value)
     assert "secret-alpha-key" not in str(error.value)
 

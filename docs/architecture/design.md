@@ -71,7 +71,7 @@ dieses Systems (§ 9); der Backtest liest ausschließlich Cache-Daten (NFR-003).
 | Referenzindizes | Yahoo `^GSPC`, `^IXIC`; Fallback Stooq keyless | Täglich | Spans je Symbol in config gepinnt; gegen Endpunkt verifizieren (Ticket 2/6) | Schwester-Muster D-21: gepinnte Epoch-Spans, Browser-UA, Density-Guard (≥ 200 Bars/Jahr, sonst ehrlicher Abbruch), nie `range=max` |
 | FRED-Auth | REST `api.stlouisfed.org/fred/series/observations` mit `FRED_API_KEY`; ohne Secret: `fredgraph.csv` + Retry + Lücken-Ausweis | — | — | Nutzerentscheidung OQ-001; Secret-Kopie = Nutzer-Wizard-Schritt |
 | KI-Korb (FR-020) | SEC EDGAR `data.sec.gov/api/xbrl/companyfacts/CIK##########.json`, keyless, deklarierter User-Agent; 6 Firmen (D-16) | Quartal (XBRL-Fakten) | je Firma ab erster 10-Q (CoreWeave ab 2024-12-31) | live verifiziert 2026-12-16 (EDGAR-Firmenseiten + companyconcept): CIKs und Tag-Matrix s. D-16; 403 Rate-Threshold → Lücke (§ 12) |
-| KI-Korb-Fallback (FR-020) | Alpha Vantage Fundamentals API (`CASH_FLOW`, `BALANCE_SHEET`), kostenloser Key `ALPHA_VANTAGE_API_KEY`, 25 Abrufe/Tag | Quartal | je Firma verfügbare Historie (live 2026-12-20: 81 Quartale, META 64–67, CRWV 12) | live verifiziert 2026-12-20 für alle 6 Ticker; `longTermDebt` fehlt bei ORCL im neuesten Quartal → `shortLongTermDebtTotal − shortTermDebt` (D-16) |
+| KI-Korb-Fallback (FR-020) | Alpha Vantage Fundamentals API (`CASH_FLOW`, `BALANCE_SHEET`), kostenloser Key `ALPHA_VANTAGE_API_KEY`, 25 Abrufe/Tag, 1 Abruf/Sekunde | Quartal | je Firma verfügbare Historie (live 2026-12-20: 81 Quartale, META 64–67, CRWV 12) | live verifiziert 2026-12-20 für alle 6 Ticker; `longTermDebt` fehlt bei ORCL im neuesten Quartal → `shortLongTermDebtTotal − shortTermDebt` (D-16) |
 | Kreditspreads (FR-020) | FRED `BAMLC0A0CM` (US Corporate gesamt), `BAMLC0A4CBBB` (BBB), `BAMLH0A0HYM2` (High Yield) — ICE BofA OAS | Täglich (Close), %, NSA | rollierend ~3 Jahre (ICE liefert FRED seit 2026-04 nur noch 3 Jahre) | live verifiziert 2026-12-16 (Serienseiten; Letztwerte 1,03/1,28/3,91 pp per 2026-12-15); `fredgraph.csv` keyless antwortete nicht (Timeout) — Lauf über die D-02-Ladder |
 | Bankenindex (FR-021) | Yahoo `^BKX` (KBW Bank Index); Alternative `KBE` (ETF-Proxy) | Täglich | 1993-02-22 | live verifiziert 2026-12-16 über den Chart-Endpunkt aus `fetch_market.py`: 8 513 Bars, 251,8/Jahr — Density-Guard bestanden; KBE ab 2005-11-15 verifiziert |
 | KI-Dealliste (FR-020) | `curated/ki_deals.json` — operator-gepflegt, committet (kein Abruf) | — | — | Inhalt operator-owned; Tests asserten nie den Inhalt, nur Verhalten mit Fixtures (DoR) |
@@ -223,7 +223,8 @@ Kunde ich nie: der Cache wird nie committet; veröffentlicht werden nur `dashboa
   die Ladder je Firma `CASH_FLOW` und `BALANCE_SHEET` über die freie Alpha-Vantage-API
   (kostenloser Key, Actions-Secret `ALPHA_VANTAGE_API_KEY`; lokal zusätzlich `.env` im
   Repo-Root, echte Umgebungsvariablen haben Vorrang). Zwei GETs je Firma, 12 Abrufe je Lauf,
-  Free-Limit 25/Tag; SEC bleibt Primärquelle und ihre Einträge keyless, Alpha-Einträge keyed.
+  Free-Limit 25/Tag und 1 Abruf/Sekunde (der Client wartet 1,1 s vor jedem Abruf); SEC bleibt
+  Primärquelle und ihre Einträge keyless, Alpha-Einträge keyed.
   Felder: `operatingCashflow`, `capitalExpenditures` (positiv), `cashAndCashEquivalentsAtCarryingValue`,
   `longTermDebt`; fehlt `longTermDebt` (Oracle neuestes Quartal 2026-11-30), wird der gemeldete
   Wert `shortLongTermDebtTotal − shortTermDebt` abgeleitet, nie geschätzt. Ist auch Alpha nicht

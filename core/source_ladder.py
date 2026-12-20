@@ -385,6 +385,7 @@ def refresh_cache(
                     alpha_api_key,
                     transport=alpha_transport,
                     timeout=timeout,
+                    sleep=sleep,
                 ),
                 now=now,
             )
