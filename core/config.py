@@ -562,7 +562,7 @@ SOURCE_FRED_KEYLESS = "FRED (fredgraph.csv)"
 SOURCE_YAHOO = "Yahoo Finance (Chart API)"
 SOURCE_STOOQ = "Stooq"
 SOURCE_SEC = "SEC EDGAR (XBRL companyfacts)"
-SOURCE_ALPHA_VANTAGE = "Alpha Vantage (Fundamentals API)"
+SOURCE_ALPHA_VANTAGE = "Alpha Vantage"
 SOURCE_TREASURY = "U.S. Treasury Fiscal Data API"
 
 # Treasury Fiscal Data API (FR-022, D-18): keyless, offizielle JSON-API; der Abruf
@@ -742,6 +742,13 @@ CURATED_DEALS_PATH = Path(__file__).resolve().parents[1] / "curated" / "ki_deals
 AI_DEBT_SECTION_TITLE_DE = "KI-Schulden (Beobachtung)"
 AI_DEBT_UNAVAILABLE_DE = "nicht verfügbar"
 AI_DEBT_UNAVAILABLE_QUARTER_DE = "—"
+# Anzeige-Fenster der Korb-Größen im Dashboard (NFR-Seitengewicht ≤ 500 KB);
+# der Cache behält die volle Historie.
+AI_DEBT_HISTORY_QUARTERS = 8
+AI_DEBT_HISTORY_NOTE_DE = (
+    f"Dashboard zeigt je Firma die letzten {AI_DEBT_HISTORY_QUARTERS} Quartale; "
+    "der volle Cache bleibt lokal."
+)
 
 AI_DEBT_GAP_KEY = "financing_gap"
 AI_DEBT_NET_DEBT_KEY = "net_debt"

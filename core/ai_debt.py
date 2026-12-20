@@ -283,6 +283,8 @@ def _size_section(
     source_metrics = _source_metrics(key)
     for firm in firms:
         items = _derived_items(key, cache_dir, firm, as_of)
+        if items and len(items) > config.AI_DEBT_HISTORY_QUARTERS:
+            items = items[-config.AI_DEBT_HISTORY_QUARTERS :]
         if not items:
             firm_views[firm.name] = {
                 "available": False,
@@ -295,19 +297,15 @@ def _size_section(
         quarters: list[dict[str, Any]] = []
         for day, raw_value in items:
             quarter = _quarter_key(day)
-            quarters.append(
-                {
-                    "quarter": quarter,
-                    "value": raw_value,
-                    "value_display_de": _display_number(raw_value),
-                    "data_stand": day.isoformat(),
-                    "source": firm_source,
-                }
-            )
+            quarters.append({"quarter": quarter, "value": raw_value})
             quarter_entries.setdefault(quarter, []).append(
                 (firm.name, raw_value, day.isoformat(), firm_source)
             )
-        firm_views[firm.name] = {"available": True, "quarters": quarters}
+        firm_views[firm.name] = {
+            "available": True,
+            "source": firm_source,
+            "quarters": quarters,
+        }
 
     ordered_names = sorted(firm.name for firm in firms)
     unavailable_firms = sorted(name for name in ordered_names if not firm_views[name]["available"])
@@ -586,6 +584,7 @@ def build_ki_schulden(
         config.AI_DEBT_COREWEAVE_NOTE_DE,
         config.AI_DEBT_FISCAL_NOTE_DE,
         config.AI_DEBT_LIMITATION_NOTE_DE,
+        config.AI_DEBT_HISTORY_NOTE_DE,
     ]
     weight = 0.0
     resolved_deals_path = config.CURATED_DEALS_PATH if deals_path is None else deals_path

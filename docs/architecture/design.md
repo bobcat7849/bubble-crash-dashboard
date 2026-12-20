@@ -209,6 +209,9 @@ Kunde ich nie: der Cache wird nie committet; veröffentlicht werden nur `dashboa
   YTD(n−1) im selben Geschäftsjahr, Q4 = FY − 9-Monats-YTD; Bestandswerte (Schulden, Cash) sind
   Instant-Fakten (frame `…QnI`); Duplikate gleicher Spanne → späteste `filed`-Datei gewinnt.
   Alles reine Funktion über dem Cache, per Hand-Fixture getestet (§ 9).
+  **Anzeige-Fenster (NFR-Seitengewicht ≤ 500 KB):** Das Dashboard zeigt je Firma die
+  letzten 8 Quartale (abgeleitet aus der vollen Cache-Historie, damit der erste angezeigte
+  Emissionswert seine Vorquartalsbasis behält); der Cache bleibt vollständig und uncommittet.
   **Abgeleitete Größen je Firma×Quartal (nie geschätzt, FR-004):** Finanzierungslücke = Capex −
   operativer Cashflow; Nettoverschuldung = Langfristschulden − Cash&Equivalents (bewusst schmale,
   dokumentierte Definition — Kurzfristschulden und Short-Term-Investments bleiben außen vor,

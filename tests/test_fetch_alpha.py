@@ -330,10 +330,10 @@ def test_refresh_falls_back_to_alpha_and_meta_names_source_without_key(
     deals_path.write_text("[]", encoding="utf-8")
     ki = ai_debt.build_ki_schulden(cache_dir, AS_OF, deals_path=deals_path)
     gap = ki["sizes"][config.AI_DEBT_GAP_KEY]
-    assert gap["firms"]["Firma A"]["quarters"][0]["source"] == config.SOURCE_ALPHA_VANTAGE
+    assert gap["firms"]["Firma A"]["source"] == config.SOURCE_ALPHA_VANTAGE
     assert gap["aggregate"][0]["source"] == config.SOURCE_ALPHA_VANTAGE
     assert (
-        ki["sizes"][config.AI_DEBT_NET_DEBT_KEY]["firms"]["Firma A"]["quarters"][-1]["source"]
+        ki["sizes"][config.AI_DEBT_NET_DEBT_KEY]["firms"]["Firma A"]["source"]
         == config.SOURCE_ALPHA_VANTAGE
     )
 
@@ -443,3 +443,46 @@ def test_alpha_missing_debt_field_marks_only_that_size_missing(
     assert report.get(config.ai_series_id(FIRM, config.METRIC_CASH)).status == (source_ladder.FRESH)
     assert [gap.series_id for gap in report.gaps] == [debt_id]
     assert "Feld fehlt" in (report.get(debt_id).note_de or "")
+
+
+def test_ki_size_history_window_is_capped_and_emissions_keep_first_change(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(config, "AI_BASKET", (FIRM,))
+    monkeypatch.setattr(config, "AI_DEBT_HISTORY_QUARTERS", 3)
+    cache_dir = tmp_path / "cache"
+    days = [
+        date(2025, 3, 31),
+        date(2025, 6, 30),
+        date(2025, 9, 30),
+        date(2025, 12, 31),
+        date(2026, 3, 31),
+    ]
+    values = {
+        config.METRIC_CAPEX: [20.0] * 5,
+        config.METRIC_OCF: [30.0] * 5,
+        config.METRIC_DEBT: [100.0, 110.0, 120.0, 130.0, 140.0],
+        config.METRIC_CASH: [50.0] * 5,
+    }
+    for metric, metric_values in values.items():
+        cache.write_series_csv(
+            cache.series_path(cache_dir, config.ai_series_id(FIRM, metric)),
+            [cache.Observation(day, value) for day, value in zip(days, metric_values, strict=True)],
+        )
+    cache.write_meta(cache_dir, {}, mode="keyed", as_of=AS_OF, fetched_at=FETCH_AT)
+    deals_path = tmp_path / "deals.json"
+    deals_path.write_text("[]", encoding="utf-8")
+    ki = ai_debt.build_ki_schulden(cache_dir, AS_OF, deals_path=deals_path)
+
+    gap = ki["sizes"][config.AI_DEBT_GAP_KEY]
+    assert [row["quarter"] for row in gap["aggregate"]] == [
+        "2025-Q3",
+        "2025-Q4",
+        "2026-Q1",
+    ]
+    assert len(gap["firms"]["Firma A"]["quarters"]) == 3
+    assert gap["firms"]["Firma A"]["quarters"][0] == {"quarter": "2025-Q3", "value": -10.0}
+    emissions = ki["sizes"][config.AI_DEBT_EMISSIONS_KEY]
+    assert emissions["aggregate"][0]["quarter"] == "2025-Q3"
+    assert emissions["aggregate"][0]["value"] == 10.0
+    assert config.AI_DEBT_HISTORY_NOTE_DE in ki["notes"]
