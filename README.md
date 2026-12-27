@@ -18,7 +18,7 @@ Prüft die Schuldenumverteilungs-These empirisch und veröffentlicht den Gefahre
    `gh api -X POST repos/bobcat7849/bubble-crash-dashboard/pages -f build_type=workflow`
    (oder Settings → Pages → Source: GitHub Actions).
 
-### Erster Deploy — Live-Checkliste (TC-3.10)
+### Erster Deploy — Live-Checkliste (TC-3.11)
 
 Voraussetzung: Pages ist aktiviert (Wizard-Schritt 3). Nach dem ersten Push einmal prüfen:
 

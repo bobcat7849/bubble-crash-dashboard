@@ -1,9 +1,9 @@
-"""Acceptance-Tests für Ticket [#1.5] nach QA-Testdesign TC-3.1–TC-3.9.
+"""Acceptance-Tests für Ticket [#1.5] nach QA-Testdesign TC-3.1–TC-3.10.
 
 Eingabe ist ein synthetischer Fixture-Cache aus den Mini-Serien von #1.3/#1.4; der
 Render läuft in ``tmp_path`` (``site/``) und die Snapshot-Tests in einem tmp-git-Repo
 mit lokaler Identität. Kein Test berührt das Netz oder ``data/`` des Repos (DoR:
-keine Shipped-Data-Assertions). TC-3.10 (Pages-Deploy live) ist laut QA-Design nur
+keine Shipped-Data-Assertions). TC-3.11 (Pages-Deploy live) ist laut QA-Design nur
 eine manuelle Checkliste nach dem Push und deshalb hier nicht automatisierbar.
 """
 
@@ -20,7 +20,7 @@ from typing import Any
 
 import pytest
 
-from core import cache, config
+from core import cache, config, source_ladder
 from generators import render
 from scripts import update_dashboard
 
@@ -427,3 +427,175 @@ def test_tc_3_9_publish_commits_locally_and_reports_pending_push(
     assert "Ausstehender Push" in output
     assert _git(repo, "remote").stdout.strip() == ""
     assert _git(repo, "status", "--porcelain").stdout.strip() == ""
+
+
+# --- TC-3.10: Einklappbare Sektionen mit Summary-Zeilen (FR-018, D-19) -----
+
+SECTION_TITLES: dict[str, str] = {
+    "kreditblase": "Kreditblase USA",
+    "laender": "Gefahrenstatus USA",
+    "backtest": "Backtest",
+    "falsifikation": "Falsifikationsbericht",
+    "datenbasis": "Datenbasis und Lücken",
+    "ki-schulden": "KI-Schulden (Beobachtung)",
+    "methodik": "Methodik",
+}
+OPEN_SECTIONS = {"kreditblase", "laender"}
+TOP_LEVEL_KEYS = {
+    "schema",
+    "generated_at",
+    "mode",
+    "fetched_at",
+    "gaps",
+    "countries",
+    "backtest",
+    "ki_schulden",
+    "bubble_board",
+}
+
+
+def _summary_parts(html: str, section_id: str) -> tuple[str, str]:
+    """Titel und Hinweis einer Sektion markup-agnostisch aus dem Summary lesen."""
+
+    block = re.search(
+        rf'<details[^>]*\bid="{re.escape(section_id)}"[^>]*>(.*?)</details>',
+        html,
+        re.DOTALL,
+    )
+    assert block is not None
+    summary = re.search(r"<summary[^>]*>(.*?)</summary>", block.group(1), re.DOTALL)
+    assert summary is not None
+    inner = summary.group(1)
+    assert len(re.findall(r"<h2\b", inner)) == 1
+    heading = re.search(r"<h2[^>]*>(.*?)</h2>", inner, re.DOTALL)
+    assert heading is not None
+    title = " ".join(re.sub(r"<[^>]+>", " ", heading.group(1)).split())
+    rest = inner[: heading.start()] + inner[heading.end() :]
+    hint = " ".join(re.sub(r"<[^>]+>", " ", rest).split())
+    return title, hint
+
+
+def _assert_percent_token(token: str, value: float | None) -> None:
+    token = token.strip()
+    if value is None:
+        assert token == "–"
+    else:
+        assert token.endswith(" %")
+        assert float(token[:-2].replace(",", ".")) == pytest.approx(value * 100, abs=0.05)
+
+
+def test_tc_3_10_top_level_sections_are_details_with_open_flags_and_summaries(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    site_dir, _ = _render(tmp_path, monkeypatch)
+    html, data = _read_outputs(site_dir)
+
+    assert html.count("<details") == 7
+    for section_id, expected_title in SECTION_TITLES.items():
+        assert len(re.findall(rf'<details[^>]*\bid="{re.escape(section_id)}"', html)) == 1
+        assert f'<section id="{section_id}"' not in html
+        tag = re.search(rf'<details[^>]*\bid="{re.escape(section_id)}"[^>]*>', html)
+        assert tag is not None
+        assert bool(re.search(r"(?:^|\s)open(?:\s|>)", tag.group(0))) == (
+            section_id in OPEN_SECTIONS
+        )
+        title, hint = _summary_parts(html, section_id)
+        assert title == expected_title
+        if section_id in OPEN_SECTIONS:
+            assert hint == ""
+        else:
+            assert hint
+        assert len(re.findall(rf'href="#{re.escape(section_id)}"', html)) >= 1
+
+    hints = {section_id: _summary_parts(html, section_id)[1] for section_id in SECTION_TITLES}
+
+    falsification_summary = data["backtest"]["falsification"]["summary_de"]
+    assert hints["falsifikation"] == falsification_summary
+    assert "…" not in hints["falsifikation"]
+
+    datenbasis_hint = hints["datenbasis"]
+    assert "ausgewiesen" in datenbasis_hint
+    gap_marker = "keine" if len(data["gaps"]) == 0 else str(len(data["gaps"]))
+    assert gap_marker in datenbasis_hint
+
+    first_country = data["backtest"]["countries"][0]
+    backtest_hint = hints["backtest"]
+    assert first_country["country"] in backtest_hint
+    precision = re.search(r"Precision\s+([^·]+?)(?=\s*·\s*Recall)", backtest_hint)
+    recall = re.search(r"Recall\s+(.+)$", backtest_hint)
+    assert precision is not None
+    assert recall is not None
+    _assert_percent_token(precision.group(1), first_country["overall_precision"])
+    _assert_percent_token(recall.group(1), first_country["overall_recall"])
+
+    assert data["ki_schulden"]["weight_display_de"] in hints["ki-schulden"]
+    assert "nicht verfügbar" in hints["ki-schulden"]
+
+    assert hints["methodik"]
+    assert "Gewichte" in hints["methodik"]
+
+    assert html.count("Gewichte und Signal-Schwellen") == 1
+    for header in (
+        "Emittent",
+        "Finanzierungslücke",
+        "Nettoverschuldung",
+        "Anleiheemissionen",
+        "Kreditspreads",
+    ):
+        assert header in html
+
+    assert data["schema"] == 1
+    assert set(data) == TOP_LEVEL_KEYS
+
+
+@pytest.mark.parametrize(
+    ("gap_count", "expected_hint"),
+    [
+        (0, "keine Lücken ausgewiesen"),
+        (1, "1 Lücke ausgewiesen"),
+        (2, "2 Lücken ausgewiesen"),
+    ],
+)
+def test_tc_3_10_datenbasis_hint_reflects_synthetic_gap_count(
+    tmp_path: Path,
+    gap_count: int,
+    expected_hint: str,
+) -> None:
+    cache_dir = _seed_full_cache(tmp_path)
+    gaps = tuple(
+        source_ladder.Gap(
+            f"TESTREIHE{i}",
+            date(2026, 1, 1),
+            date(2026, 2, 1),
+            f"SourceUnavailable: Testgrund {i}",
+        )
+        for i in range(gap_count)
+    )
+    site_dir = tmp_path / "site"
+
+    render.render_dashboard(cache_dir, AS_OF, site_dir, mode="keyless", gaps=gaps)
+    html = (site_dir / "dashboard.html").read_text(encoding="utf-8")
+    _, hint = _summary_parts(html, "datenbasis")
+
+    assert hint == expected_hint
+    for gap in gaps:
+        assert gap.line() not in hint
+
+
+def test_tc_3_10_methodik_hint_follows_patched_indicator_weights(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cache_dir = _seed_full_cache(tmp_path)
+    patched_specs = tuple(
+        replace(spec, weight=0.25) if spec.key == config.KEY_YIELD_CURVE else spec
+        for spec in config.INDICATOR_SPECS
+    )
+    monkeypatch.setattr(config, "INDICATOR_SPECS", patched_specs)
+
+    site_dir = tmp_path / "site"
+    render.render_dashboard(cache_dir, AS_OF, site_dir, mode="keyless")
+    html = (site_dir / "dashboard.html").read_text(encoding="utf-8")
+    _, hint = _summary_parts(html, "methodik")
+
+    assert "0,25" in hint
+    assert "0,20" not in hint

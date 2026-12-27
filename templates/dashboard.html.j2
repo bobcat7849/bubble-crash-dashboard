@@ -40,6 +40,8 @@
     header { padding-top: 1.5rem; }
     h1 { font-size: 1.8rem; margin: 0 0 0.35rem; }
     h2 { font-size: 1.3rem; margin: 2rem 0 0.75rem; border-bottom: 1px solid var(--line); padding-bottom: 0.3rem; }
+    main > details > summary { font-size: 1.3rem; margin: 2rem 0 0.75rem; border-bottom: 1px solid var(--line); padding-bottom: 0.3rem; cursor: pointer; }
+    main > details > summary h2 { display: inline; margin: 0; border-bottom: 0; padding-bottom: 0; }
     h3 { font-size: 1.05rem; margin: 1.3rem 0 0.5rem; }
     nav a { color: inherit; margin-right: 1rem; }
     .muted { color: var(--muted); font-size: 0.88rem; }
@@ -114,8 +116,8 @@
   </header>
   <main>
     {% if bubble_board %}
-    <section id="kreditblase">
-      <h2>{{ bubble_board.title_de }}</h2>
+    <details id="kreditblase" open>
+      <summary><h2>{{ bubble_board.title_de }}</h2></summary>
       <div class="card">
         <p><strong>{{ bubble_board.summary_title_de }}:</strong> {{ bubble_board.summary_de }}</p>
         <p class="muted">{{ bubble_board.note_de }}</p>
@@ -157,32 +159,32 @@
         <li><strong>{{ row.title_de }}:</strong> {{ row.value_de }}</li>
         {% endfor %}
       </ul>
-    </section>
+    </details>
     {% endif %}
 
-    <section id="laender">
-      <h2>Gefahrenstatus USA</h2>
+    <details id="laender" open>
+      <summary><h2>Gefahrenstatus USA</h2></summary>
       <p id="ladehinweis" class="muted">Daten werden geladen …</p>
       <div id="laender-inhalt"></div>
-    </section>
+    </details>
 
-    <section id="backtest">
-      <h2>Backtest</h2>
+    <details id="backtest">
+      <summary><h2>Backtest</h2> <span class="muted">{{ hints.backtest }}</span></summary>
       <div id="backtest-inhalt"></div>
-    </section>
+    </details>
 
-    <section id="falsifikation">
-      <h2>Falsifikationsbericht</h2>
+    <details id="falsifikation">
+      <summary><h2>Falsifikationsbericht</h2> <span class="muted">{{ hints.falsifikation }}</span></summary>
       <div id="falsifikation-inhalt"></div>
-    </section>
+    </details>
 
-    <section id="datenbasis">
-      <h2>Datenbasis und Lücken</h2>
+    <details id="datenbasis">
+      <summary><h2>Datenbasis und Lücken</h2> <span class="muted">{{ hints.datenbasis }}</span></summary>
       <div id="datenbasis-inhalt"></div>
-    </section>
+    </details>
 
-    <section id="ki-schulden">
-      <h2>{{ ki_schulden.title_de }}</h2>
+    <details id="ki-schulden">
+      <summary><h2>{{ ki_schulden.title_de }}</h2> <span class="muted">{{ hints["ki-schulden"] }}</span></summary>
       <p class="muted">{{ ki_schulden.curated_label_de }} · Gewicht {{ ki_schulden.weight_display_de }} · {{ ki_schulden.demarcation_note_de }}</p>
       <ul class="muted">
         {% for note in ki_schulden.notes %}
@@ -348,10 +350,10 @@
         </tbody>
       </table>
       {% endif %}
-    </section>
+    </details>
 
-    <section id="methodik">
-      <h2>Methodik</h2>
+    <details id="methodik">
+      <summary><h2>Methodik</h2> <span class="muted">{{ hints.methodik }}</span></summary>
       <p>
         Der Schuldendruck-Index (SDI) fasst die Schulden-/Kreditindikatoren thesenfest zusammen;
         die Gewichte sind dokumentiert und werden nie am Backtest kalibriert. Die
@@ -421,7 +423,7 @@
         <li>{{ limitation }}</li>
         {% endfor %}
       </ul>
-    </section>
+    </details>
   </main>
   <footer>
     <p>

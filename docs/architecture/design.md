@@ -280,7 +280,16 @@ Kunde ich nie: der Cache wird nie committet; veröffentlicht werden nur `dashboa
   `value_decimals` und `has_signal_threshold`. Perzentile erscheinen erst ab 24 Monatswerten,
   sonst „zu kurze Historie"; nicht verfügbare KI-Größen fasst eine gemeinsame Lückenbox mit
   Ursache (z. B. HTTP 403) und einer Firmenliste zusammen.
-
+- **D-19 Dashboard-Sektionen einklappbar (FR-018):** Alle Top-Level-Sektionen sind native
+  `<details>`-Elemente; bei Load offen nur Kreditblasen-Board und Gefahrenstatus USA,
+  Backtest, Falsifikationsbericht, Datenbasis und Lücken, KI-Schulden und Methodik
+  eingeklappt (FR-016: der ungeschönte Falsifikations-Gesamtsatz bleibt als
+  Summary-Zeile ohne Klick sichtbar). Jede Summary-Zeile trägt eine informative,
+  datengetriebene Zusammenfassung aus demselben Render-Dokument (deterministisch,
+  D-15); die Sektions-ids wandern auf das `<details>`-Element (Anker, kein
+  Fragment-Öffnen-JS — Safari-unabhängig), kein neues JavaScript. Trade-offs: ein
+  Zusatzklick nach Ankersprung; Druckausgabe zeigt eingeklappte Sektionen nur als
+  Summary-Zeile.
 ## 5. SDI: Gewichte, Schwellen, Alarmlogik (FR-012, FR-017; OQ-003/004-Antworten)
 
 **Gewichte (thesenfest, dokumentiert, nie kalibriert):**
@@ -366,7 +375,7 @@ Workflow `update.yml` (Schwester-`monthly.yml`-Form): Cron `23 5 1 * *` + `workf
 Ticket 1): Repo anlegen, `FRED_API_KEY` aus market-signals kopieren (Secrets sind
 repo-spezifisch — OQ-001-Antwort), Pages auf „GitHub Actions" stellen (C-008). Die
 Live-Verifikation nach dem ersten Push folgt der Checkliste „Erster Deploy" im README
-(TC-3.10). Lokal:
+(TC-3.11). Lokal:
 `scripts/update_dashboard.py` (Kaltlauf ≤ 10 min, NFR-002); `--publish` bereitet den
 Snapshot-Commit vor und meldet den ausstehenden Push (Fleet-Politik, C-008).
 
@@ -385,7 +394,8 @@ Snapshot-Commit vor und meldet den ausstehenden Push (Fleet-Politik, C-008).
   Korb komplett, steht „nicht verfügbar" (FR-004) — nie geschätzt.
 - **`dashboard_data.json`:** top-level `ki_schulden`-Objekt (deterministisch, sortierte Keys,
   D-15); der Bankindex fließt durch das bestehende indicators-Array. Seitengewicht-Pin
-  ≤ 500 KB bleibt.
+  ≤ 500 KB bleibt. Sektionen sind bei Load nur teilweise ausgeklappt — einklappbar
+  mit informativen Summary-Zeilen (D-19).
 
 ## 8. Repo-Layout
 

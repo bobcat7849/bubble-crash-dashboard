@@ -1172,6 +1172,61 @@ def _ki_gap_view(
     }
 
 
+def _percent_de(value: float | None) -> str:
+    """Prozentanzeige wie im Seiten-JS (``percent``): ``–`` ohne Wert."""
+
+    if value is None:
+        return "–"
+    return f"{_de_number(float(value) * 100, 1)} %"
+
+
+def _collapsible_hints(
+    document: Mapping[str, Any],
+    methodik: Mapping[str, Any],
+) -> dict[str, str]:
+    """Informative Summary-Zeilen der eingeklappten Sektionen (FR-018, D-19)."""
+
+    backtest = document["backtest"]
+    countries = backtest.get("countries", [])
+    if countries:
+        first = countries[0]
+        backtest_hint = (
+            f"{first['country']} gesamt: "
+            f"Precision {_percent_de(first.get('overall_precision'))} · "
+            f"Recall {_percent_de(first.get('overall_recall'))}"
+        )
+    else:
+        backtest_hint = "keine Backtest-Ergebnisse"
+
+    gap_count = len(document.get("gaps", []))
+    if gap_count == 0:
+        gaps_hint = "keine Lücken ausgewiesen"
+    elif gap_count == 1:
+        gaps_hint = "1 Lücke ausgewiesen"
+    else:
+        gaps_hint = f"{gap_count} Lücken ausgewiesen"
+
+    ki = document["ki_schulden"]
+    sizes = ki["sizes"]
+    unavailable = sum(1 for size in sizes.values() if not size["available"])
+    if unavailable:
+        availability = f"{unavailable} von {len(sizes)} Größen nicht verfügbar"
+    else:
+        availability = "alle Größen verfügbar"
+
+    return {
+        "backtest": backtest_hint,
+        "falsifikation": backtest["falsification"]["summary_de"],
+        "datenbasis": gaps_hint,
+        "ki-schulden": f"Gewicht {ki['weight_display_de']} · {availability}",
+        "methodik": (
+            "Gewichte thesenfest dokumentiert, nie am Backtest kalibriert — "
+            f"Schulden-/Kreditfamilie {methodik['debt_family_weight']} · "
+            f"Yield Curve {methodik['confirmation_weight']} als Bestätigung"
+        ),
+    }
+
+
 def _render_html(
     document: Mapping[str, Any],
     methodik: Mapping[str, Any],
@@ -1190,6 +1245,7 @@ def _render_html(
         methodik=methodik,
         ki_schulden=document["ki_schulden"],
         ki_gap=_ki_gap_view(document["ki_schulden"], document.get("gaps", [])),
+        hints=_collapsible_hints(document, methodik),
         bubble_board=document.get("bubble_board"),
         board_text=config,
         limitations=tuple(limitations),

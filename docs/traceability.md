@@ -24,8 +24,8 @@ Push, Secret `FRED_API_KEY` und aktivierten Pages nachweisbar (Ticket [#1.6], TC
 | FR-015 | #1.4 | TC-6.4, TC-6.6 | — |
 | FR-016 | #1.4 | TC-6.5, TC-6.9 | — |
 | FR-017 | #1.3 | TC-4.4, TC-4.9 | — |
-| FR-018 | #1.5 | TC-3.1, TC-3.4, TC-3.5, TC-3.7 | TC-3.10 |
-| FR-019 | #1.5 | TC-3.6, TC-3.8, TC-3.9 | TC-3.10 |
+| FR-018 | #1.5 | TC-3.1, TC-3.4, TC-3.5, TC-3.7, TC-3.10 | TC-3.11 |
+| FR-019 | #1.5 | TC-3.6, TC-3.8, TC-3.9 | TC-3.11 |
 | FR-020 | #8.2, #8.3 | TC-10.1, TC-10.2, TC-10.3, TC-10.4, TC-10.6, TC-10.11 | live (TC-10.14: Kaltlauf 6 SEC + 3 OAS, hängt am Push+Secret) |
 | FR-021 | #8.1 | TC-9.1, TC-9.2, TC-9.3, TC-9.6 | live (TC-9.7: ^BKX-Dichte, einmalig dokumentiert) |
 | FR-022 | #8 | TC-12.1, TC-12.2 | — |
