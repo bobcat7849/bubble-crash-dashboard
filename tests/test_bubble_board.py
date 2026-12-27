@@ -300,11 +300,13 @@ def test_tc_12_3_credit_stress_observations_are_read_and_never_signal_rows(
     result = render.render_dashboard(cache_dir, AS_OF, tmp_path / "site", mode="offline")
     document = result.document
     country_backtest = document["backtest"]["countries"][0]
-    signal_keys = [row["key"] for row in country_backtest["signals"]]
-    assert "USA.credit_card_delinquency" not in signal_keys
-    assert "USA.business_delinquency" not in signal_keys
-    assert "USA.baa_spread" not in signal_keys
-    assert "USA.gov_interest" not in signal_keys
+    signal_keys = [
+        row["key"] for row in country_backtest["indicator_ratings"] if row["kind"] == "signalreihe"
+    ]
+    assert config.KEY_CREDIT_CARD_DELINQUENCY not in signal_keys
+    assert config.KEY_BUSINESS_DELINQUENCY not in signal_keys
+    assert config.KEY_BAA_SPREAD not in signal_keys
+    assert config.KEY_GOV_INTEREST not in signal_keys
     views = {view["key"]: view for view in document["countries"][0]["indicators"]}
     for key in (
         config.KEY_CREDIT_CARD_DELINQUENCY,
@@ -321,7 +323,7 @@ def test_tc_12_3_credit_stress_observations_are_read_and_never_signal_rows(
     without = _seed_cache(tmp_path / "missing", include_new_observations=False)
     missing_views = {
         view["key"]: view
-        for view in render.build_document(without, AS_OF)[0]["countries"][0]["indicators"]
+        for view in render.build_document(without, AS_OF)["countries"][0]["indicators"]
     }
     assert missing_views[config.KEY_CREDIT_CARD_DELINQUENCY]["available"] is False
     assert missing_views[config.KEY_GOV_INTEREST]["available"] is False
@@ -382,7 +384,7 @@ def test_tc_12_4_bubble_board_has_layers_claims_percentile_summary_and_html(
     assert tiles[config.KEY_GOV_INTEREST]["percentile_display_de"] == "zu kurze Historie"
     html = result.html_path.read_text(encoding="utf-8")
     assert 'id="kreditblase"' not in html
-    assert 'id="kapitel-2"' in html
+    assert 'id="anhang"' in html
     assert config.BUBBLE_BOARD_TITLE_DE in html
     assert config.BUBBLE_BOARD_NOTE_DE in html
     assert config.BUBBLE_BOARD_CLAIMS_TITLE_DE in html

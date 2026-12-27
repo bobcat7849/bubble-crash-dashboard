@@ -507,7 +507,8 @@ def test_tc_11_6_spreads_have_value_history_stand_note_no_signal(
     backtest_signals = [
         row["key"]
         for country in result.document["backtest"]["countries"]
-        for row in country["signals"]
+        for row in country["indicator_ratings"]
+        if row["kind"] == "signalreihe"
     ]
     assert not any(".ki_" in key for key in backtest_signals)
     assert not any(
@@ -528,9 +529,9 @@ def test_tc_11_7_sdi_and_backtest_unchanged_with_and_without_ai_debt_data(
     _write_meta(without_dir)
     valid_deals = _write_deals_fixture(tmp_path, VALID_DEALS)
     monkeypatch.setattr(config, "CURATED_DEALS_PATH", valid_deals)
-    with_doc, _ = render.build_document(with_dir, AS_OF)
+    with_doc = render.build_document(with_dir, AS_OF)
     monkeypatch.setattr(config, "CURATED_DEALS_PATH", tmp_path / "missing-deals.json")
-    without_doc, _ = render.build_document(without_dir, AS_OF)
+    without_doc = render.build_document(without_dir, AS_OF)
 
     assert json.dumps(with_doc["countries"], sort_keys=True) == json.dumps(
         without_doc["countries"], sort_keys=True
@@ -539,7 +540,10 @@ def test_tc_11_7_sdi_and_backtest_unchanged_with_and_without_ai_debt_data(
         without_doc["backtest"], sort_keys=True
     )
     signal_keys = [
-        row["key"] for country in with_doc["backtest"]["countries"] for row in country["signals"]
+        row["key"]
+        for country in with_doc["backtest"]["countries"]
+        for row in country["indicator_ratings"]
+        if row["kind"] == "signalreihe"
     ]
     assert not any(".ki_" in key for key in signal_keys)
     assert (

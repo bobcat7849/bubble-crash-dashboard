@@ -895,7 +895,8 @@ BUBBLE_BOARD_SDI_HISTORY_NOTE_DE = (
 
 # --- Kapitelstruktur, Thesen und Bewertung (design.md § 13, D-20–D-25) -----
 
-THESIS_KEYS: tuple[str, ...] = ("these_1", "these_2", "these_3")
+THESIS_KEY_3 = "these_3"
+THESIS_KEYS: tuple[str, ...] = ("these_1", "these_2", THESIS_KEY_3)
 THESIS_LABELS_DE: dict[str, str] = {
     "these_1": "These 1",
     "these_2": "These 2",
@@ -911,9 +912,10 @@ UMBRELLA_THESIS_STATEMENT_DE = (
     "Schulden können nicht mehr beglichen werden und Banken gehen bankrott."
 )
 THESES_READING_GUIDE_DE = (
-    "Lesehilfe: Kapitel 2 zeigt die Indikatoren für die Thesen und das Kreditblasen-Board; "
-    "Kapitel 3 prüft im Backtest, wie gut die Signale vor den Referenzkrisen lagen; "
-    "Kapitel 4 bis 6 bewerten jede These anhand der Werte der Indikatoren."
+    "Lesehilfe: Kapitel 2 ordnet die Indikatoren den Thesen zu; Kapitel 3 prüft im Backtest "
+    "pro These, wie gut die Signale vor den Referenzkrisen lagen; Kapitel 4 bis 6 bewerten "
+    "jede These anhand der Werte der Indikatoren; der Anhang sammelt Kreditblasen-Board, "
+    "Gefahrenstatus USA, KI-Schulden, Falsifikationsbericht sowie Datenbasis und Lücken."
 )
 
 CHAPTER_KEYS: tuple[str, ...] = (
@@ -923,18 +925,16 @@ CHAPTER_KEYS: tuple[str, ...] = (
     "kapitel-4",
     "kapitel-5",
     "kapitel-6",
-    "datenbasis",
-    "methodik",
+    "anhang",
 )
 CHAPTER_TITLES_DE: dict[str, str] = {
     "kapitel-1": "Kapitel 1: Die Thesen",
-    "kapitel-2": "Kapitel 2: Indikatoren für die Thesen",
-    "kapitel-3": "Kapitel 3: Backtesting der Indikatoren und Bewertung",
-    "kapitel-4": f"Kapitel 4: Bewertung von These 1 — „{THESIS_STATEMENTS_DE['these_1']}“",
-    "kapitel-5": f"Kapitel 5: Bewertung von These 2 — „{THESIS_STATEMENTS_DE['these_2']}“",
-    "kapitel-6": f"Kapitel 6: Bewertung von These 3 — „{THESIS_STATEMENTS_DE['these_3']}“",
-    "datenbasis": "Datenbasis und Lücken",
-    "methodik": "Methodik",
+    "kapitel-2": "Kapitel 2: Zuordnung der Indikatoren zu den Thesen",
+    "kapitel-3": "Kapitel 3: Backtesting pro These",
+    "kapitel-4": "Kapitel 4: Bewertung von These 1",
+    "kapitel-5": "Kapitel 5: Bewertung von These 2",
+    "kapitel-6": "Kapitel 6: Bewertung von These 3",
+    "anhang": "Anhang",
 }
 CHAPTER_NAV_LABELS_DE: dict[str, str] = {
     "kapitel-1": "Kapitel 1",
@@ -943,9 +943,11 @@ CHAPTER_NAV_LABELS_DE: dict[str, str] = {
     "kapitel-4": "Kapitel 4",
     "kapitel-5": "Kapitel 5",
     "kapitel-6": "Kapitel 6",
-    "datenbasis": "Datenbasis",
-    "methodik": "Methodik",
+    "anhang": "Anhang",
 }
+ANHANG_STATUS_TITLE_DE = "Gefahrenstatus USA"
+ANHANG_FALSIFICATION_TITLE_DE = "Falsifikationsbericht"
+ANHANG_DATA_TITLE_DE = "Datenbasis und Lücken"
 
 VERDICT_GESTAERKT_DE = "gestärkt"
 VERDICT_ABGESCHWAECHT_DE = "abgeschwächt"
@@ -963,9 +965,9 @@ THESIS_3_QUALIFIES_DE = "qualifiziert"
 THESIS_3_NOT_QUALIFIES_DE = "qualifiziert nicht"
 THESIS_DATA_BASIS_REFERENCE_DE = "siehe Datenbasis und Lücken"
 THESIS_COUNTRY_LABEL_DE = "Bewertungsland"
-THESIS_SEE_KI_SECTION_DE = "siehe KI-Schulden-Sektion in Kapitel 2"
-THESIS_3_CONTEXT_REFERENCE_DE = "siehe Kapitel 2 und 3"
-THESIS_3_BASIS_DE = "Crash-Fenster-Bilanz aus Kapitel 3 (aktive Referenzkrisen mit Kursdaten)"
+THESIS_SEE_KI_SECTION_DE = "siehe KI-Schulden-Sektion im Anhang"
+THESIS_3_CONTEXT_REFERENCE_DE = "siehe Anhang und Kapitel 3"
+THESIS_CROSS_CUTTING_LABEL_DE = "thesenübergreifend"
 
 THESIS_THRESHOLDED_INDICATORS: dict[str, tuple[str, ...]] = {
     "these_1": (
@@ -1058,9 +1060,10 @@ THESIS_NOTES_DE: dict[str, str] = {
 
 BACKTEST_NO_SIGNAL_ROW_DE = "keine Signalreihe (Beobachtung)"
 BACKTEST_KI_REFERENCE_DE = (
-    "KI-Größen und OAS-Kreditspreads: Beobachtung ohne Signalreihe — siehe "
-    "KI-Schulden-Sektion in Kapitel 2."
+    "KI-Größen: Beobachtung ohne Signalreihe — siehe KI-Schulden-Sektion im Anhang."
 )
-BACKTEST_RATINGS_TITLE_DE = "Bewertung je Indikator"
-METHODIK_ASSIGNMENT_TITLE_DE = "Zuordnung Indikatoren zu den Thesen"
-METHODIK_RULES_TITLE_DE = "Thesen-Bewertungsregeln"
+BACKTEST_OAS_REFERENCE_DE = (
+    "OAS-Kreditspreads: Beobachtung ohne Signalreihe — siehe KI-Schulden-Sektion im Anhang."
+)
+BACKTEST_CROSS_REFERENCE_TEMPLATE_DE = "{title_de}: Signalreihe bei {label_de}"
+HINT_OVERALL_TEMPLATE_DE = "Gesamt: Precision {precision} · Recall {recall}"

@@ -31,7 +31,7 @@ from core import ai_debt, cache, composite, config, indicators, source_ladder, t
 from engines import backtest
 
 TEMPLATE_DIR = Path(__file__).resolve().parents[1] / "templates"
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 DASHBOARD_NAME = "dashboard.html"
 INDEX_NAME = "index.html"
 DATA_DIR_NAME = "data"
@@ -65,12 +65,6 @@ def _de_plain(value: float) -> str:
     return text.replace(".", ",")
 
 
-def _weight_display(value: float) -> str:
-    """Gewicht mit zwei Dezimalstellen (``0,30``)."""
-
-    return _de_number(value, 2)
-
-
 def _rounded(value: float) -> float:
     """Eine Zahl mit fester Prägung; ``-0.0`` wird zu ``0.0`` (sauberes JSON)."""
 
@@ -100,87 +94,37 @@ def _threshold_display(spec: config.IndicatorSpec) -> str:
     return f'> {config.BANK_FAILURE_EVENT_THRESHOLD_PER_YEAR}/Jahr = „Umverteilung im Gang"'
 
 
-_STAGE_CSS = {"grün": "green", "gelb": "yellow", "orange": "orange", "rot": "red"}
+def _percent_de(value: float | None) -> str:
+    """Prozentanzeige wie im Seiten-JS (``percent``): ``–`` ohne Wert."""
+
+    if value is None:
+        return "–"
+    return f"{_de_number(float(value) * 100, 1)} %"
 
 
-def _stage_rows() -> tuple[dict[str, str], ...]:
-    """Gefahrenstufen aus ``STAGE_ORDER``/``STAGE_BOUNDS`` (halboffen, design.md § 5)."""
+def _js_config() -> dict[str, Any]:
+    """Die zwei JS-Konstanten, die das Client-JS aus config braucht (D-27)."""
 
-    rows: list[dict[str, str]] = []
-    lower = 0.0
-    for index, stage in enumerate(config.STAGE_ORDER):
-        if index < len(config.STAGE_BOUNDS):
-            upper = config.STAGE_BOUNDS[index]
-            span = f"[{_de_plain(lower)}, {_de_plain(upper)})"
-            lower = upper
-        else:
-            span = f"[{_de_plain(lower)}, 100]"
-        rows.append({"stage": stage, "css": _STAGE_CSS[stage], "span": span})
-    return tuple(rows)
-
-
-def _methodik_context() -> dict[str, Any]:
-    """Alles, was die Methodik-Sektion zeigt — direkt aus ``config`` (D-14)."""
-
-    yield_weight = next(
-        spec.weight for spec in config.INDICATOR_SPECS if spec.key == config.KEY_YIELD_CURVE
-    )
     return {
-        "weights": tuple(
-            {
-                "title_de": spec.title_de,
-                "family": spec.family,
-                "weight": _weight_display(spec.weight),
-                "threshold": _threshold_display(spec),
-                "source_de": spec.source_de,
-            }
-            for spec in config.INDICATOR_SPECS
-        ),
-        "stages": _stage_rows(),
-        "crises": tuple(
-            {
-                "title_de": crisis.title_de,
-                "index_id": crisis.index_id,
-                "anchor_start": crisis.anchor_start.isoformat(),
-                "anchor_end": crisis.anchor_end.isoformat(),
-                "note_de": crisis.note_de,
-            }
-            for crisis in config.active_crises()
-        ),
-        "debt_family_weight": _weight_display(config.SDI_DEBT_FAMILY_WEIGHT),
-        "confirmation_weight": _weight_display(yield_weight),
-        "drawdown_percent": _de_plain(config.CRASH_DRAWDOWN_PERCENT),
-        "drawdown_months": config.CRASH_DRAWDOWN_MONTHS,
-        "signal_window_months": config.SIGNAL_WINDOW_MONTHS,
-        "composite_threshold": _de_plain(config.SDI_COMPOSITE_SIGNAL_THRESHOLD),
-        "hp_lambda": _de_plain(config.HP_FILTER_LAMBDA),
-        "hp_warmup": config.HP_FILTER_WARMUP_QUARTERS,
         "stage_bounds": list(config.STAGE_BOUNDS),
+        "composite_threshold": _de_plain(config.SDI_COMPOSITE_SIGNAL_THRESHOLD),
     }
 
 
 def _observation_role(thesis_key: str) -> str:
     return (
         config.THESIS_ROLE_CONFIRMING_DE
-        if thesis_key == config.THESIS_KEYS[2]
+        if thesis_key == config.THESIS_KEY_3
         else config.THESIS_ROLE_OBSERVATION_DE
     )
 
 
 def _thesis_assignment_context() -> dict[str, Any]:
-    """Zuordnungsblöcke und Regeltexte aus den Thesen-Konstanten (D-21/D-22)."""
+    """Zuordnungsblöcke aus den Thesen-Konstanten (D-21/D-28)."""
 
     blocks: list[dict[str, Any]] = []
     for key in config.THESIS_KEYS:
         basis: list[dict[str, str]] = []
-        if key == config.THESIS_KEYS[2]:
-            basis.append(
-                {
-                    "title_de": config.THESIS_3_BASIS_DE,
-                    "role_de": config.THESIS_ROLE_BASIS_DE,
-                    "note_de": "",
-                }
-            )
         for indicator_key in config.THESIS_THRESHOLDED_INDICATORS.get(key, ()):
             spec = config.INDICATOR_BY_KEY.get(indicator_key)
             if spec is None:
@@ -202,11 +146,7 @@ def _thesis_assignment_context() -> dict[str, Any]:
                 {
                     "title_de": spec.title_de,
                     "role_de": observation_role,
-                    "note_de": (
-                        _threshold_display(spec)
-                        if spec.has_signal_threshold
-                        else config.THESIS_OBSERVATION_NOTE_DE
-                    ),
+                    "note_de": _threshold_display(spec),
                 }
             )
         for _group_key, group_title in config.THESIS_OBSERVATION_GROUPS.get(key, ()):
@@ -221,7 +161,6 @@ def _thesis_assignment_context() -> dict[str, Any]:
             {
                 "key": key,
                 "label_de": config.THESIS_LABELS_DE[key],
-                "statement_de": config.THESIS_STATEMENTS_DE[key],
                 "basis": basis,
                 "observation": observation,
             }
@@ -236,11 +175,7 @@ def _thesis_assignment_context() -> dict[str, Any]:
             {
                 "title_de": spec.title_de,
                 "role_de": config.THESIS_ROLE_CROSS_CUTTING_DE,
-                "note_de": (
-                    _threshold_display(spec)
-                    if spec.has_signal_threshold
-                    else config.THESIS_OBSERVATION_NOTE_DE
-                ),
+                "note_de": _threshold_display(spec),
             }
         )
     cross_cutting.append(
@@ -250,18 +185,16 @@ def _thesis_assignment_context() -> dict[str, Any]:
             "note_de": config.THESIS_CROSS_CUTTING_SDI_NOTE_DE,
         }
     )
+    return {"theses": blocks, "cross_cutting": cross_cutting}
 
-    rules = [
-        {
-            "key": key,
-            "label_de": config.THESIS_LABELS_DE[key],
-            "statement_de": config.THESIS_STATEMENTS_DE[key],
-            "rule_de": config.THESIS_RULES_DE[key],
-            "note_de": config.THESIS_NOTES_DE[key],
-        }
-        for key in config.THESIS_KEYS
-    ]
-    return {"theses": blocks, "cross_cutting": cross_cutting, "rules": rules}
+
+def _assignment_hint(assignments: Mapping[str, Any]) -> str:
+    parts: list[str] = []
+    for block in assignments["theses"]:
+        count = len(block["basis"]) + len(block["observation"])
+        parts.append(f"{block['label_de']}: {count}")
+    parts.append(f"{config.THESIS_CROSS_CUTTING_LABEL_DE}: {len(assignments['cross_cutting'])}")
+    return " · ".join(parts)
 
 
 # --- Cache-lesende Ausweise (Quelle, Datenstand, Signalverlauf) -------------
@@ -583,15 +516,6 @@ def _country_view(
     sdi = report.sdi
     return {
         "country": country,
-        "crash_windows": [
-            {
-                "crisis_key": window["crisis_key"],
-                "start": window["start"],
-                "end": window["end"],
-            }
-            for window in windows
-            if window["start"] is not None and window["end"] is not None
-        ],
         "sdi": {
             "score": sdi.score,
             "stage": sdi.stage,
@@ -729,6 +653,46 @@ def _metrics_view(row: backtest.SignalMetrics) -> dict[str, Any]:
     }
 
 
+def _theses_for_indicator(key: str) -> list[str]:
+    result: list[str] = []
+    for thesis_key in config.THESIS_KEYS:
+        if key in config.THESIS_THRESHOLDED_INDICATORS.get(
+            thesis_key, ()
+        ) or key in config.THESIS_OBSERVATION_INDICATORS.get(thesis_key, ()):
+            result.append(thesis_key)
+    return result
+
+
+def _rating_role_de(key: str) -> str | None:
+    if key == config.KEY_YIELD_CURVE:
+        return config.THESIS_ROLE_CONFIRMING_DE
+    for thesis_key in config.THESIS_KEYS:
+        if key in config.THESIS_THRESHOLDED_INDICATORS.get(thesis_key, ()):
+            return config.THESIS_ROLE_BASIS_DE
+    for thesis_key in config.THESIS_KEYS:
+        if key in config.THESIS_OBSERVATION_INDICATORS.get(thesis_key, ()):
+            return config.THESIS_ROLE_OBSERVATION_DE
+    return None
+
+
+def _rating_thesis_fields(key: str, title_de: str) -> dict[str, Any]:
+    thesis_keys = _theses_for_indicator(key)
+    labels = [config.THESIS_LABELS_DE[thesis_key] for thesis_key in thesis_keys]
+    fields: dict[str, Any] = {
+        "theses": thesis_keys,
+        "thesis_labels_de": labels,
+    }
+    role_de = _rating_role_de(key)
+    if role_de is not None:
+        fields["role_de"] = role_de
+    if len(thesis_keys) > 1:
+        fields["cross_reference_de"] = config.BACKTEST_CROSS_REFERENCE_TEMPLATE_DE.format(
+            title_de=title_de,
+            label_de=labels[0],
+        )
+    return fields
+
+
 def _rating_signal_row(
     key: str,
     title_de: str,
@@ -741,6 +705,7 @@ def _rating_signal_row(
         "title_de": title_de,
         "family": family,
         "kind": "signalreihe",
+        **_rating_thesis_fields(key, title_de),
         "precision": view.get("precision"),
         "recall": view.get("recall"),
         "episodes": view.get("episodes", []),
@@ -752,7 +717,7 @@ def _rating_signal_row(
 
 
 def _indicator_ratings(country: str, report: backtest.BacktestReport) -> list[dict[str, Any]]:
-    """Genau eine Bewertungszeile je INDICATOR_SPECS-Key plus SDI-Composite (D-24)."""
+    """Genau eine Bewertungszeile je INDICATOR_SPECS-Key plus SDI-Composite (D-24/D-29)."""
 
     prefix = f"{country}."
     signal_by_key = {
@@ -778,17 +743,20 @@ def _indicator_ratings(country: str, report: backtest.BacktestReport) -> list[di
                     "family": spec.family,
                     "kind": "beobachtung",
                     "marker_de": config.BACKTEST_NO_SIGNAL_ROW_DE,
+                    **_rating_thesis_fields(spec.key, spec.title_de),
                 }
             )
     composite_metrics = _metrics_view(report.composite) if report.composite is not None else None
-    ratings.append(
-        _rating_signal_row(
-            backtest.COMPOSITE_KEY,
-            backtest.COMPOSITE_TITLE_DE,
-            backtest.COMPOSITE_FAMILY,
-            composite_metrics,
-        )
+    composite_row = _rating_signal_row(
+        backtest.COMPOSITE_KEY,
+        backtest.COMPOSITE_TITLE_DE,
+        backtest.COMPOSITE_FAMILY,
+        composite_metrics,
     )
+    composite_row["theses"] = [config.THESIS_KEY_3]
+    composite_row["thesis_labels_de"] = [config.THESIS_LABELS_DE[config.THESIS_KEY_3]]
+    composite_row.pop("cross_reference_de", None)
+    ratings.append(composite_row)
     return ratings
 
 
@@ -797,29 +765,50 @@ def _country_backtest_view(country: str, report: backtest.BacktestReport) -> dic
         "country": country,
         "overall_precision": report.overall_precision,
         "overall_recall": report.overall_recall,
-        "summary_de": report.summary_de,
-        "signals": [_metrics_view(row) for row in report.signals],
-        "composite": _metrics_view(report.composite) if report.composite is not None else None,
         "indicator_ratings": _indicator_ratings(country, report),
-        "indicator_ratings_title_de": config.BACKTEST_RATINGS_TITLE_DE,
-        "indicator_ratings_note_de": config.BACKTEST_KI_REFERENCE_DE,
-        "false_alarms": [
+    }
+
+
+def _backtest_document(
+    cache_dir: Path,
+    as_of: date,
+    histories: Mapping[str, indicators.CountryHistory],
+) -> dict[str, Any]:
+    """Ein Backtest je Land (das monatliche Raster ist landesspezifisch, design.md § 6)."""
+
+    prices = _prices(cache_dir, as_of)
+    country_views: list[dict[str, Any]] = []
+    crises: list[dict[str, Any]] = []
+    limitations: tuple[str, ...] = ()
+    summary_de = "Keine Bewertung."
+    false_alarms: list[dict[str, Any]] = []
+    omissions: list[dict[str, Any]] = []
+    non_checkable: list[dict[str, Any]] = []
+    first = True
+    for country, history in histories.items():
+        report = backtest.run_backtest(prices, _signals_for(country, history), as_of=as_of)
+        if first:
+            crises = [_window_view(window) for window in report.windows]
+            limitations = report.limitations
+            summary_de = report.summary_de
+            first = False
+        false_alarms.extend(
             {
                 "indicator_key": alarm.indicator_key,
                 "indicator_title_de": alarm.indicator_title_de,
                 "episode": _episode_view(alarm.episode),
             }
             for alarm in report.false_alarms
-        ],
-        "omissions": [
+        )
+        omissions.extend(
             {
                 "indicator_key": omission.indicator_key,
                 "indicator_title_de": omission.indicator_title_de,
                 "crisis_key": omission.crisis_key,
             }
             for omission in report.omissions
-        ],
-        "non_checkable": [
+        )
+        non_checkable.extend(
             {
                 "crisis_key": item.crisis_key,
                 "title_de": item.crisis_title_de,
@@ -828,43 +817,20 @@ def _country_backtest_view(country: str, report: backtest.BacktestReport) -> dic
                 "note_de": item.note_de,
             }
             for item in report.non_checkable
-        ],
-    }
-
-
-def _backtest_document(
-    cache_dir: Path,
-    as_of: date,
-    histories: Mapping[str, indicators.CountryHistory],
-) -> tuple[dict[str, Any], tuple[str, ...]]:
-    """Ein Backtest je Land (das monatliche Raster ist landesspezifisch, design.md § 6)."""
-
-    prices = _prices(cache_dir, as_of)
-    country_views: list[dict[str, Any]] = []
-    crises: list[dict[str, Any]] = []
-    limitations: tuple[str, ...] = ()
-    first = True
-    for country, history in histories.items():
-        report = backtest.run_backtest(prices, _signals_for(country, history), as_of=as_of)
-        if first:
-            crises = [_window_view(window) for window in report.windows]
-            limitations = report.limitations
-            first = False
+        )
         country_views.append(_country_backtest_view(country, report))
-    document = {
+    return {
         "as_of": as_of.isoformat(),
         "crises": crises,
-        "limitations": list(limitations),
         "falsification": {
-            "summary_de": (country_views[0]["summary_de"] if country_views else "Keine Bewertung."),
+            "summary_de": summary_de,
             "limitations": list(limitations),
-            "false_alarms": [alarm for view in country_views for alarm in view["false_alarms"]],
-            "omissions": [omission for view in country_views for omission in view["omissions"]],
-            "non_checkable": [item for view in country_views for item in view["non_checkable"]],
+            "false_alarms": false_alarms,
+            "omissions": omissions,
+            "non_checkable": non_checkable,
         },
         "countries": country_views,
     }
-    return document, limitations
 
 
 # --- Kreditblasen-Board und These-Prüfung (D-18, FR-024) --------------------
@@ -1359,12 +1325,10 @@ def _ki_context_row(group_key: str, title_de: str, ki: Mapping[str, Any]) -> dic
         deals = ki.get("deals", {})
         available = bool(deals.get("available"))
         value = str(deals.get("total_display_de")) if available else config.BUBBLE_BOARD_NO_DATA_DE
-        note = config.AI_DEBT_DEALS_INCOMPLETE_NOTE_DE
     elif group_key == "oas_spreads":
         series = ki.get("spreads", {}).get("series", {})
         available = bool(series) and all(bool(entry.get("available")) for entry in series.values())
         value = config.THESIS_SEE_KI_SECTION_DE if available else config.BUBBLE_BOARD_NO_DATA_DE
-        note = config.AI_DEBT_SPREAD_NOTE_DE
     return {
         "key": group_key,
         "title_de": title_de,
@@ -1414,7 +1378,7 @@ def _theses_document(
     document: dict[str, Any] = {"country": country}
     for assessment in assessments:
         evidence: list[dict[str, Any]] = []
-        if assessment.key == config.THESIS_KEYS[2]:
+        if assessment.key == config.THESIS_KEY_3:
             evidence = [_window_evidence_row(window) for window in windows]
         else:
             for key in assessment.basis_keys:
@@ -1424,7 +1388,7 @@ def _theses_document(
             context.append(_thesis_row(views[key], _observation_role(assessment.key)))
         for group_key, group_title in config.THESIS_OBSERVATION_GROUPS.get(assessment.key, ()):
             context.append(_ki_context_row(group_key, group_title, ki))
-        if assessment.key == config.THESIS_KEYS[2]:
+        if assessment.key == config.THESIS_KEY_3:
             context.append(_sdi_context_row(country_view["sdi"]))
             for row in context:
                 existing_note = row.get("note_de")
@@ -1453,7 +1417,7 @@ def _theses_document(
             "rule_de": assessment.rule_de,
             "note_de": assessment.note_de,
         }
-        if assessment.key == config.THESIS_KEYS[2]:
+        if assessment.key == config.THESIS_KEY_3:
             entry.update(
                 {
                     "historical_suffix_de": assessment.historical_suffix_de,
@@ -1476,8 +1440,8 @@ def build_document(
     *,
     gaps: Sequence[source_ladder.Gap] = (),
     mode: str = "offline",
-) -> tuple[dict[str, Any], tuple[str, ...]]:
-    """Das deterministische ``dashboard_data.json``-Dokument und die Limitationen."""
+) -> dict[str, Any]:
+    """Das deterministische ``dashboard_data.json``-Dokument (D-15, D-30)."""
 
     entries = cache.read_series_entries(cache_dir)
     meta = cache.read_meta(cache_dir)
@@ -1486,12 +1450,15 @@ def build_document(
         country: indicators.country_history(cache_dir, country, as_of)
         for country in config.COUNTRIES
     }
-    backtest_document, limitations = _backtest_document(cache_dir, as_of, histories)
+    backtest_document = _backtest_document(cache_dir, as_of, histories)
     ki_schulden = ai_debt.build_ki_schulden(
         cache_dir,
         as_of,
         deals_path=config.CURATED_DEALS_PATH,
     )
+    ki_schulden["notes"] = [
+        note for note in ki_schulden["notes"] if note != config.AI_DEBT_SPREAD_NOTE_DE
+    ]
     country_views = [
         _country_view(
             country,
@@ -1544,7 +1511,7 @@ def build_document(
             as_of,
             board_windows,
         )
-    return document, limitations
+    return document
 
 
 def _ki_gap_view(
@@ -1616,41 +1583,33 @@ def _ki_gap_view(
 
 def _collapsible_hints(
     document: Mapping[str, Any],
-    methodik: Mapping[str, Any],
+    assignments: Mapping[str, Any],
 ) -> dict[str, str]:
-    """Informative Summary-Zeilen der Kapitel (FR-018, D-20/D-25)."""
+    """Informative Summary-Zeilen der Kapitel und des Anhangs (D-27/D-32)."""
 
     backtest = document["backtest"]
-    board = document.get("bubble_board") or {}
     theses_view = document.get("theses") or {}
-    gap_count = len(document.get("gaps", []))
-    if gap_count == 0:
-        gaps_hint = "keine Lücken ausgewiesen"
-    elif gap_count == 1:
-        gaps_hint = "1 Lücke ausgewiesen"
+    countries = backtest.get("countries", [])
+    if countries:
+        first = countries[0]
+        overall_hint = config.HINT_OVERALL_TEMPLATE_DE.format(
+            precision=_percent_de(first.get("overall_precision")),
+            recall=_percent_de(first.get("overall_recall")),
+        )
     else:
-        gaps_hint = f"{gap_count} Lücken ausgewiesen"
+        overall_hint = "keine Backtest-Ergebnisse"
 
     return {
-        "kapitel-2": str(board.get("summary_de", "")),
-        "kapitel-3": str(backtest["falsification"]["summary_de"]),
+        "kapitel-2": _assignment_hint(assignments),
+        "kapitel-3": overall_hint,
         "kapitel-4": str(theses_view.get("these_1", {}).get("summary_de", "")),
         "kapitel-5": str(theses_view.get("these_2", {}).get("summary_de", "")),
         "kapitel-6": str(theses_view.get("these_3", {}).get("summary_de", "")),
-        "datenbasis": gaps_hint,
-        "methodik": (
-            "Gewichte thesenfest dokumentiert, nie am Backtest kalibriert — "
-            f"Schulden-/Kreditfamilie {methodik['debt_family_weight']} · "
-            f"Yield Curve {methodik['confirmation_weight']} als Bestätigung"
-        ),
+        "anhang": str(backtest["falsification"]["summary_de"]),
     }
 
 
-def _render_html(
-    document: Mapping[str, Any],
-    methodik: Mapping[str, Any],
-    limitations: Sequence[str],
-) -> str:
+def _render_html(document: Mapping[str, Any]) -> str:
     environment = Environment(
         loader=FileSystemLoader(str(TEMPLATE_DIR)),
         autoescape=True,
@@ -1658,18 +1617,18 @@ def _render_html(
         lstrip_blocks=True,
         keep_trailing_newline=True,
     )
+    assignments = _thesis_assignment_context()
     return environment.get_template("dashboard.html.j2").render(
         as_of=document["generated_at"],
         mode=document["mode"],
-        methodik=methodik,
+        js_config=_js_config(),
         ki_schulden=document["ki_schulden"],
         ki_gap=_ki_gap_view(document["ki_schulden"], document.get("gaps", [])),
-        hints=_collapsible_hints(document, methodik),
+        hints=_collapsible_hints(document, assignments),
         bubble_board=document.get("bubble_board"),
         theses=document.get("theses"),
-        thesis_assignments=_thesis_assignment_context(),
+        thesis_assignments=assignments,
         board_text=config,
-        limitations=tuple(limitations),
     )
 
 
@@ -1683,8 +1642,8 @@ def render_dashboard(
 ) -> RenderResult:
     """Dashboard + Daten-JSON aus dem Cache erzeugen (kein Netz, kein Wanduhr-Stempel)."""
 
-    document, limitations = build_document(cache_dir, as_of, gaps=gaps, mode=mode)
-    html = _render_html(document, _methodik_context(), limitations)
+    document = build_document(cache_dir, as_of, gaps=gaps, mode=mode)
+    html = _render_html(document)
 
     data_dir = out_dir / DATA_DIR_NAME
     data_dir.mkdir(parents=True, exist_ok=True)

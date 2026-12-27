@@ -14,14 +14,13 @@ import re
 import shutil
 import subprocess
 from collections.abc import Callable
-from dataclasses import replace
 from datetime import date
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from core import cache, config, source_ladder
+from core import cache, config
 from generators import render
 from scripts import update_dashboard
 
@@ -146,7 +145,7 @@ def test_tc_3_1_render_from_fixture_cache_is_complete_and_offline(
         sdi = country["sdi"]
         assert {"score", "stage", "drivers", "last_change_date"} <= set(sdi)
         assert "indicators" in country
-        assert country["crash_windows"]
+        assert "crash_windows" not in country
         for indicator in country["indicators"]:
             assert indicator["source"]
             assert "data_stand" in indicator
@@ -158,33 +157,29 @@ def test_tc_3_1_render_from_fixture_cache_is_complete_and_offline(
 
     backtest = data["backtest"]
     assert backtest["crises"]
-    assert backtest["limitations"]
+    assert "limitations" not in backtest
     assert backtest["falsification"]["summary_de"]
     assert backtest["falsification"]["limitations"]
     assert {entry["country"] for entry in backtest["countries"]} == {"USA"}
     for country_backtest in backtest["countries"]:
         assert "overall_precision" in country_backtest
         assert "overall_recall" in country_backtest
-        assert "false_alarms" in country_backtest
-        assert "omissions" in country_backtest
-        assert "signals" in country_backtest
+        assert "indicator_ratings" in country_backtest
+        assert "false_alarms" not in country_backtest
+        assert "omissions" not in country_backtest
+        assert "signals" not in country_backtest
+    assert "theses" in data
     assert "Schuldendruck-Index" in html
     assert "Gefahrenstatus" in html
 
 
-# --- TC-3.2: Methodik-Sektion folgt dem Code (config-getrieben) ------------
+# --- TC-3.2: Keine Methodik-Sektion; Zuordnung folgt dem Code ---------------
 
 
-def test_tc_3_2_methodik_table_follows_patched_config(
+def test_tc_3_2_chapter_two_assignment_follows_patched_config(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     cache_dir = _seed_full_cache(tmp_path)
-    patched_specs = tuple(
-        replace(spec, weight=0.25) if spec.key == config.KEY_YIELD_CURVE else spec
-        for spec in config.INDICATOR_SPECS
-    )
-    monkeypatch.setattr(config, "INDICATOR_SPECS", patched_specs)
-    monkeypatch.setattr(config, "STAGE_BOUNDS", (30.0, 50.0, 75.0))
     monkeypatch.setattr(config, "GAP_SIGNAL_THRESHOLD_PP", 12.0)
     monkeypatch.setattr(config, "DSR_SIGNAL_THRESHOLD_PERCENT", 15.0)
 
@@ -192,11 +187,10 @@ def test_tc_3_2_methodik_table_follows_patched_config(
     render.render_dashboard(cache_dir, AS_OF, site_dir, mode="keyless")
     html = (site_dir / "dashboard.html").read_text(encoding="utf-8")
 
-    assert "0,25" in html
-    assert "0,20" not in html
     assert "12 pp" in html
     assert "15 %" in html
-    assert "[0, 30)" in html
+    assert "Methodik" not in html
+    assert "Gewichte und Signal-Schwellen" not in html
 
 
 # --- TC-3.3: Single-File: CSS inline, keine externen Referenzen ------------
@@ -247,18 +241,20 @@ def test_tc_3_4_german_strings_and_limitations_are_visible(
         "Fehlalarme",
         "Auslassungen",
         "eingeschränkte Datenbasis",
-        "C-006",
-        "revidiert",
-        "C-007",
-        "grob",
     ):
         assert text in html
+    data = json.loads((site_dir / "data" / "dashboard_data.json").read_text(encoding="utf-8"))
+    limitations = " ".join(data["backtest"]["falsification"]["limitations"])
+    assert "C-006" in limitations
+    assert "revidiert" in limitations
+    assert "C-007" in limitations
+    assert "grob" in limitations
     assert "Gefahrenstatus USA" in html
     assert "Gefahrenstatus je Land" not in html
     # Die Fehlalarm-Liste steht nur im Falsifikationsbericht, nicht zusätzlich im Backtest.
     assert html.count("<h3>Fehlalarme</h3>") == 1
     assert '<a href="#falsifikation">' not in html
-    assert "Falsifikationsbericht weiter unten in diesem Kapitel" in html
+    assert "Falsifikationsbericht weiter unten in diesem Kapitel" not in html
     assert "Lauf vom" in html
     assert "function stageLegend" in html
     assert "Fehlalarm = Signal-Episode" in html
@@ -459,7 +455,7 @@ def test_tc_3_10_top_level_sections_are_details_with_open_flags_and_summaries(
     site_dir, _ = _render(tmp_path, monkeypatch)
     html, data = _read_outputs(site_dir)
 
-    assert html.count("<details") == 8
+    assert html.count("<details") == 7
     for section_id, expected_title in SECTION_TITLES.items():
         assert len(re.findall(rf'<details[^>]*\bid="{re.escape(section_id)}"', html)) == 1
         assert f'<section id="{section_id}"' not in html
@@ -478,24 +474,41 @@ def test_tc_3_10_top_level_sections_are_details_with_open_flags_and_summaries(
 
     hints = {section_id: summary_parts(html, section_id)[1] for section_id in SECTION_TITLES}
 
+    assert hints["kapitel-1"] == ""
+    assignment_counts = []
+    for thesis_key in config.THESIS_KEYS:
+        count = (
+            len(config.THESIS_THRESHOLDED_INDICATORS[thesis_key])
+            + len(config.THESIS_OBSERVATION_INDICATORS[thesis_key])
+            + len(config.THESIS_OBSERVATION_GROUPS[thesis_key])
+        )
+        assignment_counts.append(f"{config.THESIS_LABELS_DE[thesis_key]}: {count}")
+    assignment_counts.append(
+        f"{config.THESIS_CROSS_CUTTING_LABEL_DE}: {len(config.THESIS_CROSS_CUTTING_INDICATORS) + 1}"
+    )
+    assert hints["kapitel-2"] == " · ".join(assignment_counts)
+
+    first_country = data["backtest"]["countries"][0]
+
+    def _percent_token(value: float | None) -> str:
+        if value is None:
+            return "–"
+        return f"{value * 100:.1f}".replace(".", ",") + " %"
+
+    assert hints["kapitel-3"] == (
+        f"Gesamt: Precision {_percent_token(first_country['overall_precision'])} · "
+        f"Recall {_percent_token(first_country['overall_recall'])}"
+    )
     falsification_summary = data["backtest"]["falsification"]["summary_de"]
-    assert hints["kapitel-3"] == falsification_summary
-    assert "…" not in hints["kapitel-3"]
-    assert hints["kapitel-2"] == data["bubble_board"]["summary_de"]
+    assert hints["anhang"] == falsification_summary
+    assert "…" not in hints["anhang"]
     assert hints["kapitel-4"] == data["theses"]["these_1"]["summary_de"]
     assert hints["kapitel-5"] == data["theses"]["these_2"]["summary_de"]
     assert hints["kapitel-6"] == data["theses"]["these_3"]["summary_de"]
 
-    datenbasis_hint = hints["datenbasis"]
-    assert "ausgewiesen" in datenbasis_hint
-    gap_marker = "keine" if len(data["gaps"]) == 0 else str(len(data["gaps"]))
-    assert gap_marker in datenbasis_hint
-
     assert data["ki_schulden"]["weight_display_de"] in html
-    assert hints["methodik"]
-    assert "Gewichte" in hints["methodik"]
-
-    assert html.count("Gewichte und Signal-Schwellen") == 1
+    assert "Methodik" not in html
+    assert "Gewichte und Signal-Schwellen" not in html
     for header in (
         "Emittent",
         "Finanzierungslücke",
@@ -505,61 +518,5 @@ def test_tc_3_10_top_level_sections_are_details_with_open_flags_and_summaries(
     ):
         assert header in html
 
-    assert data["schema"] == 2
+    assert data["schema"] == 3
     assert set(data) == TOP_LEVEL_KEYS
-
-
-@pytest.mark.parametrize(
-    ("gap_count", "expected_hint"),
-    [
-        (0, "keine Lücken ausgewiesen"),
-        (1, "1 Lücke ausgewiesen"),
-        (2, "2 Lücken ausgewiesen"),
-    ],
-)
-def test_tc_3_10_datenbasis_hint_reflects_synthetic_gap_count(
-    tmp_path: Path,
-    gap_count: int,
-    expected_hint: str,
-    summary_parts: Callable[[str, str], tuple[str, str]],
-) -> None:
-    cache_dir = _seed_full_cache(tmp_path)
-    gaps = tuple(
-        source_ladder.Gap(
-            f"TESTREIHE{i}",
-            date(2026, 1, 1),
-            date(2026, 2, 1),
-            f"SourceUnavailable: Testgrund {i}",
-        )
-        for i in range(gap_count)
-    )
-    site_dir = tmp_path / "site"
-
-    render.render_dashboard(cache_dir, AS_OF, site_dir, mode="keyless", gaps=gaps)
-    html = (site_dir / "dashboard.html").read_text(encoding="utf-8")
-    _, hint = summary_parts(html, "datenbasis")
-
-    assert hint == expected_hint
-    for gap in gaps:
-        assert gap.line() not in hint
-
-
-def test_tc_3_10_methodik_hint_follows_patched_indicator_weights(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    summary_parts: Callable[[str, str], tuple[str, str]],
-) -> None:
-    cache_dir = _seed_full_cache(tmp_path)
-    patched_specs = tuple(
-        replace(spec, weight=0.25) if spec.key == config.KEY_YIELD_CURVE else spec
-        for spec in config.INDICATOR_SPECS
-    )
-    monkeypatch.setattr(config, "INDICATOR_SPECS", patched_specs)
-
-    site_dir = tmp_path / "site"
-    render.render_dashboard(cache_dir, AS_OF, site_dir, mode="keyless")
-    html = (site_dir / "dashboard.html").read_text(encoding="utf-8")
-    _, hint = summary_parts(html, "methodik")
-
-    assert "0,25" in hint
-    assert "0,20" not in hint

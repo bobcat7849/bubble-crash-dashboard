@@ -7,6 +7,7 @@ berührt das Netz. TC-9.7 ist die manuelle Live-Checkliste (Yahoo ^BKX).
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from dataclasses import asdict, replace
 from datetime import UTC, date, datetime, time, timedelta
@@ -174,11 +175,12 @@ def test_tc_9_1_bank_index_row_has_value_source_weight_and_dash_threshold(
     assert indicator["signal"] is False
 
     html = (site_dir / "dashboard.html").read_text(encoding="utf-8")
-    import re
-
-    rows = re.findall(r"<tr>.*?</tr>", html, flags=re.DOTALL)
-    bank_row = next(row for row in rows if "Bankindex (^BKX)" in row and "<td>0,00</td>" in row)
-    assert "<td>—</td>" in bank_row
+    chapter2 = re.search(r'<details[^>]*\bid="kapitel-2"[^>]*>.*?</details>', html, flags=re.DOTALL)
+    assert chapter2 is not None
+    rows = re.findall(r"<li>.*?</li>", chapter2.group(0), flags=re.DOTALL)
+    bank_row = next(row for row in rows if "Bankindex (^BKX)" in row)
+    assert config.THESIS_ROLE_OBSERVATION_DE in bank_row
+    assert "—" in bank_row
     assert "> 10/Jahr" not in bank_row
 
 
@@ -236,13 +238,15 @@ def test_tc_9_3_backtest_has_no_bank_index_signal_but_keeps_bank_failures(
     assert not any(key.endswith("bank_index") for key in signal_keys)
     assert not any(".ki_" in key for key in signal_keys)
 
-    document, _ = render.build_document(cache_dir, AS_OF)
+    document = render.build_document(cache_dir, AS_OF)
     country_backtest = next(
         item for item in document["backtest"]["countries"] if item["country"] == "USA"
     )
-    keys = [row["key"] for row in country_backtest["signals"]]
-    assert "USA.bank_failures" in keys
-    assert "USA.bank_index" not in keys
+    keys = [
+        row["key"] for row in country_backtest["indicator_ratings"] if row["kind"] == "signalreihe"
+    ]
+    assert config.KEY_BANK_FAILURES in keys
+    assert config.KEY_BANK_INDEX not in keys
     omissions = document["backtest"]["falsification"]["omissions"]
     assert not any("bank_index" in omission["indicator_key"] for omission in omissions)
 

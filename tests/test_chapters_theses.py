@@ -1,4 +1,4 @@
-"""Acceptance-Tests TC-13.1–TC-13.9 (FR-025–FR-027, D-20–D-26).
+"""Acceptance-Tests TC-13.1–TC-13.14 (FR-025–FR-027, D-20–D-32).
 
 Alle Läufe nutzen synthetische Cache-Fixtures unter ``tmp_path`` oder direkt
 konstruierte ``IndicatorReading``/``ThesisWindow``-Datensätze — kein Netz, keine
@@ -7,6 +7,7 @@ Shipped-Data-Assertions (DoR).
 
 from __future__ import annotations
 
+import html as html_lib
 import json
 import re
 import shutil
@@ -16,7 +17,8 @@ from pathlib import Path
 
 import pytest
 
-from core import cache, config, indicators, theses
+from core import cache, config, indicators, source_ladder, theses
+from engines import backtest
 from generators import render
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -101,8 +103,9 @@ def test_tc_13_1_chapter_structure_and_navigation(
     html = result.html_path.read_text(encoding="utf-8")
     data = result.document
 
-    assert html.count("<details") == 8
-    assert html.count("</details>") == 8
+    assert html.count("<details") == 7
+    assert html.count("</details>") == 7
+    assert config.CHAPTER_KEYS[-1] == "anhang"
     for chapter_key in config.CHAPTER_KEYS:
         tag = re.search(rf'<details[^>]*\bid="{re.escape(chapter_key)}"[^>]*>', html)
         assert tag is not None
@@ -124,10 +127,18 @@ def test_tc_13_1_chapter_structure_and_navigation(
         assert block is not None
         assert block.group(0).count("<details") == 1
 
-    for old_anchor in ("kreditblase", "laender", "backtest", "falsifikation", "ki-schulden"):
+    for old_anchor in (
+        "kreditblase",
+        "laender",
+        "backtest",
+        "falsifikation",
+        "ki-schulden",
+        "datenbasis",
+        "methodik",
+    ):
         assert f'id="{old_anchor}"' not in html
         assert f'href="#{old_anchor}"' not in html
-    assert "Falsifikationsbericht weiter unten in diesem Kapitel" in html
+    assert "Falsifikationsbericht weiter unten in diesem Kapitel" not in html
 
     for container_id in (
         "laender-inhalt",
@@ -136,14 +147,17 @@ def test_tc_13_1_chapter_structure_and_navigation(
         "datenbasis-inhalt",
     ):
         assert f'id="{container_id}"' in html
+    appendix_block = re.search(r'<details[^>]*\bid="anhang"[^>]*>.*?</details>', html, re.DOTALL)
+    assert appendix_block is not None
+    for container_id in ("laender-inhalt", "falsifikation-inhalt", "datenbasis-inhalt"):
+        assert f'id="{container_id}"' in appendix_block.group(0)
 
     assert config.UMBRELLA_THESIS_STATEMENT_DE in html
-    for statement in config.THESIS_STATEMENTS_DE.values():
-        assert statement in html
     assert config.THESES_READING_GUIDE_DE in html
 
-    assert summary_parts(html, "kapitel-2")[1] == data["bubble_board"]["summary_de"]
-    assert summary_parts(html, "kapitel-3")[1] == data["backtest"]["falsification"]["summary_de"]
+    assert summary_parts(html, "kapitel-2")[1]
+    assert summary_parts(html, "kapitel-3")[1].startswith("Gesamt: Precision ")
+    assert summary_parts(html, "anhang")[1] == data["backtest"]["falsification"]["summary_de"]
     for chapter_key, thesis_key in (
         ("kapitel-4", "these_1"),
         ("kapitel-5", "these_2"),
@@ -178,7 +192,7 @@ def test_tc_13_2_existing_behavior_pins_hold(tmp_path: Path) -> None:
     assert html.count('src="/feedback.js"') == 1
 
 
-# --- TC-13.3: Thesen wörtlich in Kapitel 1 und JSON, Schema 2 ---------------
+# --- TC-13.3: Thesen wörtlich in Kapitel 1 und JSON, Schema 3 ---------------
 
 
 def test_tc_13_3_theses_contract_in_html_and_json(tmp_path: Path) -> None:
@@ -186,7 +200,13 @@ def test_tc_13_3_theses_contract_in_html_and_json(tmp_path: Path) -> None:
     html = result.html_path.read_text(encoding="utf-8")
     data = json.loads(result.json_path.read_text(encoding="utf-8"))
 
-    assert data["schema"] == 2
+    assert data["schema"] == 3
+    chapter1 = re.search(r'<details[^>]*\bid="kapitel-1"[^>]*>.*?</details>', html, re.DOTALL)
+    assert chapter1 is not None
+    chapter1_html = chapter1.group(0)
+    assert html.count(config.UMBRELLA_THESIS_STATEMENT_DE) == 1
+    assert config.UMBRELLA_THESIS_STATEMENT_DE in chapter1_html
+
     theses_view = data["theses"]
     assert theses_view["country"] == config.COUNTRIES[0]
     assert [key for key in theses_view if key.startswith("these_")] == list(config.THESIS_KEYS)
@@ -195,7 +215,9 @@ def test_tc_13_3_theses_contract_in_html_and_json(tmp_path: Path) -> None:
         assert entry["key"] == key
         assert entry["nr"] == config.THESIS_KEYS.index(key) + 1
         assert entry["statement_de"] == config.THESIS_STATEMENTS_DE[key]
-        assert entry["statement_de"] in html
+        assert html.count(entry["statement_de"]) == 1
+        assert entry["statement_de"] in chapter1_html
+        assert entry["statement_de"] not in html.replace(chapter1_html, "")
         assert entry["verdict_de"]
         assert entry["rule_de"] == config.THESIS_RULES_DE[key]
         assert entry["note_de"] == config.THESIS_NOTES_DE[key]
@@ -208,6 +230,15 @@ def test_tc_13_3_theses_contract_in_html_and_json(tmp_path: Path) -> None:
 
 
 def test_tc_13_4_indicator_assignment_invariants() -> None:
+    assert list(config.CHAPTER_KEYS) == [
+        "kapitel-1",
+        "kapitel-2",
+        "kapitel-3",
+        "kapitel-4",
+        "kapitel-5",
+        "kapitel-6",
+        "anhang",
+    ]
     spec_keys = {spec.key for spec in config.INDICATOR_SPECS}
     assigned: set[str] = set()
     for mapping in (
@@ -552,17 +583,24 @@ def test_tc_13_7_indicator_ratings_rows_order_and_observations(tmp_path: Path) -
     country_backtest = document["backtest"]["countries"][0]
     ratings = country_backtest["indicator_ratings"]
 
+    assert set(country_backtest) == {
+        "country",
+        "overall_precision",
+        "overall_recall",
+        "indicator_ratings",
+    }
     expected_keys = [spec.key for spec in config.INDICATOR_SPECS] + ["sdi"]
     assert [row["key"] for row in ratings] == expected_keys
     assert len(ratings) == len(config.INDICATOR_SPECS) + 1
-    assert ratings[-1]["title_de"] == "SDI-Composite"
+    assert ratings[-1]["title_de"] == backtest.COMPOSITE_TITLE_DE
     assert ratings[-1]["kind"] == "signalreihe"
+    assert ratings[-1]["theses"] == ["these_3"]
 
-    signals_by_suffix = {row["key"].split(".", 1)[1]: row for row in country_backtest["signals"]}
     for index, spec in enumerate(config.INDICATOR_SPECS):
         row = ratings[index]
         assert row["key"] == spec.key
         assert row["title_de"] == spec.title_de
+        assert isinstance(row["theses"], list)
         if spec.has_signal_threshold:
             assert row["kind"] == "signalreihe"
             assert {
@@ -575,14 +613,21 @@ def test_tc_13_7_indicator_ratings_rows_order_and_observations(tmp_path: Path) -
                 "checkable_crises",
             } <= set(row)
             assert "marker_de" not in row
-            if spec.key in signals_by_suffix:
-                assert row["precision"] == signals_by_suffix[spec.key]["precision"]
-                assert row["recall"] == signals_by_suffix[spec.key]["recall"]
         else:
             assert row["kind"] == "beobachtung"
             assert row["marker_de"] == config.BACKTEST_NO_SIGNAL_ROW_DE
             assert "omissions" not in row
             assert "false_alarms" not in row
+
+    by_key = {row["key"]: row for row in ratings}
+    assert by_key[config.KEY_MARGIN_DEBT]["theses"] == ["these_1", "these_2"]
+    assert by_key[config.KEY_MARGIN_DEBT]["cross_reference_de"] == (
+        "Margin Debt / Marktkapitalisierung: Signalreihe bei These 1"
+    )
+    assert by_key[config.KEY_YIELD_CURVE]["theses"] == ["these_3"]
+    assert by_key[config.KEY_BANK_FAILURES]["theses"] == ["these_2"]
+    assert by_key[config.KEY_GOV_INTEREST]["theses"] == []
+    assert by_key["sdi"]["theses"] == ["these_3"]
     assert ratings[6]["key"] == config.KEY_BANK_FAILURES
     assert ratings[6]["kind"] == "signalreihe"
 
@@ -597,10 +642,11 @@ def test_tc_13_7_indicator_ratings_rows_order_and_observations(tmp_path: Path) -
         "BAMLH0A0HYM2",
     }
     assert forbidden.isdisjoint({row["key"] for row in ratings})
-    assert country_backtest["indicator_ratings_note_de"] == config.BACKTEST_KI_REFERENCE_DE
+    assert "indicator_ratings_note_de" not in country_backtest
     assert config.BACKTEST_KI_REFERENCE_DE in html
+    assert config.BACKTEST_OAS_REFERENCE_DE in html
     assert config.BACKTEST_NO_SIGNAL_ROW_DE in html
-    assert "function indicatorRatingsTable" in html
+    assert "function thesisRatingGroup" in html
     assert "indicator_ratings" in html
 
     second = _render(tmp_path, "site_second")
@@ -735,7 +781,7 @@ def test_tc_13_8_board_claims_title_rows_and_burst_row(tmp_path: Path) -> None:
     assert board["bank_context"]["title_de"] == config.BUBBLE_BOARD_BANK_CONTEXT_TITLE_DE
     assert len(board["bank_context"]["rows"]) == 3
     assert 'id="kreditblase"' not in html
-    assert 'id="kapitel-2"' in html
+    assert 'id="anhang"' in html
 
 
 def test_tc_13_8_board_burst_row_without_price_data(tmp_path: Path) -> None:
@@ -773,7 +819,7 @@ def test_tc_13_9_json_contract_sorted_keys_and_byte_identical_runs(tmp_path: Pat
     )
 
 
-# --- D-26: Methodik und Zuordnung folgen dem Code ---------------------------
+# --- D-32: Zuordnung und Regeltexte folgen dem Code -------------------------
 
 
 def test_d26_methodik_follows_patched_thesis_constants(
@@ -782,8 +828,301 @@ def test_d26_methodik_follows_patched_thesis_constants(
     rules = dict(config.THESIS_RULES_DE)
     rules["these_1"] = "Gepatchte-Regel-Marker"
     monkeypatch.setattr(config, "THESIS_RULES_DE", rules)
-    monkeypatch.setattr(config, "THESIS_3_BASIS_DE", "Gepatchter-Zuordnungs-Marker")
+    monkeypatch.setattr(config, "THESIS_CROSS_CUTTING_LABEL_DE", "Gepatchter-Zuordnungs-Marker")
     result = _render(tmp_path)
     html = result.html_path.read_text(encoding="utf-8")
-    assert "Gepatchte-Regel-Marker" in html
-    assert "Gepatchter-Zuordnungs-Marker" in html
+    chapter2 = re.search(r'<details[^>]*\bid="kapitel-2"[^>]*>.*?</details>', html, re.DOTALL)
+    assert chapter2 is not None
+    assert "Gepatchter-Zuordnungs-Marker" in chapter2.group(0)
+    assert html.count("Gepatchte-Regel-Marker") == 1
+    assert "Methodik" not in html
+
+
+def _section_html(html: str, section_id: str) -> str:
+    block = re.search(
+        rf'<details[^>]*\bid="{re.escape(section_id)}"[^>]*>.*?</details>',
+        html,
+        re.DOTALL,
+    )
+    assert block is not None
+    return block.group(0)
+
+
+# --- TC-13.10: Kapitel 2 nur Zuordnung --------------------------------------
+
+
+def test_tc_13_10_chapter_two_contains_only_assignment_blocks(
+    tmp_path: Path,
+    summary_parts: Callable[[str, str], tuple[str, str]],
+) -> None:
+    result = _render(tmp_path)
+    html = result.html_path.read_text(encoding="utf-8")
+    chapter2 = _section_html(html, "kapitel-2")
+
+    for thesis_key in config.THESIS_KEYS:
+        assert f"<h4>{config.THESIS_LABELS_DE[thesis_key]}</h4>" in chapter2
+        assert config.THESIS_STATEMENTS_DE[thesis_key] not in chapter2
+    assert f"<h4>{config.THESIS_CROSS_CUTTING_LABEL_DE}</h4>" in chapter2
+
+    for key in (
+        config.KEY_CREDIT_GAP,
+        config.KEY_HOUSEHOLD_DEBT,
+        config.KEY_CORPORATE_DEBT,
+        config.KEY_DEBT_SERVICE,
+        config.KEY_BANK_FAILURES,
+        config.KEY_BANK_INDEX,
+        config.KEY_CREDIT_CARD_DELINQUENCY,
+        config.KEY_BUSINESS_DELINQUENCY,
+        config.KEY_BAA_SPREAD,
+        config.KEY_YIELD_CURVE,
+        config.KEY_GOV_INTEREST,
+    ):
+        assert config.INDICATOR_BY_KEY[key].title_de in chapter2
+    margin_title = config.INDICATOR_BY_KEY[config.KEY_MARGIN_DEBT].title_de
+    assert chapter2.count(margin_title) == 2
+    for _group_key, group_title in config.THESIS_OBSERVATION_GROUPS["these_1"]:
+        assert chapter2.count(group_title) == 1
+    for _group_key, group_title in config.THESIS_OBSERVATION_GROUPS["these_2"]:
+        assert chapter2.count(group_title) == 1
+    assert config.THESIS_CROSS_CUTTING_SDI_TITLE_DE in chapter2
+    chapter2_text = html_lib.unescape(chapter2)
+    assert "> 10 pp" in chapter2_text
+    assert "> 14 %" in chapter2_text
+    assert "≤ 0 pp (Inversion)" in chapter2_text
+    assert config.THESIS_ROLE_BASIS_DE in chapter2
+    assert config.THESIS_ROLE_OBSERVATION_DE in chapter2
+    assert config.THESIS_ROLE_CONFIRMING_DE in chapter2
+
+    assert "<svg" not in chapter2
+    assert "Perzentil" not in chapter2
+    assert config.BUBBLE_BOARD_TITLE_DE not in chapter2
+    assert config.ANHANG_STATUS_TITLE_DE not in chapter2
+    assert config.AI_DEBT_SECTION_TITLE_DE not in chapter2
+    assert config.AI_DEBT_GAP_DEFINITION_DE not in chapter2
+    assert "laender-inhalt" not in chapter2
+    assert "backtest-inhalt" not in chapter2
+
+    counts = []
+    for key in config.THESIS_KEYS:
+        count = (
+            len(config.THESIS_THRESHOLDED_INDICATORS[key])
+            + len(config.THESIS_OBSERVATION_INDICATORS[key])
+            + len(config.THESIS_OBSERVATION_GROUPS[key])
+        )
+        counts.append(f"{config.THESIS_LABELS_DE[key]}: {count}")
+    counts.append(
+        f"{config.THESIS_CROSS_CUTTING_LABEL_DE}: {len(config.THESIS_CROSS_CUTTING_INDICATORS) + 1}"
+    )
+    assert summary_parts(html, "kapitel-2")[1] == " · ".join(counts)
+
+
+# --- TC-13.11: Kapitel 3 Backtesting pro These ------------------------------
+
+
+def test_tc_13_11_chapter_three_groups_ratings_by_thesis(tmp_path: Path) -> None:
+    result = _render(tmp_path)
+    document = result.document
+    html = result.html_path.read_text(encoding="utf-8")
+    chapter3 = _section_html(html, "kapitel-3")
+    backtest = document["backtest"]
+    ratings = backtest["countries"][0]["indicator_ratings"]
+    by_key = {row["key"]: row for row in ratings}
+
+    assert '<div id="backtest-inhalt"></div>' in chapter3
+    assert "Falsifikationsbericht" not in chapter3
+    assert "Fehlalarme" not in chapter3
+    assert "Limitationen" not in chapter3
+
+    assert by_key[config.KEY_MARGIN_DEBT]["theses"] == ["these_1", "these_2"]
+    assert by_key[config.KEY_GOV_INTEREST]["theses"] == []
+    assert by_key[config.KEY_YIELD_CURVE]["theses"] == ["these_3"]
+    assert "Bestätig" in (by_key[config.KEY_YIELD_CURVE].get("role_de") or "")
+    assert by_key["sdi"]["theses"] == ["these_3"]
+    assert "cross_reference_de" in by_key[config.KEY_MARGIN_DEBT]
+    assert by_key[config.KEY_MARGIN_DEBT]["cross_reference_de"] == (
+        config.BACKTEST_CROSS_REFERENCE_TEMPLATE_DE.format(
+            title_de=config.INDICATOR_BY_KEY[config.KEY_MARGIN_DEBT].title_de,
+            label_de=config.THESIS_LABELS_DE["these_1"],
+        )
+    )
+
+    assert "Gesamt: Precision " in html
+    assert "function thesisRatingGroup" in html
+    assert "keys[0] === thesisKey" in html
+    assert "cross_reference_de" in html
+    assert "KI_REFERENCE" in html
+    assert "OAS_REFERENCE" in html
+    assert "crisisTable(crises)" in html
+    assert html.count("+ crisisTable(crises)") == 1
+    assert "report.limitations" in html
+    assert "function metricsTable" not in html
+    assert "function indicatorRatingsTable" not in html
+    assert config.BACKTEST_KI_REFERENCE_DE in html
+    assert config.BACKTEST_OAS_REFERENCE_DE in html
+    assert html.count(config.BACKTEST_KI_REFERENCE_DE) == 1
+    assert html.count(config.BACKTEST_OAS_REFERENCE_DE) == 1
+    assert html.count("<h3>Fehlalarme</h3>") == 1
+
+
+# --- TC-13.12: Anhang und JS-Config -----------------------------------------
+
+
+def test_tc_13_12_appendix_order_containers_and_js_config(tmp_path: Path) -> None:
+    result = _render(tmp_path)
+    document = result.document
+    html = result.html_path.read_text(encoding="utf-8")
+    appendix = _section_html(html, "anhang")
+
+    headings = [
+        " ".join(text.split()) for text in re.findall(r"<h3>(.*?)</h3>", appendix, re.DOTALL)
+    ]
+    assert headings == [
+        config.BUBBLE_BOARD_TITLE_DE,
+        config.ANHANG_STATUS_TITLE_DE,
+        document["ki_schulden"]["title_de"],
+        config.ANHANG_FALSIFICATION_TITLE_DE,
+        config.ANHANG_DATA_TITLE_DE,
+    ]
+    for container_id in ("laender-inhalt", "falsifikation-inhalt", "datenbasis-inhalt"):
+        assert f'id="{container_id}"' in appendix
+    assert 'id="backtest-inhalt"' not in appendix
+    assert 'id="backtest-inhalt"' in _section_html(html, "kapitel-3")
+
+    assert "Methodik" not in html
+    assert "Gewichte und Signal-Schwellen" not in html
+    assert html.count("<h3>Limitationen</h3>") == 1
+    assert "report.limitations" in html
+
+    js_config = render._js_config()
+    assert set(js_config) == {"stage_bounds", "composite_threshold"}
+    assert js_config == {
+        "stage_bounds": list(config.STAGE_BOUNDS),
+        "composite_threshold": render._de_plain(config.SDI_COMPOSITE_SIGNAL_THRESHOLD),
+    }
+
+
+@pytest.mark.parametrize("gap_count", [0, 1, 2])
+def test_tc_13_12_data_basis_gaps_are_carried_parametrically(
+    tmp_path: Path, gap_count: int
+) -> None:
+    cache_dir = _seed_cache(tmp_path)
+    gaps = tuple(
+        source_ladder.Gap(
+            f"TESTREIHE{i}",
+            date(2026, 1, 1),
+            date(2026, 2, 1),
+            f"SourceUnavailable: Testgrund {i}",
+        )
+        for i in range(gap_count)
+    )
+    site_dir = tmp_path / "site"
+    render.render_dashboard(cache_dir, AS_OF, site_dir, mode="keyless", gaps=gaps)
+    document = json.loads((site_dir / "data" / "dashboard_data.json").read_text(encoding="utf-8"))
+    html = (site_dir / "dashboard.html").read_text(encoding="utf-8")
+    assert len(document["gaps"]) == gap_count
+    assert "data.gaps" in html
+    assert "data.gaps.forEach" in html
+
+
+# --- TC-13.13: Kapitel 4–6 genau einmal -------------------------------------
+
+
+def test_tc_13_13_thesis_chapters_have_badge_evidence_rule_once(
+    tmp_path: Path,
+) -> None:
+    result = _render(tmp_path)
+    document = result.document
+    html = result.html_path.read_text(encoding="utf-8")
+
+    for chapter_key, thesis_key in (
+        ("kapitel-4", "these_1"),
+        ("kapitel-5", "these_2"),
+        ("kapitel-6", "these_3"),
+    ):
+        chapter = _section_html(html, chapter_key)
+        thesis = document["theses"][thesis_key]
+        statement = config.THESIS_STATEMENTS_DE[thesis_key]
+        assert statement not in chapter
+        assert config.THESIS_COUNTRY_LABEL_DE in chapter
+        assert document["theses"]["country"] in chapter
+        assert (
+            f'<span class="badge {thesis["badge_class"]}">{thesis["verdict_de"]}</span>' in chapter
+        )
+        assert chapter.count("<h3>Belegzeilen</h3>") == 1
+        chapter_text = html_lib.unescape(chapter)
+        assert config.THESIS_RULES_DE[thesis_key] in chapter_text
+        assert html_lib.unescape(html).count(config.THESIS_RULES_DE[thesis_key]) == 1
+        assert thesis["rule_de"] in chapter_text
+
+
+# --- TC-13.14: Datenvertrag-Dedupe ------------------------------------------
+
+
+def test_tc_13_14_json_contract_dedupes_and_keeps_canonical_fields(tmp_path: Path) -> None:
+    result = _render(tmp_path)
+    document = result.document
+    raw_json = result.json_path.read_text(encoding="utf-8")
+    backtest = document["backtest"]
+
+    assert document["schema"] == 3
+    assert "limitations" not in backtest
+    assert set(backtest["falsification"]) == {
+        "summary_de",
+        "limitations",
+        "false_alarms",
+        "omissions",
+        "non_checkable",
+    }
+    assert backtest["crises"]
+    for country in backtest["countries"]:
+        assert set(country) == {
+            "country",
+            "overall_precision",
+            "overall_recall",
+            "indicator_ratings",
+        }
+        assert "signals" not in country
+        assert "composite" not in country
+        assert "false_alarms" not in country
+        assert "omissions" not in country
+        assert "non_checkable" not in country
+        assert "summary_de" not in country
+        for rating in country["indicator_ratings"]:
+            assert isinstance(rating["theses"], list)
+
+    assert all("crash_windows" not in country for country in document["countries"])
+    assert config.KEY_GOV_INTEREST in {
+        row["key"] for row in backtest["countries"][0]["indicator_ratings"]
+    }
+    country_ratings = backtest["countries"][0]["indicator_ratings"]
+    gov_interest = next(row for row in country_ratings if row["key"] == config.KEY_GOV_INTEREST)
+    assert gov_interest["theses"] == []
+
+    ki = document["ki_schulden"]
+    assert config.AI_DEBT_SPREAD_NOTE_DE in ki["spreads"]["note_de"]
+    assert config.AI_DEBT_SPREAD_NOTE_DE not in ki["notes"]
+    assert raw_json.count(config.AI_DEBT_SPREAD_NOTE_DE) == 1
+
+    assert document["theses"]["country"] == config.COUNTRIES[0]
+    assert set(document) == {
+        "schema",
+        "generated_at",
+        "mode",
+        "fetched_at",
+        "gaps",
+        "countries",
+        "backtest",
+        "ki_schulden",
+        "bubble_board",
+        "theses",
+    }
+
+
+def test_tc_13_14_js_crash_window_bands_use_backtest_crises(tmp_path: Path) -> None:
+    html = _render(tmp_path).html_path.read_text(encoding="utf-8")
+
+    assert "data.backtest.crises" in html
+    assert "crisis.qualifies && crisis.start && crisis.end" in html
+    assert "country.crash_windows" not in html
+    assert "sdiChart(country, domain, windows)" in html
+    assert "indicatorRow(indicator, windows, domain)" in html
