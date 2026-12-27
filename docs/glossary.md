@@ -5,7 +5,9 @@
 | Betreiber | Führt die Update-Skripte aus und veröffentlicht das Dashboard auf GitHub Pages. | |
 | Analyst | Prüft Indikatoren, Backtest und Falsifikationsbericht im Detail. | |
 | Leser | Ruft das veröffentlichte Dashboard ab, ohne Zugriff auf Skripte oder Rohdaten. | |
-| Schuldenumverteilungs-These | „Jede Wirtschafts- und Börsenblase endet mit einer Umverteilung von Schulden. Schulden können nicht mehr beglichen werden und Banken gehen bankrott." — wörtlich vom Auftraggeber; das System prüft sie empirisch. | |
+| Schuldenumverteilungs-These | „Jede Wirtschafts- und Börsenblase endet mit einer Umverteilung von Schulden. Schulden können nicht mehr beglichen werden und Banken gehen bankrott." — wörtlich vom Auftraggeber; das System prüft sie empirisch, seit 2026-12-27 gegliedert in drei Thesen (These, FR-026). | |
+| These | Prüfbare Aussage des Auftraggebers; die drei Thesen — „Es gibt eine Kreditblase.", „Schulden werden umverteilt an die Banken.", „Einmal platzt die Blase." — gliedern die Schuldenumverteilungs-These (FR-026, Nutzerentscheidung 2026-12-27). | Hypothese |
+| Thesen-Bewertung | Urteil über jede These aufgrund der Werte der Indikatoren — gestärkt, abgeschwächt, widerlegt oder „nicht beurteilbar" (FR-027); Datenlücken werden ausgewiesen, nichts wird geschätzt (FR-004, FR-016). | |
 | Schuldenumverteilung | Verlagerung nicht mehr tragbarer Verluste und Ausfallrisiken zwischen Schuldnern, Gläubigern, Banken und Staat — durch Ausfall, Bailout oder Verstaatlichung; laut These das Ende jeder Blase. | Vermögensumverteilung |
 | Bailout | Rettung eines Schuldners oder einer Bank durch Dritte (meist Staat oder Zentralbank), die die Verluste ganz oder teilweise übernimmt. | Rettungsschirm |
 | Distress | Zustand, in dem der Schuldendienst nicht mehr sicher tragbar ist; Vorstufe von Ausfall oder Bailout. | |

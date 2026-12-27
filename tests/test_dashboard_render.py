@@ -13,6 +13,7 @@ import json
 import re
 import shutil
 import subprocess
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import date
 from pathlib import Path
@@ -256,7 +257,8 @@ def test_tc_3_4_german_strings_and_limitations_are_visible(
     assert "Gefahrenstatus je Land" not in html
     # Die Fehlalarm-Liste steht nur im Falsifikationsbericht, nicht zusätzlich im Backtest.
     assert html.count("<h3>Fehlalarme</h3>") == 1
-    assert '<a href="#falsifikation">Falsifikationsbericht</a>' in html
+    assert '<a href="#falsifikation">' not in html
+    assert "Falsifikationsbericht weiter unten in diesem Kapitel" in html
     assert "Lauf vom" in html
     assert "function stageLegend" in html
     assert "Fehlalarm = Signal-Episode" in html
@@ -432,15 +434,9 @@ def test_tc_3_9_publish_commits_locally_and_reports_pending_push(
 # --- TC-3.10: Einklappbare Sektionen mit Summary-Zeilen (FR-018, D-19) -----
 
 SECTION_TITLES: dict[str, str] = {
-    "kreditblase": "Kreditblase USA",
-    "laender": "Gefahrenstatus USA",
-    "backtest": "Backtest",
-    "falsifikation": "Falsifikationsbericht",
-    "datenbasis": "Datenbasis und Lücken",
-    "ki-schulden": "KI-Schulden (Beobachtung)",
-    "methodik": "Methodik",
+    chapter_key: config.CHAPTER_TITLES_DE[chapter_key] for chapter_key in config.CHAPTER_KEYS
 }
-OPEN_SECTIONS = {"kreditblase", "laender"}
+OPEN_SECTIONS = {"kapitel-1"}
 TOP_LEVEL_KEYS = {
     "schema",
     "generated_at",
@@ -451,46 +447,19 @@ TOP_LEVEL_KEYS = {
     "backtest",
     "ki_schulden",
     "bubble_board",
+    "theses",
 }
 
 
-def _summary_parts(html: str, section_id: str) -> tuple[str, str]:
-    """Titel und Hinweis einer Sektion markup-agnostisch aus dem Summary lesen."""
-
-    block = re.search(
-        rf'<details[^>]*\bid="{re.escape(section_id)}"[^>]*>(.*?)</details>',
-        html,
-        re.DOTALL,
-    )
-    assert block is not None
-    summary = re.search(r"<summary[^>]*>(.*?)</summary>", block.group(1), re.DOTALL)
-    assert summary is not None
-    inner = summary.group(1)
-    assert len(re.findall(r"<h2\b", inner)) == 1
-    heading = re.search(r"<h2[^>]*>(.*?)</h2>", inner, re.DOTALL)
-    assert heading is not None
-    title = " ".join(re.sub(r"<[^>]+>", " ", heading.group(1)).split())
-    rest = inner[: heading.start()] + inner[heading.end() :]
-    hint = " ".join(re.sub(r"<[^>]+>", " ", rest).split())
-    return title, hint
-
-
-def _assert_percent_token(token: str, value: float | None) -> None:
-    token = token.strip()
-    if value is None:
-        assert token == "–"
-    else:
-        assert token.endswith(" %")
-        assert float(token[:-2].replace(",", ".")) == pytest.approx(value * 100, abs=0.05)
-
-
 def test_tc_3_10_top_level_sections_are_details_with_open_flags_and_summaries(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    summary_parts: Callable[[str, str], tuple[str, str]],
 ) -> None:
     site_dir, _ = _render(tmp_path, monkeypatch)
     html, data = _read_outputs(site_dir)
 
-    assert html.count("<details") == 7
+    assert html.count("<details") == 8
     for section_id, expected_title in SECTION_TITLES.items():
         assert len(re.findall(rf'<details[^>]*\bid="{re.escape(section_id)}"', html)) == 1
         assert f'<section id="{section_id}"' not in html
@@ -499,7 +468,7 @@ def test_tc_3_10_top_level_sections_are_details_with_open_flags_and_summaries(
         assert bool(re.search(r"(?:^|\s)open(?:\s|>)", tag.group(0))) == (
             section_id in OPEN_SECTIONS
         )
-        title, hint = _summary_parts(html, section_id)
+        title, hint = summary_parts(html, section_id)
         assert title == expected_title
         if section_id in OPEN_SECTIONS:
             assert hint == ""
@@ -507,30 +476,22 @@ def test_tc_3_10_top_level_sections_are_details_with_open_flags_and_summaries(
             assert hint
         assert len(re.findall(rf'href="#{re.escape(section_id)}"', html)) >= 1
 
-    hints = {section_id: _summary_parts(html, section_id)[1] for section_id in SECTION_TITLES}
+    hints = {section_id: summary_parts(html, section_id)[1] for section_id in SECTION_TITLES}
 
     falsification_summary = data["backtest"]["falsification"]["summary_de"]
-    assert hints["falsifikation"] == falsification_summary
-    assert "…" not in hints["falsifikation"]
+    assert hints["kapitel-3"] == falsification_summary
+    assert "…" not in hints["kapitel-3"]
+    assert hints["kapitel-2"] == data["bubble_board"]["summary_de"]
+    assert hints["kapitel-4"] == data["theses"]["these_1"]["summary_de"]
+    assert hints["kapitel-5"] == data["theses"]["these_2"]["summary_de"]
+    assert hints["kapitel-6"] == data["theses"]["these_3"]["summary_de"]
 
     datenbasis_hint = hints["datenbasis"]
     assert "ausgewiesen" in datenbasis_hint
     gap_marker = "keine" if len(data["gaps"]) == 0 else str(len(data["gaps"]))
     assert gap_marker in datenbasis_hint
 
-    first_country = data["backtest"]["countries"][0]
-    backtest_hint = hints["backtest"]
-    assert first_country["country"] in backtest_hint
-    precision = re.search(r"Precision\s+([^·]+?)(?=\s*·\s*Recall)", backtest_hint)
-    recall = re.search(r"Recall\s+(.+)$", backtest_hint)
-    assert precision is not None
-    assert recall is not None
-    _assert_percent_token(precision.group(1), first_country["overall_precision"])
-    _assert_percent_token(recall.group(1), first_country["overall_recall"])
-
-    assert data["ki_schulden"]["weight_display_de"] in hints["ki-schulden"]
-    assert "nicht verfügbar" in hints["ki-schulden"]
-
+    assert data["ki_schulden"]["weight_display_de"] in html
     assert hints["methodik"]
     assert "Gewichte" in hints["methodik"]
 
@@ -544,7 +505,7 @@ def test_tc_3_10_top_level_sections_are_details_with_open_flags_and_summaries(
     ):
         assert header in html
 
-    assert data["schema"] == 1
+    assert data["schema"] == 2
     assert set(data) == TOP_LEVEL_KEYS
 
 
@@ -560,6 +521,7 @@ def test_tc_3_10_datenbasis_hint_reflects_synthetic_gap_count(
     tmp_path: Path,
     gap_count: int,
     expected_hint: str,
+    summary_parts: Callable[[str, str], tuple[str, str]],
 ) -> None:
     cache_dir = _seed_full_cache(tmp_path)
     gaps = tuple(
@@ -575,7 +537,7 @@ def test_tc_3_10_datenbasis_hint_reflects_synthetic_gap_count(
 
     render.render_dashboard(cache_dir, AS_OF, site_dir, mode="keyless", gaps=gaps)
     html = (site_dir / "dashboard.html").read_text(encoding="utf-8")
-    _, hint = _summary_parts(html, "datenbasis")
+    _, hint = summary_parts(html, "datenbasis")
 
     assert hint == expected_hint
     for gap in gaps:
@@ -583,7 +545,9 @@ def test_tc_3_10_datenbasis_hint_reflects_synthetic_gap_count(
 
 
 def test_tc_3_10_methodik_hint_follows_patched_indicator_weights(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    summary_parts: Callable[[str, str], tuple[str, str]],
 ) -> None:
     cache_dir = _seed_full_cache(tmp_path)
     patched_specs = tuple(
@@ -595,7 +559,7 @@ def test_tc_3_10_methodik_hint_follows_patched_indicator_weights(
     site_dir = tmp_path / "site"
     render.render_dashboard(cache_dir, AS_OF, site_dir, mode="keyless")
     html = (site_dir / "dashboard.html").read_text(encoding="utf-8")
-    _, hint = _summary_parts(html, "methodik")
+    _, hint = summary_parts(html, "methodik")
 
     assert "0,25" in hint
     assert "0,20" not in hint

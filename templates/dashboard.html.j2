@@ -84,7 +84,7 @@
     .spark-tip { min-height: 1em; font-size: 0.78rem; }
     .board-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 0.75rem; margin: 0.75rem 0; }
     .board-card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 0.75rem 0.9rem; }
-    .board-card h3 { margin-top: 0; }
+    .board-card h3, .board-card h4 { margin-top: 0; }
     .tile { border-top: 1px solid var(--line); padding-top: 0.4rem; margin-top: 0.4rem; }
     .tile-value { font-weight: 700; font-size: 1.02rem; }
     .tile-meta { color: var(--muted); font-size: 0.8rem; }
@@ -104,32 +104,66 @@
       Lauf vom <time datetime="{{ as_of }}">{{ as_of }}</time> · Datenmodus: <span id="modus">{{ mode }}</span> · Datenstände je Indikator in der Tabelle
     </p>
     <nav>
-      <a href="#kreditblase">Kreditblase</a>
-      <a href="#laender">Gefahrenstatus</a>
-      <a href="#backtest">Backtest</a>
-      <a href="#falsifikation">Falsifikationsbericht</a>
-      <a href="#datenbasis">Datenbasis</a>
-      <a href="#ki-schulden">KI-Schulden</a>
-      <a href="#methodik">Methodik</a>
+      {% for chapter_key in board_text.CHAPTER_KEYS %}
+      <a href="#{{ chapter_key }}">{{ board_text.CHAPTER_NAV_LABELS_DE[chapter_key] }}</a>
+      {% endfor %}
     </nav>
     <noscript><p class="card">Dieses Dashboard lädt seine Daten clientseitig; bitte JavaScript aktivieren.</p></noscript>
   </header>
   <main>
-    {% if bubble_board %}
-    <details id="kreditblase" open>
-      <summary><h2>{{ bubble_board.title_de }}</h2></summary>
+    <details id="kapitel-1" open>
+      <summary><h2>{{ board_text.CHAPTER_TITLES_DE["kapitel-1"] }}</h2></summary>
+      <div class="card">
+        <p><strong>Schuldenumverteilungs-These:</strong> „{{ board_text.UMBRELLA_THESIS_STATEMENT_DE }}"</p>
+      </div>
+      <h3>Die drei Thesen</h3>
+      <ol>
+        {% for thesis_key in board_text.THESIS_KEYS %}
+        <li><strong>{{ board_text.THESIS_LABELS_DE[thesis_key] }}:</strong> „{{ board_text.THESIS_STATEMENTS_DE[thesis_key] }}"</li>
+        {% endfor %}
+      </ol>
+      <p class="muted">{{ board_text.THESES_READING_GUIDE_DE }}</p>
+    </details>
+
+    <details id="kapitel-2">
+      <summary><h2>{{ board_text.CHAPTER_TITLES_DE["kapitel-2"] }}</h2> <span class="muted">{{ hints["kapitel-2"] }}</span></summary>
+      <h3>{{ board_text.METHODIK_ASSIGNMENT_TITLE_DE }}</h3>
+      {% for block in thesis_assignments.theses %}
+      <div class="card">
+        <h4>{{ block.label_de }} — „{{ block.statement_de }}"</h4>
+        <ul>
+          {% for row in block.basis %}
+          <li><strong>{{ row.title_de }}</strong> <span class="muted">{{ row.role_de }}{% if row.note_de %}: {{ row.note_de }}{% endif %}</span></li>
+          {% endfor %}
+          {% for row in block.observation %}
+          <li><strong>{{ row.title_de }}</strong> <span class="muted">{{ row.role_de }}{% if row.note_de %}: {{ row.note_de }}{% endif %}</span></li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endfor %}
+      <div class="card">
+        <h4>{{ board_text.THESIS_ROLE_CROSS_CUTTING_DE }}</h4>
+        <ul>
+          {% for row in thesis_assignments.cross_cutting %}
+          <li><strong>{{ row.title_de }}</strong> <span class="muted">{{ row.role_de }}{% if row.note_de %}: {{ row.note_de }}{% endif %}</span></li>
+          {% endfor %}
+        </ul>
+      </div>
+
+      {% if bubble_board %}
+      <h3>{{ bubble_board.title_de }}</h3>
       <div class="card">
         <p><strong>{{ bubble_board.summary_title_de }}:</strong> {{ bubble_board.summary_de }}</p>
         <p class="muted">{{ bubble_board.note_de }}</p>
       </div>
-      <h3>{{ bubble_board.claims_title_de }}</h3>
+      <h4>{{ bubble_board.claims_title_de }}</h4>
       <table class="claims-table">
-        <thead><tr><th>Teilbehauptung</th><th>Befund</th><th>Evidenz</th></tr></thead>
+        <thead><tr><th>{{ bubble_board.claims_column_de }}</th><th>Befund</th><th>Evidenz</th></tr></thead>
         <tbody>
           {% for claim in bubble_board.claims %}
           <tr>
-            <td><strong>{{ claim.title_de }}</strong></td>
-            <td><span class="badge {% if claim.status_de in ['Signal', 'Ereignis'] %}red{% elif claim.status_de == board_text.BUBBLE_BOARD_NO_DATA_DE %}unknown{% else %}green{% endif %}">{{ claim.status_de }}</span></td>
+            <td><span class="muted">{{ claim.thesis_de }}</span><br><strong>{{ claim.title_de }}</strong></td>
+            <td><span class="badge {{ claim.badge_class }}">{{ claim.status_de }}</span></td>
             <td class="muted">{{ claim.detail_de }}</td>
           </tr>
           {% endfor %}
@@ -138,7 +172,7 @@
       <div class="board-grid">
         {% for layer in bubble_board.layers %}
         <div class="board-card">
-          <h3>{{ layer.title_de }}</h3>
+          <h4>{{ layer.title_de }}</h4>
           <p class="muted">{{ layer.note_de }}</p>
           {% for item in layer["items"] %}
           <div class="tile">
@@ -153,38 +187,19 @@
         </div>
         {% endfor %}
       </div>
-      <h3>{{ bubble_board.bank_context.title_de }}</h3>
+      <h4>{{ bubble_board.bank_context.title_de }}</h4>
       <ul>
         {% for row in bubble_board.bank_context.rows %}
         <li><strong>{{ row.title_de }}:</strong> {{ row.value_de }}</li>
         {% endfor %}
       </ul>
-    </details>
-    {% endif %}
+      {% endif %}
 
-    <details id="laender" open>
-      <summary><h2>Gefahrenstatus USA</h2></summary>
+      <h3>Gefahrenstatus USA</h3>
       <p id="ladehinweis" class="muted">Daten werden geladen …</p>
       <div id="laender-inhalt"></div>
-    </details>
 
-    <details id="backtest">
-      <summary><h2>Backtest</h2> <span class="muted">{{ hints.backtest }}</span></summary>
-      <div id="backtest-inhalt"></div>
-    </details>
-
-    <details id="falsifikation">
-      <summary><h2>Falsifikationsbericht</h2> <span class="muted">{{ hints.falsifikation }}</span></summary>
-      <div id="falsifikation-inhalt"></div>
-    </details>
-
-    <details id="datenbasis">
-      <summary><h2>Datenbasis und Lücken</h2> <span class="muted">{{ hints.datenbasis }}</span></summary>
-      <div id="datenbasis-inhalt"></div>
-    </details>
-
-    <details id="ki-schulden">
-      <summary><h2>{{ ki_schulden.title_de }}</h2> <span class="muted">{{ hints["ki-schulden"] }}</span></summary>
+      <h3>{{ ki_schulden.title_de }}</h3>
       <p class="muted">{{ ki_schulden.curated_label_de }} · Gewicht {{ ki_schulden.weight_display_de }} · {{ ki_schulden.demarcation_note_de }}</p>
       <ul class="muted">
         {% for note in ki_schulden.notes %}
@@ -352,8 +367,76 @@
       {% endif %}
     </details>
 
+    <details id="kapitel-3">
+      <summary><h2>{{ board_text.CHAPTER_TITLES_DE["kapitel-3"] }}</h2> <span class="muted">{{ hints["kapitel-3"] }}</span></summary>
+      <div id="backtest-inhalt"></div>
+      <h3>Falsifikationsbericht</h3>
+      <div id="falsifikation-inhalt"></div>
+    </details>
+
+    {% set chapter_theses = [("kapitel-4", "these_1"), ("kapitel-5", "these_2"), ("kapitel-6", "these_3")] %}
+    {% for chapter_key, thesis_key in chapter_theses %}
+    <details id="{{ chapter_key }}">
+      <summary><h2>{{ board_text.CHAPTER_TITLES_DE[chapter_key] }}</h2> <span class="muted">{{ hints[chapter_key] }}</span></summary>
+      {% if theses and thesis_key in theses %}
+      {% set thesis = theses[thesis_key] %}
+      <p class="muted">{{ board_text.THESIS_COUNTRY_LABEL_DE }}: {{ theses.country }}</p>
+      <div class="card">
+        <p><strong>„{{ thesis.statement_de }}"</strong></p>
+        <p><span class="badge {{ thesis.badge_class }}">{{ thesis.verdict_de }}</span></p>
+        <p>{{ thesis.basis_de }}</p>
+        {% if thesis.missing_note_de %}<p class="muted">{{ thesis.missing_note_de }}</p>{% endif %}
+      </div>
+      <h3>Belegzeilen</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>{% if thesis_key == "these_3" %}Krise{% else %}Beleg{% endif %}</th>
+            <th>{% if thesis_key == "these_3" %}Crash-Fenster{% else %}Wert{% endif %}</th>
+            <th>{% if thesis_key == "these_3" %}Befund{% else %}Signal{% endif %}</th>
+            <th>{% if thesis_key == "these_3" %}Hinweis{% else %}Schwellenabstand{% endif %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in thesis.evidence %}
+          <tr>
+            <td>{{ row.title_de }}{% if row.role_de %} <span class="muted">{{ row.role_de }}</span>{% endif %}</td>
+            <td>{{ row.value_display_de }}</td>
+            <td>{{ row.signal_de }}</td>
+            <td class="muted">{{ row.threshold_distance_de }}{% if row.note_de and row.note_de != row.threshold_distance_de %} · {{ row.note_de }}{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% if thesis.context %}
+      <h3>Kontext (Beobachtung, kein Urteil)</h3>
+      <table>
+        <thead><tr><th>Beobachtung</th><th>Wert</th><th>Status</th><th>Hinweis</th></tr></thead>
+        <tbody>
+          {% for row in thesis.context %}
+          <tr{% if not row.available %} class="missing"{% endif %}>
+            <td>{{ row.title_de }} <span class="muted">{{ row.role_de }}</span></td>
+            <td>{{ row.value_display_de }}</td>
+            <td>{{ row.signal_de }}</td>
+            <td class="muted">{{ row.threshold_distance_de }}{% if row.note_de %} · {{ row.note_de }}{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% endif %}
+      <p class="muted"><strong>Regel:</strong> {{ thesis.rule_de }}</p>
+      <p class="muted">{{ thesis.note_de }}</p>
+      {% endif %}
+    </details>
+    {% endfor %}
+
+    <details id="datenbasis">
+      <summary><h2>{{ board_text.CHAPTER_TITLES_DE["datenbasis"] }}</h2> <span class="muted">{{ hints.datenbasis }}</span></summary>
+      <div id="datenbasis-inhalt"></div>
+    </details>
+
     <details id="methodik">
-      <summary><h2>Methodik</h2> <span class="muted">{{ hints.methodik }}</span></summary>
+      <summary><h2>{{ board_text.CHAPTER_TITLES_DE["methodik"] }}</h2> <span class="muted">{{ hints.methodik }}</span></summary>
       <p>
         Der Schuldendruck-Index (SDI) fasst die Schulden-/Kreditindikatoren thesenfest zusammen;
         die Gewichte sind dokumentiert und werden nie am Backtest kalibriert. Die
@@ -416,6 +499,38 @@
           {% endfor %}
         </tbody>
       </table>
+
+      <h3>{{ board_text.METHODIK_ASSIGNMENT_TITLE_DE }}</h3>
+      {% for block in thesis_assignments.theses %}
+      <div class="card">
+        <h4>{{ block.label_de }} — „{{ block.statement_de }}"</h4>
+        <ul>
+          {% for row in block.basis %}
+          <li><strong>{{ row.title_de }}</strong> <span class="muted">{{ row.role_de }}{% if row.note_de %}: {{ row.note_de }}{% endif %}</span></li>
+          {% endfor %}
+          {% for row in block.observation %}
+          <li><strong>{{ row.title_de }}</strong> <span class="muted">{{ row.role_de }}{% if row.note_de %}: {{ row.note_de }}{% endif %}</span></li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endfor %}
+      <div class="card">
+        <h4>{{ board_text.THESIS_ROLE_CROSS_CUTTING_DE }}</h4>
+        <ul>
+          {% for row in thesis_assignments.cross_cutting %}
+          <li><strong>{{ row.title_de }}</strong> <span class="muted">{{ row.role_de }}{% if row.note_de %}: {{ row.note_de }}{% endif %}</span></li>
+          {% endfor %}
+        </ul>
+      </div>
+
+      <h3>{{ board_text.METHODIK_RULES_TITLE_DE }}</h3>
+      {% for rule in thesis_assignments.rules %}
+      <div class="card">
+        <h4>{{ rule.label_de }} — „{{ rule.statement_de }}"</h4>
+        <p>{{ rule.rule_de }}</p>
+        <p class="muted">{{ rule.note_de }}</p>
+      </div>
+      {% endfor %}
 
       <h3>Limitationen</h3>
       <ul>
@@ -481,6 +596,8 @@
       var CHART_PAD = 3;
       var STAGE_BOUNDS = {{ methodik.stage_bounds|tojson }};
       var COMPOSITE_THRESHOLD = Number("{{ methodik.composite_threshold }}".replace(",", "."));
+      var INDICATOR_RATINGS_NOTE = "{{ board_text.BACKTEST_KI_REFERENCE_DE }}";
+      var NO_SIGNAL_ROW = "{{ board_text.BACKTEST_NO_SIGNAL_ROW_DE }}";
       var SPARK_SERIES = [];
 
       function stageLegend() {
@@ -804,6 +921,31 @@
         return html + "</tbody></table>";
       }
 
+      function indicatorRatingsTable(countryBacktest) {
+        var ratings = countryBacktest.indicator_ratings || [];
+        if (!ratings.length) { return ""; }
+        var title = countryBacktest.indicator_ratings_title_de || "Bewertung je Indikator";
+        var html = "<h3>" + esc(title) + "</h3>" +
+          "<table><thead><tr><th>Indikator</th><th>Art / Bewertung</th><th>Precision</th><th>Recall</th><th>Treffer</th><th>Fehlalarme</th><th>Auslassungen</th><th>Prüfbare Krisen</th></tr></thead><tbody>";
+        ratings.forEach(function (row) {
+          if (row.kind === "beobachtung") {
+            html += "<tr><td>" + esc(row.title_de) + '</td><td colspan="7">' +
+              esc(row.marker_de || NO_SIGNAL_ROW) + "</td></tr>";
+          } else {
+            html += "<tr><td>" + esc(row.title_de) + "</td><td>Signalreihe</td>" +
+              "<td>" + percent(row.precision) + "</td>" +
+              "<td>" + percent(row.recall) + "</td>" +
+              "<td>" + (row.hits ? row.hits.length : 0) + "</td>" +
+              "<td>" + (row.false_alarms ? row.false_alarms.length : 0) + "</td>" +
+              "<td>" + (row.omissions && row.omissions.length ? row.omissions.map(esc).join(", ") : "–") + "</td>" +
+              "<td>" + (row.checkable_crises ? row.checkable_crises.length : 0) + "</td></tr>";
+          }
+        });
+        html += "</tbody></table>";
+        html += '<p class="muted">' + esc(countryBacktest.indicator_ratings_note_de || INDICATOR_RATINGS_NOTE) + "</p>";
+        return html;
+      }
+
       function backtestSection(data) {
         var backtest = data.backtest;
         var html = "<h3>Crash-Fenster je Referenzkrise</h3>" + crisisTable(backtest.crises);
@@ -812,8 +954,9 @@
             "<p>Gesamt: Precision " + percent(countryBacktest.overall_precision) +
             " · Recall " + percent(countryBacktest.overall_recall) + "</p>" +
             metricsTable(countryBacktest) +
+            indicatorRatingsTable(countryBacktest) +
             '<p class="muted">Einzelne Fehlalarme, Auslassungen und nicht prüfbare Krisen stehen im ' +
-            '<a href="#falsifikation">Falsifikationsbericht</a>.</p>';
+            "Falsifikationsbericht weiter unten in diesem Kapitel.</p>";
         });
         return html;
       }

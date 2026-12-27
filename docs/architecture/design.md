@@ -11,6 +11,11 @@ ist ein **eigenes Repo**, kein zweites Dashboard in market-signals (Nutzerentsch
 Nachtrag 2026-12-16 (Issue #8, OQ-010-Antwort): FR-020 (KI-Schulden) und FR-021 (Bankaktien
 beobachten) — Entscheidungen D-16/D-17; alle neuen Quellen am 2026-12-16 live verifiziert (§ 3).
 
+Nachtrag 2026-12-27 (Anforderungsänderung, Nutzerentscheidung): Kapitelstruktur und drei Thesen
+(FR-025–FR-027; FR-018/FR-024 angepasst) — Entscheidungen D-20–D-26 in § 13; D-19 (Öffnungszustände,
+Sektionsliste) und § 7a (Layout-Pin) dort ersetzt, D-18/§ 5/§ 6 ergänzt. Bestehendes Material wird
+recycelt — keine neuen Quellen (C-001), keine neuen Schwellen (OQ-003/OQ-004).
+
 **Namens-Festlegungen (Vorschlag, vom Nutzer überschreibbar):** Repo
 `bobcat7849/bubble-crash-dashboard`, Pages <https://bobcat7849.github.io/bubble-crash-dashboard/>,
 Composite-Indikator **Schuldendruck-Index (SDI)** — benennt genau, was die Gewichte kodieren
@@ -279,7 +284,9 @@ Kunde ich nie: der Cache wird nie committet; veröffentlicht werden nur `dashboa
   Lücke bleibt „nicht verfügbar" (FR-004). `IndicatorSpec` trägt dafür `unit_de`,
   `value_decimals` und `has_signal_threshold`. Perzentile erscheinen erst ab 24 Monatswerten,
   sonst „zu kurze Historie"; nicht verfügbare KI-Größen fasst eine gemeinsame Lückenbox mit
-  Ursache (z. B. HTTP 403) und einer Firmenliste zusammen.
+  Ursache (z. B. HTTP 403) und einer Firmenliste zusammen. (Ergänzt 2026-12-27: das Board liegt
+  in Kapitel 2 — D-20; die Claims-Tabelle heißt nach D-23 „Übersicht der Lage zu den drei
+  Thesen" — § 13.)
 - **D-19 Dashboard-Sektionen einklappbar (FR-018):** Alle Top-Level-Sektionen sind native
   `<details>`-Elemente; bei Load offen nur Kreditblasen-Board und Gefahrenstatus USA,
   Backtest, Falsifikationsbericht, Datenbasis und Lücken, KI-Schulden und Methodik
@@ -289,8 +296,13 @@ Kunde ich nie: der Cache wird nie committet; veröffentlicht werden nur `dashboa
   D-15); die Sektions-ids wandern auf das `<details>`-Element (Anker, kein
   Fragment-Öffnen-JS — Safari-unabhängig), kein neues JavaScript. Trade-offs: ein
   Zusatzklick nach Ankersprung; Druckausgabe zeigt eingeklappte Sektionen nur als
-  Summary-Zeile.
+  Summary-Zeile. (Ersetzt 2026-12-27 in Öffnungszuständen und Sektionsliste durch D-20,
+  § 13: offen ist nur noch Kapitel 1; das Summary-Muster und die ids auf den
+  `<details>`-Elementen bleiben.)
 ## 5. SDI: Gewichte, Schwellen, Alarmlogik (FR-012, FR-017; OQ-003/004-Antworten)
+
+(Ergänzt 2026-12-27: Zuordnung der Indikatoren zu den drei Thesen nach D-21, § 13 — Gewichte
+und Schwellen bleiben unverändert, keine Kalibrierung (OQ-003/OQ-004).)
 
 **Gewichte (thesenfest, dokumentiert, nie kalibriert):**
 
@@ -343,6 +355,9 @@ Signalreihe in den Backtest — Schein-Auslassungen wären unehrlich (D-17).
 
 ## 6. Backtest-Design (FR-013–FR-016; OQ-002-Antwort)
 
+(Ergänzt 2026-12-27: Anzeige der Bewertung je Indikator inkl. Beobachtungs-Kennzeichnung nach
+D-24, § 13 — die Engine-Mechanik bleibt unverändert.)
+
 1. **Fenster je Referenzkrise (D-06):** aus Tageskursen des Referenzindex abgeleitet, mit dem
    config-Anker abgeglichen; Abweichung/Nicht-Qualifikation wird gemeldet, nie still korrigiert.
 2. **Raster & Lag:** monatliches Raster je Land; Indikatorwerte nur aus Beobachtungen, deren
@@ -380,6 +395,10 @@ Live-Verifikation nach dem ersten Push folgt der Checkliste „Erster Deploy" im
 Snapshot-Commit vor und meldet den ausstehenden Push (Fleet-Politik, C-008).
 
 ## 7a. Dashboard-Sektionen (FR-018, FR-020, FR-021)
+
+(Ersetzt 2026-12-27 als Layout-Pin durch die Kapitelstruktur D-20/D-25, § 13; die inhaltlichen
+Regeln — Bankindex-Zeile in der USA-Tabelle, KI-Sektion, top-level `ki_schulden`-Objekt,
+Seitengewicht-Pin — gelten unverändert weiter.)
 
 - **USA-Tabelle:** eine Zeile je Indikator wie bisher, ergänzt um die Zeile Bankindex
   (`^BKX`; Familie Beobachtung, Gewicht 0, „—" statt Schwelle, Wert + Datenstand + Quelle,
@@ -496,10 +515,16 @@ Dashboard-Sektion umgesetzt (Body-Dateien zur Issue-Anlage; [#8.3] blockiert von
 | FR-015 Precision/Recall | § 6.6 |
 | FR-016 Falsifikationsbericht | § 6.7 |
 | FR-017 Gefahrenstatus | § 5 Alarmlogik |
-| FR-018 Dashboard | D-14, Ticket 5, § 7a |
+| FR-018 Dashboard | D-14, D-20, D-25 (ersetzen die D-19-Öffnungszustände und § 7a als Layout-Pin), Ticket 5 |
 | FR-019 Deploy | D-12, § 7 |
 | FR-020 KI-Schulden | D-16, § 3, § 7a |
 | FR-021 Bankaktien beobachten | D-17, § 5, § 7a |
+| FR-022 Staatszinslast beobachten | D-18, § 5 |
+| FR-023 Kreditstress beobachten | D-18, § 5 |
+| FR-024 Kreditblasen-Board | D-18 (ergänzt durch D-23), D-23 |
+| FR-025 Kapitelstruktur | D-20, D-21, D-25 |
+| FR-026 Thesen (Kapitel 1) | D-21 |
+| FR-027 Thesen-Bewertung | D-22, D-24, D-25 |
 | NFR-001–NFR-006 | D-15; § 2 Budget; § 9 Canary; § 7; D-12/D-03 |
 | C-001–C-008 | D-02 (C-001, Re-Pin 2026-12-13), D-16 (C-001, SEC-Neuaufnahme 2026-12-16); § 3/D-07 (C-002); § 3/§ 6 (C-003); D-10/§ 3 (C-004); D-05 (C-005); § 6.7 (C-006); § 3 (C-007); D-12/§ 7 (C-008) |
 
@@ -539,3 +564,251 @@ Dashboard-Sektion umgesetzt (Body-Dateien zur Issue-Anlage; [#8.3] blockiert von
   Operator-Verantwortung; die Sektion weist „manuell kuratiert" aus; ungültige Einträge werden
   gemeldet, nicht gerettet. NVDA-Beobachtung: Nvidias 2026er-Emissionen (~+25 Mrd. USD im
   Quartal bis 2026-07-26) gehören in die Dealliste, nicht in den Korb (D-16-Review-Trigger).
+- **Urteilsbasis These 3 (D-22):** „Einmal platzt die Blase" ist eine Zukunftsbehauptung;
+  Ist-Werte können sie nicht urteilen (FR-011: Yield nie allein). Das Urteil stützt sich auf
+  den historischen Beleg aus den Werten der Referenzindizes (Crash-Fenster-Bilanz) und trägt
+  den Zusatz „historisch belegt"; „widerlegt" ist über das fixe Krisensample strukturell nicht
+  erreichbar — beides wird ausgewiesen, nichts geschönt.
+- **Zwei Urteilsvokabulare (D-22):** der Backtest-Gesamtsatz behält „nicht bewertbar" (FR-016),
+  die Thesen-Bewertung verwendet „nicht beurteilbar" (FR-027-Wortlaut) — bewusst nicht
+  vereinheitlicht; eine Umbenennung wäre eine Anforderungsänderung.
+- **Test-Churn der Struktur-Pins (D-26):** TC-3.10/TC-3.4 und die Board-Tests
+  (tests/test_bubble_board.py) brechen erwartbar (Sektions-ids, `<details>`-Zahl,
+  hints-Schlüssel, Claims-Titel, `TOP_LEVEL_KEYS`, `schema`-Version); die
+  Verhaltens-Pins (byte-identisch, Artifact-Inhalt, Seitengewicht, Determinismus) bleiben
+  unberührt.
+
+## 13. Nachtrag 2026-12-27: Kapitelstruktur und Thesen-Bewertung (FR-025–FR-027)
+
+Anforderungsänderung vom 2026-12-27 (Nutzerentscheidung): drei Thesen (FR-026), Kapitelverlauf
+(FR-025), Bewertung der Thesen aus Indikatorwerten (FR-027); FR-018 (Öffnungszustände) und
+FR-024 (Claims-Übersicht) angepasst. Prinzip: bestehendes Material wird recycelt — keine neuen
+Quellen (C-001), keine neuen Schwellen (OQ-003/OQ-004), keine Backtest-Kalibrierung, keine
+stillen Schätzungen; „nicht verfügbar" bleibt sichtbar (FR-004). Jede Anzeige (Tabelle,
+Diagramm, Liste) bleibt genau einmal vorhanden; kompakte Zuordnungs- und Belegzeilen (Titel +
+Rolle, bei Urteilen Titel + Wert) sind keine zweite Anzeige, und Summary-Zeilen wiederholen
+bewusst einen Satz aus dem Kapitelinhalt (D-19-Muster — ihr Zweck). Engine-Mechanik (§ 5,
+§ 6) und Fetcher bleiben unberührt.
+
+- **D-20 Kapitelstruktur (FR-025, FR-018; ersetzt D-19 in Öffnungszuständen und
+  Sektionsliste, ersetzt § 7a als Layout-Pin):** Acht Top-Level-`<details>` in fester
+  Reihenfolge; ids und Titel aus config (`CHAPTER_KEYS`, `CHAPTER_TITLES_DE`); bei Load offen
+  nur Kapitel 1 (`open`), alle weiteren eingeklappt, jede eingeklappte Sektion trägt die
+  informative Summary-Zeile nach dem D-19-Muster (ids bleiben auf den `<details>`-Elementen,
+  kein Fragment-Öffnen-JS); keine verschachtelten `<details>` innerhalb der Kapitel.
+
+| id | Titel | Load | Inhalt (recycelt) | Summary-Zeile |
+|---|---|---|---|---|
+| kapitel-1 | Kapitel 1: Die Thesen | offen | Schuldenumverteilungs-These (Vision) wörtlich (`UMBRELLA_THESIS_STATEMENT_DE`), die drei Thesen wörtlich (FR-026, `THESIS_STATEMENTS_DE`) und eine Lesehilfe zu Kapitel 2–6 (`THESES_READING_GUIDE_DE`); statisch aus config | — |
+| kapitel-2 | Kapitel 2: Indikatoren für die Thesen | zu | Zuordnungsblöcke je These (D-21) · Kreditblasen-Board: Lage-Satz, vier Lagen, „Übersicht der Lage zu den drei Thesen", Bankkontext (D-18/D-23) · „Gefahrenstatus USA": SDI-Karte, SDI-Verlauf, Indikatoren-Tabelle mit Sparklines, Krisenvergleich (bestehende JS-Sektion unverändert) · KI-Schulden-Sektion samt Lückenbox (bestehend) | Lage-Satz des Boards |
+| kapitel-3 | Kapitel 3: Backtesting der Indikatoren und Bewertung | zu | Crash-Fenster-Tabelle, Kennzahlen je Signalreihe inkl. Composite (bestehend) · Bewertungszeile je Indikator (D-24) · Falsifikationsbericht: Fehlalarme, Auslassungen, nicht prüfbare Krisen, Limitationen, ungeschönter Gesamtsatz (bestehend) | Falsifikations-Gesamtsatz (FR-016 bleibt ohne Klick sichtbar — D-19-Regel übernommen) |
+| kapitel-4 | Kapitel 4: Bewertung von These 1 — „Es gibt eine Kreditblase." | zu | Urteil + Belegzeilen (D-22) | Urteilssatz These 1 |
+| kapitel-5 | Kapitel 5: Bewertung von These 2 — „Schulden werden umverteilt an die Banken." | zu | Urteil + Belegzeilen (D-22) | Urteilssatz These 2 |
+| kapitel-6 | Kapitel 6: Bewertung von These 3 — „Einmal platzt die Blase." | zu | Urteil + Belegzeilen (D-22) | Urteilssatz These 3 |
+| datenbasis | Datenbasis und Lücken | zu | unverändert | unverändert (Lückenzahl) |
+| methodik | Methodik | zu | unverändert, ergänzt um Zuordnungs- und Regeltexte aus config (D-21/D-22) | unverändert |
+
+  Migration der bestehenden Sektionen: `kreditblase` + `laender` + `ki-schulden` → Kapitel 2
+  (h3-Blöcke in der Reihenfolge Board → Gefahrenstatus USA → KI-Schulden);
+  `backtest` + `falsifikation` → Kapitel 3; `datenbasis`/`methodik` bleiben (Anhang). Die
+  JS-Container-ids (`laender-inhalt`, `backtest-inhalt`, `falsifikation-inhalt`,
+  `datenbasis-inhalt`) bleiben — nur die umgebenden `<details>` und Anker ändern sich. Die
+  Navigation listet Kapitel 1–6, Datenbasis und Methodik (Labels aus config); die alten Anker
+  (`#kreditblase`, `#laender`, `#backtest`, `#falsifikation`, `#ki-schulden`) entfallen, der
+  bisherige Falsifikations-Link aus dem Backtest wird zum Textverweis innerhalb von Kapitel 3.
+  Trade-off: Anker-URLs ändern sich einmalig; Single-File, kein CDN, byteidentische
+  `index.html`-Kopie und der feedback.js-Ausnahme-Pin (TC-3.3) bleiben unberührt.
+
+- **D-21 Thesen und Zuordnung Indikator → These (FR-026, FR-025):** Die drei Thesen stehen
+  wörtlich als config-Konstanten (`THESIS_STATEMENTS_DE`, keys `these_1`…`these_3`, feste
+  Reihenfolge). Die Zuordnung ist zentraler config-Bestand — `THESIS_THRESHOLDED_INDICATORS`
+  (Urteilsbasis je These), `THESIS_OBSERVATION_INDICATORS` (Beobachtungs-Kontext je These),
+  `THESIS_CROSS_CUTTING_INDICATORS` (thesenübergreifend) — nicht im Template verstreut.
+  Zuordnung ist Design, keine Kalibrierung: nur bestehende dokumentierte Schwellen (§ 5) und
+  Rollen (D-10/D-16/D-17/D-18) werden benannt, keine Schwelle erfunden; Mehrfachzuordnung ist
+  erlaubt. Die thesenfesten SDI-Gewichte (D-08) bleiben unverändert.
+
+| Indikator (config-Key) | Rolle / dokumentierte Schwelle | These(n) |
+|---|---|---|
+| credit_gap | Schulden/Kredit; > 10 pp (§ 5) | 1 |
+| household_debt | Schulden/Kredit; 3-J > 10 pp / 5-J > 15 pp (§ 5) | 1 |
+| corporate_debt | Schulden/Kredit; 3-J > 10 pp / 5-J > 15 pp (§ 5) | 1 |
+| margin_debt | Schulden/Kredit; > 2,0 % (§ 5) — Blasentreibstoff und zugleich Last | 1 und 2 |
+| debt_service | Schulden/Kredit; > 14 % (§ 5) — Last, die Ausfälle auslöst | 2 |
+| bank_failures | Beobachtung mit D-10-Kennzahl (> 10/Jahr = „Umverteilung im Gang") | 2 |
+| bank_index | Beobachtung ohne Schwelle (D-17) | 2 (Kontext) |
+| credit_card_delinquency, business_delinquency, baa_spread | Beobachtung ohne Schwelle (D-18) | 2 (Kontext) |
+| KI-OAS-Spreads (3 Serien, angezeigt in der KI-Sektion) | Beobachtung ohne Schwelle (D-16) | 2 (Kontext) |
+| KI-Größen (Finanzierungslücke, Nettoverschuldung, Emissionen) + Dealliste | Beobachtungsgruppe ohne Schwelle (D-16) | 1 (Kontext) |
+| yield_curve | Bestätigung; ≤ 0 pp (§ 5, FR-011) | 3 (nur bestätigender Kontext, nie Urteilsbasis) |
+| gov_interest (Staatszinslast) | Beobachtung ohne Schwelle (D-18) | thesenübergreifend/Anhang |
+| SDI/Gefahrenstatus | thesenfest gewichtet (D-08, § 5) | thesenübergreifend |
+
+  Kapitel 2 rendert je These einen Zuordnungsblock aus genau diesen Konstanten (Titel, Rolle,
+  Schwellen- bzw. Beobachtungsvermerk — ohne Werte; die Werte stehen einmal im Board und in der
+  Tabelle desselben Kapitels) und die thesenübergreifenden Größen (Staatszinslast, SDI) als
+  eigene Gruppe. Die Methodik-Sektion rendert die Regeltexte aus denselben Konstanten
+  (D-14-Muster: config-Patch ändert die Seite).
+
+- **D-22 Thesen-Bewertung, deterministisch (FR-027; FR-004, FR-016):** Neues reines Modul
+  `core/theses.py` — Eingabe: die aktuellen `IndicatorReading`s eines Landes (aus
+  `composite.build_report`) plus die Crash-Fenster-Qualifikationen als schlichte Datensätze
+  (`generators/render.py` adaptiert `backtest.CrashWindow` dorthin; `core` importiert nie
+  `engines` — Schicht-Contract § 8). Ausgabe je These: Urteil, Urteils- und Belegzeilen (Titel,
+  Wert, Signalstatus, Schwellenabstand — alles bestehende Felder), namentliche Liste der
+  „nicht verfügbaren" Indikatoren (FR-004, mit Verweis auf „Datenbasis und Lücken"),
+  Regeltext aus config. Reine Funktion von (Cache, Stichtag) — NFR-003/D-15 unverändert.
+  Urteilsvokabular aus config (`VERDICT_GESTAERKT_DE`, `VERDICT_ABGESCHWAECHT_DE`,
+  `VERDICT_WIDERLEGT_DE`, `VERDICT_NICHT_BEURTEILBAR_DE` — FR-027-Wortlaut).
+
+  Urteilsregel für These 1 und 2 (Wiederverwendung der `_verdict`-Semantik aus
+  `engines/backtest.py`: nur die Extreme sind fest, jede Mischung schwächt ab):
+
+  - „gestärkt": alle zugeordneten Schwellen-Indikatoren sind verfügbar und alle signalisieren.
+  - „widerlegt": alle zugeordneten Schwellen-Indikatoren sind verfügbar und keines signalisiert.
+  - „abgeschwächt": jedes andere Muster mit mindestens einem verfügbaren Indikator — Mischung
+    aus Signal/kein Signal oder unvollständige Basis (mit oder ohne Signal).
+  - „nicht beurteilbar": kein zugeordneter Schwellen-Indikator verfügbar.
+
+  Basis These 1 = {credit_gap, household_debt, corporate_debt, margin_debt}; Basis These 2 =
+  {debt_service, margin_debt, bank_failures} — bank_failures über die dokumentierte D-10-
+  Kennzahl; es bleibt Gewicht 0 im SDI (die Thesen-Bewertung ist nicht der SDI). Jede
+  Urteilszeile nennt ihre Basis („X von Y Schwellen-Indikatoren verfügbar, Z signalisieren:
+  …"), fehlende Indikatoren namentlich; das Urteil gilt ausdrücklich zum heutigen Datenstand
+  (config-Notiz) — die These behauptet das Blasen-Ende, nicht jeden Tag. Bewusste Abweichung
+  von `_verdict` (dort löst recall 0 schon bei einer einzigen prüfbaren Krise „widerlegt"
+  aus): hier setzt „widerlegt" die vollständige Basis voraus, denn für eine Ist-Zustands-
+  behauptung ist fehlender Nachweis kein Nachweis des Fehlens — der Backtest löst dasselbe
+  Problem analog über „nicht prüfbare Krisen zählen nicht in den Recall" (D-11). Trade-off:
+  „gestärkt" und „widerlegt" werden seltener — gewollt, ehrliche Falsifikation (FR-016)
+  verlangt eindeutige Extreme.
+
+  These 3 „Einmal platzt die Blase." ist eine Zukunftsbehauptung: Ist-Werte der Schwellen-
+  Indikatoren können sie nicht urteilen, und die Yield Curve darf nie allein urteilen
+  (FR-011). Urteilsbasis ist deshalb ausdrücklich die Crash-Fenster-Bilanz aus Kapitel 3 —
+  abgeleitet aus den Werten der Referenzindex-Serien (`^GSPC`, `^IXIC`), also aus Werten
+  geladener Datenreihen, und damit im Sinn von FR-027 („aufgrund der Werte der Indikatoren")
+  die einzige urteilsfähige Basis:
+
+  - „gestärkt": alle aktiven Referenzkrisen qualifizieren als Crash-Fenster (D-06) — der
+    Urteilssatz trägt den Zusatz „historisch belegt"; die Zukunft bleibt ausdrücklich
+    außerhalb der Daten.
+  - „abgeschwächt": mindestens eine aktive Referenzkrise qualifiziert nicht (benannt).
+  - „nicht beurteilbar": keine qualifizierenden Kursdaten.
+  - „widerlegt": über das fixe Krisensample strukturell nicht erreichbar (eine Widerlegung
+    bräuchte eine beobachtete Blase, die nie platzte — im Sample nicht definiert); dieser
+    Umstand wird ausgewiesen, nicht verschwiegen. Exogene Schocks (2020/2022) zählen zum
+    Platzen-Befund und tragen ihren Zusatztext (D-06), belegen aber keinen Schuldenmechanismus.
+
+  QA-Pin 2026-12-27 — aktive Referenzkrise, Qualifikation, Grenzfall: „Aktive Referenzkrise"
+  ist exakt die Backtest-Krisenliste: `config.active_crises()` (das 2022-`optional_flag` folgt
+  dem D-06/OQ-007-Default, derzeit an) eingeschränkt auf Krisen mit `anchor_start ≤ Stichtag` —
+  dieselbe Eingrenzung, die `run_backtest` macht; Krisen nach dem Stichtag haben keine
+  Windowdaten und zählen nicht. „Qualifiziert" bestimmt allein das bestehende
+  `CrashWindow.qualifies` aus `derive_crash_window` (D-06) — keine zweite Qualifikationslogik.
+  Der Fenster-Datensatz für `core/theses.py` trägt `crisis_key`, `title_de`, `qualifies`,
+  `kursdaten` (Adapter: `peak_date` ist nicht None — genau dann hat die Engine Kurse im
+  Anker-Zeitraum) und `note_de`. Urteilsregeln deterministisch: Nenner N = aktive Krisen mit
+  Kursdaten. N = 0 — auch bei leerer aktiver Menge (Stichtag vor allen Ankern) — ergibt „nicht
+  beurteilbar", nie „gestärkt" aus 0/0 (Vacuum-Verbot). Alle N qualifizieren → „gestärkt", der
+  Urteilssatz trägt Zusatz `THESIS_3_HISTORICAL_SUFFIX_DE` („historisch belegt") und die
+  Zählung „N/N"; mindestens eine der N qualifiziert nicht → „abgeschwächt" (Krise benannt);
+  kursdatenlose Krisen zählen nicht in den Nenner und werden namentlich als Datenlücke
+  ausgewiesen (FR-004) — analog D-11 („nicht prüfbare Krisen zählen nicht in den Recall").
+
+  Kontext ohne Urteil in Kapitel 6: Yield-Inversion ja/nein (bestätigend) und SDI-Stufe, als
+  Verweis auf Kapitel 2/3. Der Backtest-Gesamtsatz behält sein Vokabular („nicht bewertbar",
+  FR-016); die Thesen-Bewertung folgt dem FR-027-Wortlaut („nicht beurteilbar") — keine stille
+  Vereinheitlichung.
+
+  QA-Pin 2026-12-27 — Land der Bewertung: top-level `theses` speist das erste (und derzeit
+  einzige) Land aus `config.COUNTRIES`, die USA — dasselbe Vorbild wie `bubble_board`
+  (D-18/D-25). Begründung: OQ-006 (nur USA) und C-004/D-10 (die Bankausfall-Kennzahl als
+  These-2-Basis ist US-only). Das Objekt trägt das Feld `country` (Wert `config.COUNTRIES[0]`),
+  und Kapitel 4–6 weisen das Bewertungsland in einer Zeile aus. Eine spätere
+  Mehr-Länder-Erweiterung (OQ-006-Gate „nur bei ausreichender Datenlage") wäre eine bewusste
+  Schema-Änderung hin zu je-Land-Bewertungen — kein stilles Umcoden des Felds.
+
+- **D-23 Board-Claims → „Übersicht der Lage zu den drei Thesen" (FR-024):**
+  `BUBBLE_BOARD_CLAIMS_TITLE_DE` wird umgepinnt auf „Übersicht der Lage zu den drei Thesen"
+  (Spaltenkopf „These / Lage" statt „Teilbehauptung"). Die drei bestehenden D-18-Zeilen —
+  „Schulden wachsen übermäßig", „Schulden nicht mehr bedienbar", „Banken gehen bankrott" —
+  bleiben mit Statuslogik und Detailzeilen unverändert; ihre erste Spalte zeigt zusätzlich das
+  These-Label aus config (Zeile 1 → These 1; Zeile 2 → These 2, Vorlauf; Zeile 3 → These 2,
+  Ereignis). Eine vierte Zeile ergänzt These 3 aus bestehenden Feldern — Titel aus der neuen
+  Konstante `BUBBLE_BOARD_CLAIM_BURST_DE` („Einmal platzt die Blase"): Status „historisch
+  belegt (N/N Crash-Fenster)" aus den Window-Qualifikationen (bzw. „keine Kursdaten"), Detail
+  nennt die Yield-Lage (bestätigend) und verweist auf Kapitel 3/6 — `_bubble_board` erhält
+  dafür die Windows als Eingabe. Lage-Satz, Lagen-Karten, Bankkontext, Perzentile und Notizen
+  bleiben unberührt; das Board bleibt reine Einordnung — die formalen Urteile stehen in
+  Kapitel 4–6.
+
+- **D-24 Kapitel 3: Bewertung je Indikator (FR-025 Kapitel 3; FR-016; D-17):** Je Indikator
+  eine Bewertungszeile: Signalreihen (inkl. bank_failures über die D-10-Kennzahl) mit
+  Episoden, Treffern, Fehlalarmen, Auslassungen, Precision/Recall und „nicht prüfbaren"
+  Krisen — alles bestehende Backtest-Felder; Beobachtungsindikatoren ohne Signalreihe als
+  Zeile mit dem config-Marker „keine Signalreihe (Beobachtung)"
+  (`BACKTEST_NO_SIGNAL_ROW_DE`) — ohne Auslassungen und Fehlalarme: keine Schein-Auslassungen
+  (D-17). `generators/render.py` baut die vereinte Liste deterministisch
+  (`backtest.countries[].indicator_ratings`: key, title_de, kind „signalreihe"/„beobachtung",
+  Metrikfelder bzw. Marker); das Client-JS rendert sie als eine Tabelle (bleibt dummy, D-15).
+  Backtest-Engine und bestehendes `signals`-Array bleiben unverändert.
+
+  QA-Pin 2026-12-27 — Zeilen-Menge (deterministisch, prüfbar): `indicator_ratings` enthält je
+  Land EXAKT eine Zeile je `INDICATOR_SPECS`-Key in config-Reihenfolge (derzeit 12:
+  credit_gap, household_debt, corporate_debt, debt_service, margin_debt, yield_curve,
+  bank_failures, bank_index, credit_card_delinquency, business_delinquency, baa_spread,
+  gov_interest), danach als letzte Zeile das SDI-Composite — key und Titel aus der bestehenden
+  Backtest-Composite-Zeile („sdi" bzw. „SDI-Composite"), kind „signalreihe". KI-Größen und
+  OAS-Spreads sind KEINE `INDICATOR_SPECS`-Keys und bekommen KEINE eigenen Zeilen — keine
+  Pseudo-Keys erfunden; unter der Tabelle steht stattdessen die config-Verweiszeile
+  `BACKTEST_KI_REFERENCE_DE` („KI-Größen und OAS-Kreditspreads: Beobachtung ohne
+  Signalreihe — siehe KI-Schulden-Sektion in Kapitel 2."). Tests prüfen Reihenfolge und Menge
+  gegen `config.INDICATOR_SPECS` plus den Composite-Key — Code gegen Code, keine
+  Shipped-Data-Assertion (DoR).
+
+- **D-25 Datenvertrag und Rendering-Pfad (FR-018; NFR-003, NFR-006; C-001/C-008):**
+  `dashboard_data.json` (SCHEMA_VERSION → 2, additive Felder) erhält top-level `theses`
+  (Vorbild `bubble_board`): Feld `country` (D-22-QA-Pin) und je These key/nr, statement_de,
+  verdict_de, Urteils- und Belegzeilen (signalisierende, stille, fehlende Indikatoren;
+  Kontext-Beobachtungen), rule_de, note_de — feste Reihenfolge these_1…these_3, sortierte
+  Keys, deutsche Strings aus config (D-14); plus `backtest.countries[].indicator_ratings`
+  (D-24). Berechnung: Urteilslogik in
+  `core/theses.py` (rein, offline testbar), Sicht-Assembly in `generators/render.py` (wie
+  `_indicator_view`), Board-These-3-Zeile in `_bubble_board`. Rendering: Kapitel 1 und die
+  Zuordnungsblöcke statisch aus config; Board, KI-Sektion und Kapitel 4–6 statisch via Jinja
+  aus dem Dokument (klein, deterministisch, ohne JSON-Fetch sichtbar — Board-Vorbild);
+  „Gefahrenstatus USA" und Kapitel 3 weiterhin Client-JS. Summary-Zeilen
+  (`_collapsible_hints`, Kapitel-Keys): kapitel-2 = Lage-Satz, kapitel-3 =
+  Falsifikations-Gesamtsatz, kapitel-4/5/6 = Urteilssätze, datenbasis/methodik unverändert.
+  Keine neuen Datenquellen, keine Netzabfragen im Render; Seitengewicht-Pin ≤ 500 KB bleibt
+  (TC-3.5); zwei Läufe über denselben Cache bleiben byte-identisch (TC-3.7).
+
+- **D-26 Test-Design (DoR) und bestehende Anpassungen:** Erwartet brechen (strukturell):
+  `tests/test_dashboard_render.py` TC-3.10 — SECTION_TITLES (7 → 8, neue ids/Titel),
+  OPEN_SECTIONS = {"kapitel-1"}, `html.count("<details") == 7` → 8, hints-Schlüssel
+  (backtest/falsifikation/ki-schulden → kapitel-2/3; der Falsifikations-Satz wandert in den
+  kapitel-3-Hint), TOP_LEVEL_KEYS += "theses", `data["schema"] == 1` → 2; TC-3.4 — der
+  Anker-Link `#falsifikation` (wird Textverweis in Kapitel 3; „Gefahrenstatus USA" bleibt als
+  h3 in Kapitel 2); die Board-Tests (tests/test_bubble_board.py) — Claims-Titel und -Liste
+  (These-Labels plus vierte Zeile), `'id="kreditblase"'` → `id="kapitel-2"`. Neue
+  Verhaltensprüfungen, fixture-basiert (keine Shipped-Data-Assertions, DoR): Config-Invariante
+  (jeder INDICATOR_SPECS-Key ist zugeordnet — These oder thesenübergreifend; Urteilsbasen
+  bestehen nur aus Specs mit dokumentierter Schwelle/Kennzahl); Urteilsregel je These aus
+  handgebauten Readings (alle signalisieren → gestärkt; Mischung → abgeschwächt;
+  vollständige Basis ohne Signal → widerlegt; keine Basis → nicht beurteilbar; unvollständige
+  Basis ohne Signal → abgeschwächt; fehlende Indikatoren namentlich im Ausweis); These 3
+  (alle Windows qualifizieren → gestärkt mit Zusatz; eine Krise qualifiziert nicht →
+  abgeschwächt; keine Kursdaten → nicht beurteilbar); Kapitelstruktur (8 Top-Level-details,
+  nur kapitel-1 offen, nav-Anker, hints == dokumentierte Sätze — TC-3.10-Muster); Kapitel 3
+  (Beobachtungszeilen mit „keine Signalreihe (Beobachtung)" und ohne Auslassungen/Fehlalarme;
+  bank_failures behält die Signalzeile — Muster der bestehenden Board-Tests); Methodik folgt
+  dem Code (gepatchte Regel-/Zuordnungskonstante erscheint auf der Seite — TC-3.2-Muster).
+
+Umsetzung (Reihenfolge): 1. `core/config.py` — Thesen-, Kapitel- und Urteils-Konstanten,
+Zuordnung, Claims-Titel-Re-Pin, `BACKTEST_NO_SIGNAL_ROW_DE`. 2. `core/theses.py` — reine
+Urteilslogik mit eigenen Fenster-Datensätzen (kein engines-Import). 3. `generators/render.py`
+— theses-Sicht, document-Key `theses`, hints auf Kapitel-Keys, `_bubble_board` mit Windows,
+`indicator_ratings`, SCHEMA_VERSION 2. 4. `templates/dashboard.html.j2` — acht Kapitel,
+Navigation, statische Kapitel-4–6-Blöcke, JS-Bewertungstabelle, Falsifikations-Textverweis.
+5. Tests nach D-26. Unberührt: `engines/`, Fetcher, `scripts/`, Workflow, `curated/`.

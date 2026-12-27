@@ -351,8 +351,18 @@ def test_tc_12_4_bubble_board_has_layers_claims_percentile_summary_and_html(
         config.BUBBLE_BOARD_CLAIM_EXPANSION_DE,
         config.BUBBLE_BOARD_CLAIM_SERVICE_DE,
         config.BUBBLE_BOARD_CLAIM_BANKS_DE,
+        config.BUBBLE_BOARD_CLAIM_BURST_DE,
     ]
-    assert len(board["claims"]) == 3
+    assert [claim["thesis_de"] for claim in board["claims"]] == [
+        config.BUBBLE_BOARD_CLAIM_THESIS_1_DE,
+        config.BUBBLE_BOARD_CLAIM_THESIS_2_PRE_DE,
+        config.BUBBLE_BOARD_CLAIM_THESIS_2_EVENT_DE,
+        config.BUBBLE_BOARD_CLAIM_THESIS_3_DE,
+    ]
+    assert len(board["claims"]) == 4
+    assert config.THESIS_3_HISTORICAL_SUFFIX_DE in board["claims"][3]["status_de"]
+    assert config.BUBBLE_BOARD_CLAIM_CONFIRMING_DE in board["claims"][3]["detail_de"]
+    assert config.BUBBLE_BOARD_CLAIM_BURST_REFERENCE_DE in board["claims"][3]["detail_de"]
     tiles = {item["key"]: item for layer in board["layers"] for item in layer["items"]}
     views = {view["key"]: view for view in result.document["countries"][0]["indicators"]}
     gap_tile = tiles[config.KEY_CREDIT_GAP]
@@ -371,10 +381,12 @@ def test_tc_12_4_bubble_board_has_layers_claims_percentile_summary_and_html(
     assert views[config.KEY_BAA_SPREAD]["percentile_display_de"] == "zu kurze Historie"
     assert tiles[config.KEY_GOV_INTEREST]["percentile_display_de"] == "zu kurze Historie"
     html = result.html_path.read_text(encoding="utf-8")
-    assert 'id="kreditblase"' in html
+    assert 'id="kreditblase"' not in html
+    assert 'id="kapitel-2"' in html
     assert config.BUBBLE_BOARD_TITLE_DE in html
     assert config.BUBBLE_BOARD_NOTE_DE in html
     assert config.BUBBLE_BOARD_CLAIMS_TITLE_DE in html
+    assert config.BUBBLE_BOARD_CLAIMS_THESIS_COLUMN_DE in html
     assert "Perzentil der Historie" in html
     assert "zu kurze Historie" in html
 

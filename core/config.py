@@ -840,10 +840,18 @@ BUBBLE_BOARD_NOTE_DE = (
     "Perzentile und Schwellenabstände sind reine Einordnung: kein Signal, nicht kalibriert, "
     f"keine Backtest-Grundlage; Perzentile erst ab {PERCENTILE_MIN_OBSERVATIONS} Monatswerten."
 )
-BUBBLE_BOARD_CLAIMS_TITLE_DE = "These in drei Prüfungen"
+BUBBLE_BOARD_CLAIMS_TITLE_DE = "Übersicht der Lage zu den drei Thesen"
+BUBBLE_BOARD_CLAIMS_THESIS_COLUMN_DE = "These / Lage"
 BUBBLE_BOARD_CLAIM_EXPANSION_DE = "Schulden wachsen übermäßig"
 BUBBLE_BOARD_CLAIM_SERVICE_DE = "Schulden nicht mehr bedienbar"
 BUBBLE_BOARD_CLAIM_BANKS_DE = "Banken gehen bankrott"
+BUBBLE_BOARD_CLAIM_BURST_DE = "Einmal platzt die Blase"
+BUBBLE_BOARD_CLAIM_THESIS_1_DE = "These 1"
+BUBBLE_BOARD_CLAIM_THESIS_2_PRE_DE = "These 2, Vorlauf"
+BUBBLE_BOARD_CLAIM_THESIS_2_EVENT_DE = "These 2, Ereignis"
+BUBBLE_BOARD_CLAIM_THESIS_3_DE = "These 3"
+BUBBLE_BOARD_CLAIM_CONFIRMING_DE = "bestätigend"
+BUBBLE_BOARD_CLAIM_BURST_REFERENCE_DE = "siehe Kapitel 3 und 6"
 BUBBLE_BOARD_LAYERS: tuple[tuple[str, str, str], ...] = (
     (
         "ausweitung",
@@ -884,3 +892,175 @@ BUBBLE_BOARD_SDI_HISTORY_NOTE_DE = (
     "Stufenbänder aus den dokumentierten SDI-Grenzen; Crash-Fenster rot hinterlegt, "
     "Composite-Signal-Schwelle gestrichelt."
 )
+
+# --- Kapitelstruktur, Thesen und Bewertung (design.md § 13, D-20–D-25) -----
+
+THESIS_KEYS: tuple[str, ...] = ("these_1", "these_2", "these_3")
+THESIS_LABELS_DE: dict[str, str] = {
+    "these_1": "These 1",
+    "these_2": "These 2",
+    "these_3": "These 3",
+}
+THESIS_STATEMENTS_DE: dict[str, str] = {
+    "these_1": "Es gibt eine Kreditblase.",
+    "these_2": "Schulden werden umverteilt an die Banken.",
+    "these_3": "Einmal platzt die Blase.",
+}
+UMBRELLA_THESIS_STATEMENT_DE = (
+    "Jede Wirtschafts- und Börsenblase endet mit einer Umverteilung von Schulden. "
+    "Schulden können nicht mehr beglichen werden und Banken gehen bankrott."
+)
+THESES_READING_GUIDE_DE = (
+    "Lesehilfe: Kapitel 2 zeigt die Indikatoren für die Thesen und das Kreditblasen-Board; "
+    "Kapitel 3 prüft im Backtest, wie gut die Signale vor den Referenzkrisen lagen; "
+    "Kapitel 4 bis 6 bewerten jede These anhand der Werte der Indikatoren."
+)
+
+CHAPTER_KEYS: tuple[str, ...] = (
+    "kapitel-1",
+    "kapitel-2",
+    "kapitel-3",
+    "kapitel-4",
+    "kapitel-5",
+    "kapitel-6",
+    "datenbasis",
+    "methodik",
+)
+CHAPTER_TITLES_DE: dict[str, str] = {
+    "kapitel-1": "Kapitel 1: Die Thesen",
+    "kapitel-2": "Kapitel 2: Indikatoren für die Thesen",
+    "kapitel-3": "Kapitel 3: Backtesting der Indikatoren und Bewertung",
+    "kapitel-4": f"Kapitel 4: Bewertung von These 1 — „{THESIS_STATEMENTS_DE['these_1']}“",
+    "kapitel-5": f"Kapitel 5: Bewertung von These 2 — „{THESIS_STATEMENTS_DE['these_2']}“",
+    "kapitel-6": f"Kapitel 6: Bewertung von These 3 — „{THESIS_STATEMENTS_DE['these_3']}“",
+    "datenbasis": "Datenbasis und Lücken",
+    "methodik": "Methodik",
+}
+CHAPTER_NAV_LABELS_DE: dict[str, str] = {
+    "kapitel-1": "Kapitel 1",
+    "kapitel-2": "Kapitel 2",
+    "kapitel-3": "Kapitel 3",
+    "kapitel-4": "Kapitel 4",
+    "kapitel-5": "Kapitel 5",
+    "kapitel-6": "Kapitel 6",
+    "datenbasis": "Datenbasis",
+    "methodik": "Methodik",
+}
+
+VERDICT_GESTAERKT_DE = "gestärkt"
+VERDICT_ABGESCHWAECHT_DE = "abgeschwächt"
+VERDICT_WIDERLEGT_DE = "widerlegt"
+VERDICT_NICHT_BEURTEILBAR_DE = "nicht beurteilbar"
+THESIS_VERDICT_BADGE_CLASSES: dict[str, str] = {
+    VERDICT_GESTAERKT_DE: "red",
+    VERDICT_ABGESCHWAECHT_DE: "orange",
+    VERDICT_WIDERLEGT_DE: "green",
+    VERDICT_NICHT_BEURTEILBAR_DE: "unknown",
+}
+THESIS_3_HISTORICAL_SUFFIX_DE = "historisch belegt"
+THESIS_3_NO_COURSE_DATA_DE = "keine Kursdaten"
+THESIS_3_QUALIFIES_DE = "qualifiziert"
+THESIS_3_NOT_QUALIFIES_DE = "qualifiziert nicht"
+THESIS_DATA_BASIS_REFERENCE_DE = "siehe Datenbasis und Lücken"
+THESIS_COUNTRY_LABEL_DE = "Bewertungsland"
+THESIS_SEE_KI_SECTION_DE = "siehe KI-Schulden-Sektion in Kapitel 2"
+THESIS_3_CONTEXT_REFERENCE_DE = "siehe Kapitel 2 und 3"
+THESIS_3_BASIS_DE = "Crash-Fenster-Bilanz aus Kapitel 3 (aktive Referenzkrisen mit Kursdaten)"
+
+THESIS_THRESHOLDED_INDICATORS: dict[str, tuple[str, ...]] = {
+    "these_1": (
+        KEY_CREDIT_GAP,
+        KEY_HOUSEHOLD_DEBT,
+        KEY_CORPORATE_DEBT,
+        KEY_MARGIN_DEBT,
+    ),
+    "these_2": (
+        KEY_DEBT_SERVICE,
+        KEY_MARGIN_DEBT,
+        KEY_BANK_FAILURES,
+    ),
+    "these_3": (),
+}
+THESIS_OBSERVATION_INDICATORS: dict[str, tuple[str, ...]] = {
+    "these_1": (),
+    "these_2": (
+        KEY_BANK_INDEX,
+        KEY_CREDIT_CARD_DELINQUENCY,
+        KEY_BUSINESS_DELINQUENCY,
+        KEY_BAA_SPREAD,
+    ),
+    "these_3": (KEY_YIELD_CURVE,),
+}
+THESIS_CROSS_CUTTING_INDICATORS: tuple[str, ...] = (KEY_GOV_INTEREST,)
+THESIS_OBSERVATION_GROUPS: dict[str, tuple[tuple[str, str], ...]] = {
+    "these_1": (
+        (AI_DEBT_GAP_KEY, AI_DEBT_GAP_TITLE_DE),
+        (AI_DEBT_NET_DEBT_KEY, AI_DEBT_NET_DEBT_TITLE_DE),
+        (AI_DEBT_EMISSIONS_KEY, AI_DEBT_EMISSIONS_TITLE_DE),
+        ("deals", AI_DEBT_DEALS_TITLE_DE),
+    ),
+    "these_2": (("oas_spreads", AI_DEBT_SPREADS_TITLE_DE),),
+    "these_3": (),
+}
+THESIS_CROSS_CUTTING_SDI_KEY = "sdi"
+THESIS_CROSS_CUTTING_SDI_TITLE_DE = "SDI/Gefahrenstatus"
+THESIS_CROSS_CUTTING_SDI_NOTE_DE = "thesenfest gewichtet (D-08, § 5)"
+
+THESIS_ROLE_BASIS_DE = "Urteilsbasis (Schwellen-Indikator)"
+THESIS_ROLE_OBSERVATION_DE = "Beobachtung (Kontext)"
+THESIS_ROLE_CONFIRMING_DE = "Bestätigender Kontext (nie Urteilsbasis)"
+THESIS_ROLE_KI_OBSERVATION_DE = "Beobachtung (Kontext, KI-Schulden)"
+THESIS_ROLE_CROSS_CUTTING_DE = "Thesenübergreifend"
+THESIS_OBSERVATION_NOTE_DE = "keine Schwelle"
+
+THESIS_RULES_DE: dict[str, str] = {
+    "these_1": (
+        "Urteilsbasis sind Credit-to-GDP-Gap, Haushaltsschuldenquote, "
+        "Unternehmensschuldenquote und Margin Debt. Gestärkt, wenn alle verfügbar sind "
+        "und alle signalisieren; widerlegt, wenn alle verfügbar sind und keines signalisiert; "
+        "abgeschwächt bei Mischung oder unvollständiger Basis mit mindestens einem "
+        "verfügbaren Indikator; nicht beurteilbar, wenn kein Basis-Indikator verfügbar ist. "
+        "Das Urteil gilt zum heutigen Datenstand."
+    ),
+    "these_2": (
+        "Urteilsbasis sind Debt-Service-Ratio, Margin Debt und Bankausfälle "
+        "(D-10-Kennzahl > 10/Jahr; Bankausfälle bleibt im SDI Gewicht 0). Gestärkt, wenn "
+        "alle verfügbar sind und alle signalisieren; widerlegt, wenn alle verfügbar sind "
+        "und keines signalisiert; abgeschwächt bei Mischung oder unvollständiger Basis mit "
+        "mindestens einem verfügbaren Indikator; nicht beurteilbar, wenn kein "
+        "Basis-Indikator verfügbar ist. Das Urteil gilt zum heutigen Datenstand."
+    ),
+    "these_3": (
+        "Urteilsbasis ist die Crash-Fenster-Bilanz der aktiven Referenzkrisen mit Kursdaten "
+        "(Kapitel 3): gestärkt, wenn alle qualifizieren — der Urteilssatz trägt den Zusatz "
+        "„historisch belegt“; abgeschwächt, wenn mindestens eine nicht qualifiziert; nicht "
+        "beurteilbar, wenn keine Kursdaten vorliegen (N = 0); widerlegt ist über das fixe "
+        "Krisensample strukturell nicht erreichbar. Die Yield Curve ist nur bestätigender "
+        "Kontext, nie Urteilsbasis."
+    ),
+}
+THESIS_NOTES_DE: dict[str, str] = {
+    "these_1": (
+        "Urteil zum heutigen Datenstand (USA) — die These behauptet einen Ist-Zustand, "
+        "keine Prognose."
+    ),
+    "these_2": (
+        "Urteil zum heutigen Datenstand (USA) — die These behauptet einen Ist-Zustand, "
+        "keine Prognose."
+    ),
+    "these_3": (
+        "Zukunftsbehauptung: Die Bewertung stützt sich auf die historische "
+        "Crash-Fenster-Bilanz; die Zukunft bleibt außerhalb der Daten. „widerlegt“ ist "
+        "über das fixe Krisensample strukturell nicht erreichbar — eine Widerlegung "
+        "bräuchte eine beobachtete Blase, die nie platzte."
+    ),
+}
+
+BACKTEST_NO_SIGNAL_ROW_DE = "keine Signalreihe (Beobachtung)"
+BACKTEST_KI_REFERENCE_DE = (
+    "KI-Größen und OAS-Kreditspreads: Beobachtung ohne Signalreihe — siehe "
+    "KI-Schulden-Sektion in Kapitel 2."
+)
+BACKTEST_RATINGS_TITLE_DE = "Bewertung je Indikator"
+METHODIK_ASSIGNMENT_TITLE_DE = "Zuordnung Indikatoren zu den Thesen"
+METHODIK_RULES_TITLE_DE = "Thesen-Bewertungsregeln"
