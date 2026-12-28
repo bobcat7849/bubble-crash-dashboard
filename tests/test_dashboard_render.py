@@ -249,7 +249,7 @@ def test_tc_3_4_german_strings_and_limitations_are_visible(
     assert "revidiert" in limitations
     assert "C-007" in limitations
     assert "grob" in limitations
-    assert "Gefahrenstatus USA" in html
+    assert "Gefahrenstatus USA" not in html
     assert "Gefahrenstatus je Land" not in html
     # Die Fehlalarm-Liste steht nur im Falsifikationsbericht, nicht zusätzlich im Backtest.
     assert html.count("<h3>Fehlalarme</h3>") == 1
@@ -261,7 +261,7 @@ def test_tc_3_4_german_strings_and_limitations_are_visible(
     assert 'getElementById("modus")' not in html
     assert data["generated_at"] == AS_OF.isoformat()
     assert data["mode"] == "keyless"
-    assert "function stageLegend" in html
+    assert "function stageLegend" not in html
     assert "Fehlalarm = Signal-Episode" in html
     assert "kein Signal" in html
 

@@ -1428,3 +1428,23 @@ unverändert. 5. Tests nach D-32/D-35/D-36/D-37. Unberührt:
   Config-Konstanten heißen `GEFAHRENSTATUS_TITLE_DE`, `FALSIFICATION_TITLE_DE`,
   `DATA_BASIS_TITLE_DE`; Datenvertrag (Schema 4) und Urteilslogik unverändert. Tests prüfen
   vier Kapitel, Blockreihenfolge je Kapitel, keine Anhang-Reste und die SDI-Sparkline.
+
+- **D-43 Block „Gefahrenstatus USA" entfernt (Nutzerentscheidung 2026-12-28; ersetzt D-42
+  für den Block):** Für den Block gibt es keine Anforderung. `laender-inhalt`, die
+  JS-Funktionen `countrySection`, `sdiChart`, `crisisComparisonTable`, `indicatorRow`,
+  `stageLegend`, `stageClass`, die zugehörigen CSS-Regeln sowie die nur dort genutzten
+  Datenfelder `crisis_comparison`, `sdi_history_title_de`, `sdi_history_note_de` und
+  `stage_bounds` in `_js_config` entfallen; Kapitel 2 enthält nach der Bewertung nur noch
+  die KI-Schulden-Blöcke. `countries[].sdi` samt `sdi.history` bleibt für Backtest-Sparkline
+  und FR-012/FR-017 unverändert, Schema 4 bleibt. Tests prüfen die Abwesenheit des Blocks
+  und die These-3-Kontext-Minitabelle.
+
+- **D-44 KI-Schulden-Kopftext entfernt (Nutzerentscheidung 2026-12-28):** In Kapitel 2
+  entfallen der Titel „KI-Schulden (Beobachtung)", die Metazeile „manuell kuratiert ·
+  Gewicht … · Reine Beobachtung …" und die vier Notes; die KI-Größen-Karten, Lücke,
+  Dealliste und Kreditspreads bleiben unverändert. Die `ki_schulden`-Datenfelder bleiben
+  im JSON (Schema 4).
+
+- **D-45 KI-Dealliste als Karte (Nutzerentscheidung 2026-12-28):** Die Kuratierte
+  KI-Dealliste steht in einem `<div class="card">` wie die Größen-Karten (Anleiheemissionen,
+  Nettoverschuldung, Finanzierungslücke); Inhalt, Tabellen und JSON bleiben unverändert.

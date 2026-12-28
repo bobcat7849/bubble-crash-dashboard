@@ -888,16 +888,6 @@ BUBBLE_BOARD_BANK_FAILURES_DE = "Bankausfälle im Vergleich zum historischen Med
 BUBBLE_BOARD_NO_DATA_DE = "nicht verfügbar"
 BUBBLE_BOARD_PERCENTILE_LABEL_DE = "Perzentil der Historie"
 BUBBLE_BOARD_CARD_GROWTH_DE = "3-J-/5-J-Anstieg"
-BUBBLE_BOARD_CRISIS_COMPARISON_TITLE_DE = "Wert 12 Monate vor dem Crash-Fenster vs. heute"
-BUBBLE_BOARD_CRISIS_COMPARISON_NOTE_DE = (
-    "Nur Einordnung: Monatswert (Niveau) ≤ 12 Monate vor dem Crash-Window-Beginn; "
-    "das Backtest-Signal selbst bleibt unberührt."
-)
-BUBBLE_BOARD_SDI_HISTORY_TITLE_DE = "SDI-Verlauf (monatliche Rückrechnung)"
-BUBBLE_BOARD_SDI_HISTORY_NOTE_DE = (
-    "Stufenbänder aus den dokumentierten SDI-Grenzen; Crash-Fenster rot hinterlegt, "
-    "Composite-Signal-Schwelle gestrichelt."
-)
 
 # --- Kapitelstruktur, Thesen und Bewertung (design.md § 13, D-20–D-25) -----
 
@@ -936,7 +926,6 @@ BACKTEST_TABLE_HEADER_SPARKLINE_DE = "Signalverlauf"
 BACKTEST_HITS_PREFIX_DE = "Treffer: "
 BACKTEST_HIT_LEAD_TEMPLATE_DE = "{title_de} (Lead {months} M.)"
 DASHBOARD_DATA_STAND_LABEL_DE = "Datenstand"
-GEFAHRENSTATUS_TITLE_DE = "Gefahrenstatus USA"
 FALSIFICATION_TITLE_DE = "Falsifikationsbericht"
 DATA_BASIS_TITLE_DE = "Datenbasis und Lücken"
 

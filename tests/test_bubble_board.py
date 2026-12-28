@@ -414,7 +414,7 @@ def test_tc_12_4_bubble_board_has_layers_claims_percentile_summary_and_html(
 # --- TC-12.5: Sparkline-Metadaten, SDI-Verlauf, Krisenvergleich ------------
 
 
-def test_tc_12_5_sdi_history_crisis_comparison_and_chart_metadata(
+def test_tc_12_5_sdi_history_and_chart_metadata_without_gefahrenstatus_block(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     deals_path = tmp_path / "deals.json"
@@ -425,23 +425,9 @@ def test_tc_12_5_sdi_history_crisis_comparison_and_chart_metadata(
     country = result.document["countries"][0]
     assert len(country["sdi"]["history"]) > 10
     assert all(0.0 <= point[1] <= 100.0 for point in country["sdi"]["history"])
-    comparison = country["crisis_comparison"]
-    assert comparison["title_de"] == config.BUBBLE_BOARD_CRISIS_COMPARISON_TITLE_DE
-    assert [column["key"] for column in comparison["columns"]] == [
-        "1987",
-        "dotcom_2000",
-        "2008",
-        "covid_2020",
-        "2022",
-    ]
-    gap_row = next(row for row in comparison["rows"] if row["key"] == config.KEY_CREDIT_GAP)
-    assert gap_row["values"]["2022"] != "—"
-    assert gap_row["values"]["2008"] == "—"
-    assert gap_row["today_display_de"] == next(
-        view["value_display_de"]
-        for view in country["indicators"]
-        if view["key"] == config.KEY_CREDIT_GAP
-    )
+    assert "crisis_comparison" not in country
+    assert "sdi_history_title_de" not in country
+    assert "sdi_history_note_de" not in country
     second = render.render_dashboard(cache_dir, AS_OF, tmp_path / "site2", mode="offline")
     assert second.document == result.document
     views = {view["key"]: view for view in country["indicators"]}
@@ -454,17 +440,21 @@ def test_tc_12_5_sdi_history_crisis_comparison_and_chart_metadata(
     assert views[config.KEY_HOUSEHOLD_DEBT]["growth_display_de"] is not None
     html = result.html_path.read_text(encoding="utf-8")
     for marker in (
-        "function sdiChart",
-        "function crisisComparisonTable",
         "function bindSparkTips",
         'class="threshold"',
         'class="current"',
         "data-spark",
         'class="spark-tip',
         "Signal-Schwelle",
-        "Stufenbändern",
     ):
         assert marker in html
+    for marker in (
+        "function sdiChart",
+        "function crisisComparisonTable",
+        "Stufenbändern",
+        "Wert 12 Monate vor dem Crash-Fenster",
+    ):
+        assert marker not in html
 
 
 # --- TC-12.6: KI-Dealliste als Balken/Zeitachse plus Finanzierungslücke-Brücke

@@ -153,7 +153,7 @@ def test_tc_13_1_chapter_structure_and_navigation(
         container_id = f"these-{thesis_nr}-backtest"
         assert html.count(f'id="{container_id}"') == 1
         assert f'id="{container_id}"' in _section_html(html, chapter_key)
-    assert 'id="laender-inhalt"' in _section_html(html, "kapitel-2")
+    assert 'id="laender-inhalt"' not in html
     for container_id in ("falsifikation-inhalt", "datenbasis-inhalt"):
         assert f'id="{container_id}"' in _section_html(html, "kapitel-4")
 
@@ -947,10 +947,10 @@ def test_tc_13_10_chapter_one_contains_theses_and_assignment_blocks(tmp_path: Pa
     assert "<svg" not in chapter1
     assert "Perzentil" not in chapter1
     assert config.BUBBLE_BOARD_TITLE_DE not in chapter1
-    assert config.GEFAHRENSTATUS_TITLE_DE not in chapter1
+    assert "Gefahrenstatus USA" not in html
     assert config.AI_DEBT_SECTION_TITLE_DE not in chapter1
     assert config.AI_DEBT_GAP_DEFINITION_DE not in chapter1
-    assert "laender-inhalt" not in chapter1
+    assert "laender-inhalt" not in html
     assert "these-1-backtest" not in chapter1
 
     assigned_count = sum(
@@ -1070,12 +1070,9 @@ def test_tc_13_12_appendix_content_lives_in_thesis_chapters_and_js_config(
     headings2 = [
         " ".join(text.split()) for text in re.findall(r"<h3>(.*?)</h3>", chapter2, re.DOTALL)
     ]
-    assert config.GEFAHRENSTATUS_TITLE_DE in headings2
-    assert document["ki_schulden"]["title_de"] in headings2
-    assert headings2.index(config.GEFAHRENSTATUS_TITLE_DE) < headings2.index(
-        document["ki_schulden"]["title_de"]
-    )
-    assert 'id="laender-inhalt"' in chapter2
+    assert "Gefahrenstatus USA" not in headings2
+    assert document["ki_schulden"]["title_de"] not in html
+    assert 'id="laender-inhalt"' not in html
     assert config.BUBBLE_BOARD_TITLE_DE not in chapter2
     assert config.BUBBLE_BOARD_CLAIMS_TITLE_DE not in chapter2
 
@@ -1109,8 +1106,7 @@ def test_tc_13_12_appendix_content_lives_in_thesis_chapters_and_js_config(
     assert "report.limitations" in html
 
     js_config = render._js_config()
-    assert set(js_config) == {"stage_bounds", "composite_threshold", "backtest_tables"}
-    assert js_config["stage_bounds"] == list(config.STAGE_BOUNDS)
+    assert set(js_config) == {"composite_threshold", "backtest_tables"}
     assert js_config["composite_threshold"] == render._de_plain(
         config.SDI_COMPOSITE_SIGNAL_THRESHOLD
     )
@@ -1173,13 +1169,15 @@ def test_tc_13_13_thesis_chapters_have_badge_indicators_rule_once(
         assert f"<h3>{config.THESIS_INDICATORS_HEADING_DE}</h3>" in chapter
         assert "Belegzeilen" not in chapter
         assert "Kontext (Beobachtung, kein Urteil)" not in chapter
-        next_heading = {
-            "kapitel-2": config.GEFAHRENSTATUS_TITLE_DE,
-            "kapitel-3": document["ki_schulden"]["spreads"]["title_de"],
-            "kapitel-4": config.FALSIFICATION_TITLE_DE,
-        }[chapter_key]
         rating_part = chapter.split(f"<h3>{config.THESIS_RATING_TITLE_DE}</h3>", 1)[1]
-        rating_part = rating_part.split(f"<h3>{next_heading}</h3>", 1)[0]
+        if chapter_key == "kapitel-2":
+            rating_part = rating_part.split("</table>", 1)[0] + "</table>"
+        else:
+            next_heading = {
+                "kapitel-3": document["ki_schulden"]["spreads"]["title_de"],
+                "kapitel-4": config.FALSIFICATION_TITLE_DE,
+            }[chapter_key]
+            rating_part = rating_part.split(f"<h3>{next_heading}</h3>", 1)[0]
         assert rating_part.count("<table") == 1
         assert rating_part.count("<tr") == len(thesis["evidence"]) + 1
         for row in thesis["evidence"]:
@@ -1268,8 +1266,8 @@ def test_tc_13_14_js_crash_window_bands_use_backtest_crises(tmp_path: Path) -> N
     assert "data.backtest.crises" in html
     assert "crisis.qualifies && crisis.start && crisis.end" in html
     assert "country.crash_windows" not in html
-    assert "sdiChart(country, domain, windows)" in html
-    assert "function indicatorRow(indicator)" in html
+    assert "function sdiChart" not in html
+    assert "function indicatorRow" not in html
 
 
 # --- TC-13.15: Backtest-Tabellen Variante A mit Sparklines ------------------
@@ -1387,13 +1385,8 @@ def test_tc_13_15_backtest_tables_list_all_entries_with_roles_sentences_and_spar
     bind_call = html.index("bindSparkTips();")
     assert first_fill < second_fill < third_fill < bind_call
 
-    row_fn = _js_function(html, "indicatorRow")
-    assert "sparkline(" not in row_fn
-    assert "spark-cell" not in row_fn
-    country_fn = _js_function(html, "countrySection")
-    assert "sparkline(" not in country_fn
-    assert "axisSvg(" not in country_fn
-    assert "Signalverlauf" not in country_fn
+    assert "function indicatorRow" not in html
+    assert "function countrySection" not in html
 
     thesis_fn = _js_function(html, "thesisRatingGroup")
     assert 'var SDI_KEY = "sdi";' in html
@@ -1430,24 +1423,22 @@ def test_tc_13_15_backtest_tables_list_all_entries_with_roles_sentences_and_spar
     assert "keys[0] === thesisKey" not in thesis_fn
 
 
-# --- TC-13.16: Gefahrenstatus ohne Sparklines, These-3-Kontext-Minitabelle --
+# --- TC-13.16: kein Gefahrenstatus-Block, These-3-Kontext-Minitabelle ------
 
 
-def test_tc_13_16_gefahrenstatus_has_no_sparklines_and_thesis3_context_mini_table(
+def test_tc_13_16_no_gefahrenstatus_block_and_thesis3_context_mini_table(
     tmp_path: Path,
 ) -> None:
     result = _render(tmp_path)
     document = result.document
     html = result.html_path.read_text(encoding="utf-8")
 
-    assert (
-        '<table class="indicator-table"><thead><tr><th>Indikator</th><th>Wert</th>'
-        "<th>Datenstand</th><th>Quelle</th><th>Signal</th></tr></thead>"
-    ) in html
-    country_fn = _js_function(html, "countrySection")
-    assert "spark-cell" not in country_fn
-    assert "axisSvg(" not in country_fn
-    assert "Signalverlauf" not in country_fn
+    assert 'class="indicator-table"' not in html
+    assert "function countrySection" not in html
+    assert "function sdiChart" not in html
+    assert "function crisisComparisonTable" not in html
+    assert '<div id="laender-inhalt">' not in html
+    assert "Gefahrenstatus USA" not in html
 
     assert "context" not in document["theses"]["these_3"]
     chapter4 = _section_html(html, "kapitel-4")

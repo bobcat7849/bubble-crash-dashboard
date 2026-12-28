@@ -7,6 +7,7 @@ Deallisten-Views nutzen Fixture-Dateien, nie den committeten Inhalt (DoR).
 from __future__ import annotations
 
 import json
+import re
 import shutil
 from datetime import date
 from pathlib import Path
@@ -233,7 +234,8 @@ def test_tc_11_1_offline_run_renders_ai_debt_section_complete(
     data = json.loads((out_dir / "data" / "dashboard_data.json").read_text(encoding="utf-8"))
 
     assert exit_code == 0
-    assert "KI-Schulden (Beobachtung)" in html
+    assert config.AI_DEBT_SECTION_TITLE_DE not in html
+    assert config.AI_DEBT_DEMARCATION_NOTE_DE not in html
     for title in (
         config.AI_DEBT_GAP_TITLE_DE,
         config.AI_DEBT_NET_DEBT_TITLE_DE,
@@ -242,7 +244,6 @@ def test_tc_11_1_offline_run_renders_ai_debt_section_complete(
     ):
         assert title in html
     assert config.AI_DEBT_SPREAD_NOTE_DE in html
-    assert config.AI_DEBT_CURATED_LABEL_DE in html
     for column in ("Emittent", "Betrag", "Datum", "Quelle"):
         assert column in html
     assert "Datenstand" in html
@@ -659,6 +660,10 @@ def test_tc_11_10_deals_render_valid_invalid_and_missing_with_curated_label(
     assert "2025-11-03" in valid_html
     assert "https://example.invalid/q1" in valid_html
     assert config.AI_DEBT_CURATED_LABEL_DE in valid_html
+    deals_card = re.compile(
+        rf'<div class="card">\s*<h4>{re.escape(config.AI_DEBT_DEALS_TITLE_DE)}</h4>'
+    )
+    assert deals_card.search(valid_html)
 
     mixed = [
         VALID_DEALS[0],
@@ -687,5 +692,6 @@ def test_tc_11_10_deals_render_valid_invalid_and_missing_with_curated_label(
     assert deals["status_de"] == "nicht verfügbar"
     assert "nicht verfügbar" in missing_html
     assert config.AI_DEBT_CURATED_LABEL_DE in missing_html
+    assert deals_card.search(missing_html)
     assert deals["messages"]
     assert deals_path.is_file()

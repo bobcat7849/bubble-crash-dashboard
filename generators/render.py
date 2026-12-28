@@ -108,10 +108,9 @@ def _threshold_display(spec: config.IndicatorSpec) -> str:
 
 
 def _js_config() -> dict[str, Any]:
-    """Die drei JS-Konstanten, die das Client-JS aus config braucht (D-27, D-38)."""
+    """Die JS-Konstanten, die das Client-JS aus config braucht (D-27, D-38)."""
 
     return {
-        "stage_bounds": list(config.STAGE_BOUNDS),
         "composite_threshold": _de_plain(config.SDI_COMPOSITE_SIGNAL_THRESHOLD),
         "backtest_tables": _backtest_tables(),
     }
@@ -458,70 +457,6 @@ def _sdi_history(history: indicators.CountryHistory) -> list[list[Any]]:
     return points
 
 
-def _crisis_comparison(
-    history: indicators.CountryHistory,
-    crises: Sequence[Mapping[str, Any]],
-) -> dict[str, Any]:
-    columns: list[dict[str, Any]] = []
-    for crisis in crises:
-        start_raw = crisis.get("start") or crisis.get("anchor_start")
-        if not isinstance(start_raw, str):
-            continue
-        start = date.fromisoformat(start_raw)
-        target = backtest.add_months(backtest.month_of(start), -12)
-        columns.append(
-            {
-                "key": str(crisis["crisis_key"]),
-                "year": str(start.year),
-                "title_de": str(crisis.get("title_de") or crisis["crisis_key"]),
-                "target": target,
-            }
-        )
-    rows: list[dict[str, Any]] = []
-    for spec in config.INDICATOR_SPECS:
-        values: dict[str, str] = {}
-        has_value = False
-        for column in columns:
-            target = column["target"]
-            chosen: float | None = None
-            for point, readings in history.monthly:
-                if point > target:
-                    break
-                reading = next(item for item in readings if item.key == spec.key)
-                if reading.available and reading.value is not None:
-                    chosen = reading.value
-            if chosen is None:
-                values[str(column["key"])] = "—"
-            else:
-                has_value = True
-                values[str(column["key"])] = _de_number(chosen, spec.value_decimals)
-        if not has_value:
-            continue
-        today = next(item for item in history.current if item.key == spec.key)
-        rows.append(
-            {
-                "key": spec.key,
-                "title_de": spec.title_de,
-                "unit_de": spec.unit_de,
-                "today_display_de": _value_display(today),
-                "values": values,
-            }
-        )
-    return {
-        "title_de": config.BUBBLE_BOARD_CRISIS_COMPARISON_TITLE_DE,
-        "note_de": config.BUBBLE_BOARD_CRISIS_COMPARISON_NOTE_DE,
-        "columns": [
-            {
-                "key": column["key"],
-                "year": column["year"],
-                "title_de": column["title_de"],
-            }
-            for column in columns
-        ],
-        "rows": rows,
-    }
-
-
 def _country_view(
     country: str,
     report: composite.CountryReport,
@@ -529,7 +464,6 @@ def _country_view(
     entries: Mapping[str, Mapping[str, Any]],
     cache_dir: Path,
     as_of: date,
-    windows: Sequence[Mapping[str, Any]],
 ) -> dict[str, Any]:
     sdi = report.sdi
     return {
@@ -552,9 +486,6 @@ def _country_view(
             _indicator_view(reading, history, country, entries, cache_dir, as_of)
             for reading in report.indicators
         ],
-        "sdi_history_title_de": config.BUBBLE_BOARD_SDI_HISTORY_TITLE_DE,
-        "sdi_history_note_de": config.BUBBLE_BOARD_SDI_HISTORY_NOTE_DE,
-        "crisis_comparison": _crisis_comparison(history, windows),
     }
 
 
@@ -1597,7 +1528,6 @@ def build_document(
             entries,
             cache_dir,
             as_of,
-            backtest_document["crises"],
         )
         for country in config.COUNTRIES
     ]
