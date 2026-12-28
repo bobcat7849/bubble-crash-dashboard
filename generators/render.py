@@ -31,7 +31,7 @@ from core import ai_debt, cache, composite, config, indicators, source_ladder, t
 from engines import backtest
 
 TEMPLATE_DIR = Path(__file__).resolve().parents[1] / "templates"
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 DASHBOARD_NAME = "dashboard.html"
 INDEX_NAME = "index.html"
 DATA_DIR_NAME = "data"
@@ -92,14 +92,6 @@ def _threshold_display(spec: config.IndicatorSpec) -> str:
     if spec.key == config.KEY_YIELD_CURVE:
         return f"≤ {_de_plain(config.YIELD_INVERSION_THRESHOLD_PP)} pp (Inversion)"
     return f'> {config.BANK_FAILURE_EVENT_THRESHOLD_PER_YEAR}/Jahr = „Umverteilung im Gang"'
-
-
-def _percent_de(value: float | None) -> str:
-    """Prozentanzeige wie im Seiten-JS (``percent``): ``–`` ohne Wert."""
-
-    if value is None:
-        return "–"
-    return f"{_de_number(float(value) * 100, 1)} %"
 
 
 def _js_config() -> dict[str, Any]:
@@ -186,15 +178,6 @@ def _thesis_assignment_context() -> dict[str, Any]:
         }
     )
     return {"theses": blocks, "cross_cutting": cross_cutting}
-
-
-def _assignment_hint(assignments: Mapping[str, Any]) -> str:
-    parts: list[str] = []
-    for block in assignments["theses"]:
-        count = len(block["basis"]) + len(block["observation"])
-        parts.append(f"{block['label_de']}: {count}")
-    parts.append(f"{config.THESIS_CROSS_CUTTING_LABEL_DE}: {len(assignments['cross_cutting'])}")
-    return " · ".join(parts)
 
 
 # --- Cache-lesende Ausweise (Quelle, Datenstand, Signalverlauf) -------------
@@ -1278,33 +1261,6 @@ def _thesis_row(view: Mapping[str, Any], role_de: str) -> dict[str, Any]:
     }
 
 
-def _window_evidence_row(window: Mapping[str, Any]) -> dict[str, Any]:
-    has_prices = window.get("peak_date") is not None
-    qualifies = bool(window.get("qualifies"))
-    if not has_prices:
-        status = config.THESIS_3_NO_COURSE_DATA_DE
-        value = config.BUBBLE_BOARD_NO_DATA_DE
-    elif qualifies:
-        status = config.THESIS_3_QUALIFIES_DE
-        value = f"{window.get('start')} bis {window.get('end')}"
-    else:
-        status = config.THESIS_3_NOT_QUALIFIES_DE
-        value = "—"
-    return {
-        "key": str(window["crisis_key"]),
-        "crisis_key": str(window["crisis_key"]),
-        "title_de": str(window["title_de"]),
-        "qualifies": qualifies,
-        "kursdaten": has_prices,
-        "available": has_prices,
-        "signal": qualifies,
-        "signal_de": status,
-        "value_display_de": value,
-        "threshold_distance_de": window.get("note_de") or "—",
-        "note_de": window.get("note_de"),
-    }
-
-
 def _ki_context_row(group_key: str, title_de: str, ki: Mapping[str, Any]) -> dict[str, Any]:
     value = config.BUBBLE_BOARD_NO_DATA_DE
     available = False
@@ -1346,30 +1302,8 @@ def _ki_context_row(group_key: str, title_de: str, ki: Mapping[str, Any]) -> dic
     }
 
 
-def _sdi_context_row(sdi: Mapping[str, Any]) -> dict[str, Any]:
-    score = sdi.get("score")
-    if score is None:
-        value = config.BUBBLE_BOARD_NO_DATA_DE
-        status = config.BUBBLE_BOARD_NO_DATA_DE
-    else:
-        value = f"{_de_number(float(score), 2)} ({sdi.get('stage')})"
-        status = str(sdi.get("stage"))
-    return {
-        "key": config.THESIS_CROSS_CUTTING_SDI_KEY,
-        "title_de": config.THESIS_CROSS_CUTTING_SDI_TITLE_DE,
-        "role_de": config.THESIS_ROLE_CROSS_CUTTING_DE,
-        "available": score is not None,
-        "signal": False,
-        "signal_de": status,
-        "value_display_de": value,
-        "threshold_distance_de": config.THESIS_CROSS_CUTTING_SDI_NOTE_DE,
-        "note_de": None,
-    }
-
-
 def _theses_document(
     assessments: Sequence[theses.ThesisAssessment],
-    windows: Sequence[Mapping[str, Any]],
     country: str,
     country_view: Mapping[str, Any],
     ki: Mapping[str, Any],
@@ -1377,26 +1311,6 @@ def _theses_document(
     views = {view["key"]: view for view in country_view["indicators"]}
     document: dict[str, Any] = {"country": country}
     for assessment in assessments:
-        evidence: list[dict[str, Any]] = []
-        if assessment.key == config.THESIS_KEY_3:
-            evidence = [_window_evidence_row(window) for window in windows]
-        else:
-            for key in assessment.basis_keys:
-                evidence.append(_thesis_row(views[key], config.THESIS_ROLE_BASIS_DE))
-        context: list[dict[str, Any]] = []
-        for key in assessment.observation_keys:
-            context.append(_thesis_row(views[key], _observation_role(assessment.key)))
-        for group_key, group_title in config.THESIS_OBSERVATION_GROUPS.get(assessment.key, ()):
-            context.append(_ki_context_row(group_key, group_title, ki))
-        if assessment.key == config.THESIS_KEY_3:
-            context.append(_sdi_context_row(country_view["sdi"]))
-            for row in context:
-                existing_note = row.get("note_de")
-                row["note_de"] = (
-                    f"{existing_note} · {config.THESIS_3_CONTEXT_REFERENCE_DE}"
-                    if isinstance(existing_note, str) and existing_note
-                    else config.THESIS_3_CONTEXT_REFERENCE_DE
-                )
         entry: dict[str, Any] = {
             "key": assessment.key,
             "nr": assessment.nr,
@@ -1405,15 +1319,6 @@ def _theses_document(
             "badge_class": config.THESIS_VERDICT_BADGE_CLASSES.get(
                 assessment.verdict_de, "unknown"
             ),
-            "summary_de": assessment.summary_de,
-            "basis_de": assessment.basis_de,
-            "basis_total": assessment.basis_total,
-            "basis_available": assessment.basis_available,
-            "basis_signaling": assessment.basis_signaling,
-            "evidence": evidence,
-            "context": context,
-            "missing": list(assessment.missing),
-            "missing_note_de": assessment.missing_note_de,
             "rule_de": assessment.rule_de,
             "note_de": assessment.note_de,
         }
@@ -1425,6 +1330,24 @@ def _theses_document(
                     "qualified_count": assessment.qualified_count,
                     "non_qualifying": list(assessment.non_qualifying),
                     "without_price_data": list(assessment.without_price_data),
+                }
+            )
+        else:
+            evidence = [
+                _thesis_row(views[key], config.THESIS_ROLE_BASIS_DE)
+                for key in assessment.basis_keys
+            ]
+            context: list[dict[str, Any]] = []
+            for key in assessment.observation_keys:
+                context.append(_thesis_row(views[key], _observation_role(assessment.key)))
+            for group_key, group_title in config.THESIS_OBSERVATION_GROUPS.get(assessment.key, ()):
+                context.append(_ki_context_row(group_key, group_title, ki))
+            entry.update(
+                {
+                    "basis_de": assessment.basis_de,
+                    "missing_note_de": assessment.missing_note_de,
+                    "evidence": evidence,
+                    "context": context,
                 }
             )
         document[assessment.key] = entry
@@ -1499,7 +1422,6 @@ def build_document(
         )
         document["theses"] = _theses_document(
             assessments,
-            board_windows,
             config.COUNTRIES[0],
             country_views[0],
             ki_schulden,
@@ -1581,34 +1503,6 @@ def _ki_gap_view(
     }
 
 
-def _collapsible_hints(
-    document: Mapping[str, Any],
-    assignments: Mapping[str, Any],
-) -> dict[str, str]:
-    """Informative Summary-Zeilen der Kapitel und des Anhangs (D-27/D-32)."""
-
-    backtest = document["backtest"]
-    theses_view = document.get("theses") or {}
-    countries = backtest.get("countries", [])
-    if countries:
-        first = countries[0]
-        overall_hint = config.HINT_OVERALL_TEMPLATE_DE.format(
-            precision=_percent_de(first.get("overall_precision")),
-            recall=_percent_de(first.get("overall_recall")),
-        )
-    else:
-        overall_hint = "keine Backtest-Ergebnisse"
-
-    return {
-        "kapitel-2": _assignment_hint(assignments),
-        "kapitel-3": overall_hint,
-        "kapitel-4": str(theses_view.get("these_1", {}).get("summary_de", "")),
-        "kapitel-5": str(theses_view.get("these_2", {}).get("summary_de", "")),
-        "kapitel-6": str(theses_view.get("these_3", {}).get("summary_de", "")),
-        "anhang": str(backtest["falsification"]["summary_de"]),
-    }
-
-
 def _render_html(document: Mapping[str, Any]) -> str:
     environment = Environment(
         loader=FileSystemLoader(str(TEMPLATE_DIR)),
@@ -1619,12 +1513,9 @@ def _render_html(document: Mapping[str, Any]) -> str:
     )
     assignments = _thesis_assignment_context()
     return environment.get_template("dashboard.html.j2").render(
-        as_of=document["generated_at"],
-        mode=document["mode"],
         js_config=_js_config(),
         ki_schulden=document["ki_schulden"],
         ki_gap=_ki_gap_view(document["ki_schulden"], document.get("gaps", [])),
-        hints=_collapsible_hints(document, assignments),
         bubble_board=document.get("bubble_board"),
         theses=document.get("theses"),
         thesis_assignments=assignments,

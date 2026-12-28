@@ -13,9 +13,7 @@ import pytest
 EMPTY_CACHE = Path(__file__).resolve().parent / "fixtures" / "empty_cache"
 
 
-def summary_parts(html: str, section_id: str) -> tuple[str, str]:
-    """Titel und Hinweis einer Sektion markup-agnostisch aus dem Summary lesen."""
-
+def _summary_title(html: str, section_id: str) -> str:
     block = re.search(
         rf'<details[^>]*\bid="{re.escape(section_id)}"[^>]*>(.*?)</details>',
         html,
@@ -25,18 +23,17 @@ def summary_parts(html: str, section_id: str) -> tuple[str, str]:
     summary = re.search(r"<summary[^>]*>(.*?)</summary>", block.group(1), re.DOTALL)
     assert summary is not None
     inner = summary.group(1)
-    assert len(re.findall(r"<h2\b", inner)) == 1
+    assert '<span class="muted">' not in inner
     heading = re.search(r"<h2[^>]*>(.*?)</h2>", inner, re.DOTALL)
     assert heading is not None
-    title = " ".join(re.sub(r"<[^>]+>", " ", heading.group(1)).split())
     rest = inner[: heading.start()] + inner[heading.end() :]
-    hint = " ".join(re.sub(r"<[^>]+>", " ", rest).split())
-    return title, hint
+    assert rest.strip() == ""
+    return " ".join(re.sub(r"<[^>]+>", " ", heading.group(1)).split())
 
 
-@pytest.fixture(name="summary_parts")
-def _summary_parts_fixture() -> Callable[[str, str], tuple[str, str]]:
-    return summary_parts
+@pytest.fixture(name="summary_title")
+def _summary_title_fixture() -> Callable[[str, str], str]:
+    return _summary_title
 
 
 @pytest.fixture(autouse=True)

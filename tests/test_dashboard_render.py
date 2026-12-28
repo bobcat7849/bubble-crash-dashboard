@@ -255,7 +255,12 @@ def test_tc_3_4_german_strings_and_limitations_are_visible(
     assert html.count("<h3>Fehlalarme</h3>") == 1
     assert '<a href="#falsifikation">' not in html
     assert "Falsifikationsbericht weiter unten in diesem Kapitel" not in html
-    assert "Lauf vom" in html
+    assert "Lauf vom" not in html
+    assert 'class="stamp"' not in html
+    assert 'id="modus"' not in html
+    assert 'getElementById("modus")' not in html
+    assert data["generated_at"] == AS_OF.isoformat()
+    assert data["mode"] == "keyless"
     assert "function stageLegend" in html
     assert "Fehlalarm = Signal-Episode" in html
     assert "kein Signal" in html
@@ -450,12 +455,12 @@ TOP_LEVEL_KEYS = {
 def test_tc_3_10_top_level_sections_are_details_with_open_flags_and_summaries(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
-    summary_parts: Callable[[str, str], tuple[str, str]],
+    summary_title: Callable[[str, str], str],
 ) -> None:
     site_dir, _ = _render(tmp_path, monkeypatch)
     html, data = _read_outputs(site_dir)
 
-    assert html.count("<details") == 7
+    assert html.count("<details") == 6
     for section_id, expected_title in SECTION_TITLES.items():
         assert len(re.findall(rf'<details[^>]*\bid="{re.escape(section_id)}"', html)) == 1
         assert f'<section id="{section_id}"' not in html
@@ -464,47 +469,8 @@ def test_tc_3_10_top_level_sections_are_details_with_open_flags_and_summaries(
         assert bool(re.search(r"(?:^|\s)open(?:\s|>)", tag.group(0))) == (
             section_id in OPEN_SECTIONS
         )
-        title, hint = summary_parts(html, section_id)
-        assert title == expected_title
-        if section_id in OPEN_SECTIONS:
-            assert hint == ""
-        else:
-            assert hint
+        assert summary_title(html, section_id) == expected_title
         assert len(re.findall(rf'href="#{re.escape(section_id)}"', html)) >= 1
-
-    hints = {section_id: summary_parts(html, section_id)[1] for section_id in SECTION_TITLES}
-
-    assert hints["kapitel-1"] == ""
-    assignment_counts = []
-    for thesis_key in config.THESIS_KEYS:
-        count = (
-            len(config.THESIS_THRESHOLDED_INDICATORS[thesis_key])
-            + len(config.THESIS_OBSERVATION_INDICATORS[thesis_key])
-            + len(config.THESIS_OBSERVATION_GROUPS[thesis_key])
-        )
-        assignment_counts.append(f"{config.THESIS_LABELS_DE[thesis_key]}: {count}")
-    assignment_counts.append(
-        f"{config.THESIS_CROSS_CUTTING_LABEL_DE}: {len(config.THESIS_CROSS_CUTTING_INDICATORS) + 1}"
-    )
-    assert hints["kapitel-2"] == " · ".join(assignment_counts)
-
-    first_country = data["backtest"]["countries"][0]
-
-    def _percent_token(value: float | None) -> str:
-        if value is None:
-            return "–"
-        return f"{value * 100:.1f}".replace(".", ",") + " %"
-
-    assert hints["kapitel-3"] == (
-        f"Gesamt: Precision {_percent_token(first_country['overall_precision'])} · "
-        f"Recall {_percent_token(first_country['overall_recall'])}"
-    )
-    falsification_summary = data["backtest"]["falsification"]["summary_de"]
-    assert hints["anhang"] == falsification_summary
-    assert "…" not in hints["anhang"]
-    assert hints["kapitel-4"] == data["theses"]["these_1"]["summary_de"]
-    assert hints["kapitel-5"] == data["theses"]["these_2"]["summary_de"]
-    assert hints["kapitel-6"] == data["theses"]["these_3"]["summary_de"]
 
     assert data["ki_schulden"]["weight_display_de"] in html
     assert "Methodik" not in html
@@ -518,5 +484,5 @@ def test_tc_3_10_top_level_sections_are_details_with_open_flags_and_summaries(
     ):
         assert header in html
 
-    assert data["schema"] == 3
+    assert data["schema"] == 4
     assert set(data) == TOP_LEVEL_KEYS

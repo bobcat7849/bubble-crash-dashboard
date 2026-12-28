@@ -21,6 +21,13 @@ Kapitel 2 nur Zuordnung, Kapitel 3 Backtesting pro These, übrige Blöcke im Anh
 Methodik-Sektion — Entscheidungen D-27–D-32 in § 13; sie ersetzen/ergänzen D-20/D-21/D-23/D-24/
 D-25/D-26 wie dort markiert.
 
+Nachschärfung 2026-12-28 (Nutzerentscheidungen): sichtbare Titel/Nav-Labels ohne „Kapitel",
+Kapitel 1 nur Titel, Überschrift und die drei Thesen (Ober-These und Lesehilfe entfallen),
+Footer entfällt — D-33, § 13. Zweite Runde: Summary-Hinweistexte entfallen, Navigation trägt
+die vollen Titel — D-34. Dritte Runde (Ticket #15): Backtesting und Bewertung je These in
+einem Kapitel, Stamp-Zeile entfällt — D-35. Review-Fix: Thesen-JSON entschlackt
+(SCHEMA_VERSION → 4) — D-36.
+
 **Namens-Festlegungen (Vorschlag, vom Nutzer überschreibbar):** Repo
 `bobcat7849/bubble-crash-dashboard`, Pages <https://bobcat7849.github.io/bubble-crash-dashboard/>,
 Composite-Indikator **Schuldendruck-Index (SDI)** — benennt genau, was die Gewichte kodieren
@@ -306,7 +313,8 @@ Kunde ich nie: der Cache wird nie committet; veröffentlicht werden nur `dashboa
   Zusatzklick nach Ankersprung; Druckausgabe zeigt eingeklappte Sektionen nur als
   Summary-Zeile. (Ersetzt 2026-12-27 in Öffnungszuständen und Sektionsliste durch D-20,
   § 13: offen ist nur noch Kapitel 1; das Summary-Muster und die ids auf den
-  `<details>`-Elementen bleiben.)
+  `<details>`-Elementen bleiben. Nachschärfung 2026-12-28: auch das Summary-Muster entfällt —
+  Summary zeigt nur den Titel; D-34.)
 ## 5. SDI: Gewichte, Schwellen, Alarmlogik (FR-012, FR-017; OQ-003/004-Antworten)
 
 (Ergänzt 2026-12-27: Zuordnung der Indikatoren zu den drei Thesen nach D-21, § 13 — Gewichte
@@ -524,16 +532,16 @@ Dashboard-Sektion umgesetzt (Body-Dateien zur Issue-Anlage; [#8.3] blockiert von
 | FR-015 Precision/Recall | § 6.6 |
 | FR-016 Falsifikationsbericht | § 6.7 |
 | FR-017 Gefahrenstatus | § 5 Alarmlogik |
-| FR-018 Dashboard | D-14 (Methodik-Anzeige entfällt — D-27), D-19 (Öffnungszustände ersetzt durch D-20/D-27), D-27, D-30, Ticket 5 |
+| FR-018 Dashboard | D-14 (Methodik-Anzeige entfällt — D-27), D-19 (Öffnungszustände ersetzt durch D-20/D-27; Summary-Hinweise entfallen — D-34; Stamp-Zeile entfällt — D-35), D-27, D-30, D-33, D-34, D-35, Ticket 5 |
 | FR-019 Deploy | D-12, § 7 |
 | FR-020 KI-Schulden | D-16, § 3, § 7a |
 | FR-021 Bankaktien beobachten | D-17, § 5, § 7a |
 | FR-022 Staatszinslast beobachten | D-18, § 5 |
 | FR-023 Kreditstress beobachten | D-18, § 5 |
-| FR-024 Kreditblasen-Board | D-18 (ergänzt durch D-23), D-23, D-27 (Anhang-Heimat) |
-| FR-025 Kapitelstruktur | D-20 (ersetzt durch D-27), D-21, D-27, D-28, D-29, D-30 |
-| FR-026 Thesen (Kapitel 1) | D-21, D-27 |
-| FR-027 Thesen-Bewertung | D-22, D-25, D-31 |
+| FR-024 Kreditblasen-Board | D-18 (ergänzt durch D-23), D-23, D-27 (Anhang-Heimat), D-33 (Verweis-String) |
+| FR-025 Kapitelstruktur | D-20 (ersetzt durch D-27), D-21, D-27, D-28, D-29, D-30, D-33, D-34, D-35 |
+| FR-026 Thesen (Kapitel 1) | D-21, D-27, D-33 |
+| FR-027 Thesen-Bewertung | D-22, D-25, D-31, D-35, D-36 |
 | NFR-001–NFR-006 | D-15; § 2 Budget; § 9 Canary; § 7; D-12/D-03 |
 | C-001–C-008 | D-02 (C-001, Re-Pin 2026-12-13), D-16 (C-001, SEC-Neuaufnahme 2026-12-16); § 3/D-07 (C-002); § 3/§ 6 (C-003); D-10/§ 3 (C-004); D-05 (C-005); § 6.7 (C-006); § 3 (C-007); D-12/§ 7 (C-008) |
 
@@ -593,6 +601,14 @@ Dashboard-Sektion umgesetzt (Body-Dateien zur Issue-Anlage; [#8.3] blockiert von
   unverändert), nicht mehr auf der Seite; FR-012/OQ-003 „zentral dokumentiert" bleibt über
   config erfüllt. Bewusster Trade-off: Leser sehen die Kalibrierungs-Herkünfte nicht mehr im
   Dashboard.
+- **Hint-Entfall (D-34):** Der ungeschönte Falsifikations-Gesamtsatz (FR-016) ist nur noch
+  innerhalb des eingeklappten Anhangs sichtbar — die D-19-Auslegung „ohne Klick sichtbar"
+  ist mit den Summary-Hinweistexten zurückgenommen (Nutzerentscheidung 2026-12-28); FR-016
+  bleibt über den Falsifikationsbericht im Anhang erfüllt.
+- **Stamp-Entfall (D-35):** Erzeugungszeitstempel und Datenmodus sind nicht mehr in der
+  Kopfzeile sichtbar; der Datenmodus bleibt im Datenbasis-Block des Anhangs, der
+  Zeitstempel nur im JSON (`generated_at`). FR-018 passt der PM an (Nutzerentscheidung
+  2026-12-28, Ticket #15).
 
 ## 13. Nachtrag 2026-12-27: Kapitelstruktur und Thesen-Bewertung (FR-025–FR-027)
 
@@ -603,8 +619,8 @@ Quellen (C-001), keine neuen Schwellen (OQ-003/OQ-004), keine Backtest-Kalibrier
 stillen Schätzungen; „nicht verfügbar" bleibt sichtbar (FR-004). Jede Anzeige (Tabelle,
 Diagramm, Liste) bleibt genau einmal vorhanden; kompakte Zuordnungs- und Belegzeilen (Titel +
 Rolle, bei Urteilen Titel + Wert) sind keine zweite Anzeige, und Summary-Zeilen wiederholen
-bewusst einen Satz aus dem Kapitelinhalt (D-19-Muster — ihr Zweck). Engine-Mechanik (§ 5,
-§ 6) und Fetcher bleiben unberührt.
+bewusst einen Satz aus dem Kapitelinhalt (D-19-Muster — ihr Zweck; seit D-34 entfallen die
+Summary-Hinweistexte). Engine-Mechanik (§ 5, § 6) und Fetcher bleiben unberührt.
 
 - **D-20 Kapitelstruktur (FR-025, FR-018; ersetzt D-19 in Öffnungszuständen und
   Sektionsliste, ersetzt § 7a als Layout-Pin):** Acht Top-Level-`<details>` in fester
@@ -742,7 +758,9 @@ bewusst einen Satz aus dem Kapitelinhalt (D-19-Muster — ihr Zweck). Engine-Mec
   FR-016); die Thesen-Bewertung folgt dem FR-027-Wortlaut („nicht beurteilbar") — keine stille
   Vereinheitlichung. (Nachschärfung 2026-12-27: der Kontextverweis in Kapitel 6 lautet „siehe
   Anhang und Kapitel 3" — die Werte stehen nach D-27/D-28 im Anhang, der Backtest in Kapitel 3;
-  config-Konstante `THESIS_3_CONTEXT_REFERENCE_DE`.)
+  config-Konstante `THESIS_3_CONTEXT_REFERENCE_DE`. Nachschärfung 2026-12-28:
+  `THESIS_3_CONTEXT_REFERENCE_DE` = „siehe Anhang und Backtest"; die Basisnennung läuft über
+  `THESIS_3_BASIS_DE` — D-33.)
 
   QA-Pin 2026-12-27 — Land der Bewertung: top-level `theses` speist das erste (und derzeit
   einzige) Land aus `config.COUNTRIES`, die USA — dasselbe Vorbild wie `bubble_board`
@@ -767,7 +785,9 @@ bewusst einen Satz aus dem Kapitelinhalt (D-19-Muster — ihr Zweck). Engine-Mec
   dafür die Windows als Eingabe. Lage-Satz, Lagen-Karten, Bankkontext, Perzentile und Notizen
   bleiben unberührt; das Board bleibt reine Einordnung — die formalen Urteile stehen in
   Kapitel 4–6. (Nachschärfung 2026-12-27: Board-Heimat ist der Anhang — D-27; Claims-Tabelle
-  und vierte Zeile bleiben.)
+  und vierte Zeile bleiben. Nachschärfung 2026-12-28: der Verweis der vierten Zeile nennt
+  kein „Kapitel" — `BUBBLE_BOARD_CLAIM_BURST_REFERENCE_DE` = „siehe Backtest und Bewertung
+  von These 3" — D-33.)
 
 - **D-24 Kapitel 3: Bewertung je Indikator (FR-025 Kapitel 3; FR-016; D-17):** Je Indikator
   eine Bewertungszeile: Signalreihen (inkl. bank_failures über die D-10-Kennzahl) mit
@@ -847,19 +867,21 @@ D-20–D-26 wie oben markiert. Das Genau-einmal-Prinzip gilt verschärft auch f�
 - **D-27 Struktur nachgeschärft: Kapitel 1–6 + Anhang, keine Methodik (FR-025, FR-018;
   ersetzt D-20 in Struktur, Kapitelinhalten, Navigation und Hints):** Sieben Top-Level-
   `<details>`: `kapitel-1` offen, `kapitel-2`…`kapitel-6` und `anhang` eingeklappt
-  (D-19-Muster: informative Summary-Zeile, ids auf den `<details>`-Elementen, kein
-  Fragment-Öffnen-JS, keine verschachtelten `<details>`). Navigation: Kapitel 1–6 + Anhang
-  (Labels aus config); die alten ids `datenbasis`/`methodik` und alle früheren Anker entfallen.
+  (ids auf den `<details>`-Elementen, kein Fragment-Öffnen-JS, keine verschachtelten
+  `<details>`; Summary zeigt nur den Titel — Nachschärfung D-34 ersetzt die informative
+  Summary-Zeile des D-19-Musters). Navigation: Kapitel 1–6 + Anhang (Linktexte sind die
+  vollen Titel aus config, D-34); die alten ids `datenbasis`/`methodik` und alle früheren
+  Anker entfallen.
 
-| id | Titel | Load | Inhalt | Summary-Zeile |
-|---|---|---|---|---|
-| kapitel-1 | Kapitel 1: Die Thesen | offen | Vision wörtlich, drei Thesen wörtlich (FR-026), Lesehilfe — die Statements stehen nur hier (`UMBRELLA_THESIS_STATEMENT_DE`, `THESIS_STATEMENTS_DE`, `THESES_READING_GUIDE_DE`) | — |
-| kapitel-2 | Kapitel 2: Zuordnung der Indikatoren zu den Thesen | zu | nur Zuordnungsblöcke je These + thesenübergreifend (D-28); Blockköpfe nur These-Label; keine Werte, kein Board, kein Gefahrenstatus, keine KI-Sektion | je These die Anzahl zugeordneter Indikatoren/Gruppen (aus config) |
-| kapitel-3 | Kapitel 3: Backtesting pro These | zu | Gesamtzeile je Land; je These die Backtestzeilen ihrer Indikatoren; These 3 zusätzlich Crash-Fenster-Tabelle, Yield- und SDI-Composite-Zeile (D-29); kein Falsifikationsbericht | „Gesamt: Precision X % · Recall Y %" |
-| kapitel-4 | Kapitel 4: Bewertung von These 1 | zu | Urteil + Belegzeilen + Regeltext (D-31/D-22) | Urteilssatz These 1 |
-| kapitel-5 | Kapitel 5: Bewertung von These 2 | zu | Urteil + Belegzeilen + Regeltext (D-31/D-22) | Urteilssatz These 2 |
-| kapitel-6 | Kapitel 6: Bewertung von These 3 | zu | Urteil + Belegzeilen + Regeltext (D-31/D-22) | Urteilssatz These 3 |
-| anhang | Anhang | zu | h3-Blöcke in dieser Reihenfolge: „Kreditblase USA" (Jinja, `bubble_board`) · „Gefahrenstatus USA" (JS-Container `laender-inhalt`) · KI-Schulden (bestehende Sektion, Jinja) · „Falsifikationsbericht" (JS-Container `falsifikation-inhalt`) · „Datenbasis und Lücken" (JS-Container `datenbasis-inhalt`) | Falsifikations-Gesamtsatz (FR-016 bleibt ohne Klick sichtbar — die D-19-Regel lebt hier weiter) |
+| id | Titel | Load | Inhalt |
+|---|---|---|---|
+| kapitel-1 | 1: Die Thesen | offen | nur die Überschrift „Die drei Thesen" und die drei Thesen wörtlich (FR-026, `THESIS_STATEMENTS_DE`) — Ober-These-Balken und Lesehilfe entfallen (D-33) |
+| kapitel-2 | 2: Zuordnung der Indikatoren zu den Thesen | zu | nur Zuordnungsblöcke je These + thesenübergreifend (D-28); Blockköpfe nur These-Label; keine Werte, kein Board, kein Gefahrenstatus, keine KI-Sektion |
+| kapitel-3 | 3: Backtesting pro These | zu | Gesamtzeile je Land; je These die Backtestzeilen ihrer Indikatoren; These 3 zusätzlich Crash-Fenster-Tabelle, Yield- und SDI-Composite-Zeile (D-29); kein Falsifikationsbericht |
+| kapitel-4 | 4: Bewertung von These 1 | zu | Urteil + Belegzeilen + Regeltext (D-31/D-22) |
+| kapitel-5 | 5: Bewertung von These 2 | zu | Urteil + Belegzeilen + Regeltext (D-31/D-22) |
+| kapitel-6 | 6: Bewertung von These 3 | zu | Urteil + Belegzeilen + Regeltext (D-31/D-22) |
+| anhang | Anhang | zu | h3-Blöcke in dieser Reihenfolge: „Kreditblase USA" (Jinja, `bubble_board`) · „Gefahrenstatus USA" (JS-Container `laender-inhalt`) · KI-Schulden (bestehende Sektion, Jinja) · „Falsifikationsbericht" (JS-Container `falsifikation-inhalt`) · „Datenbasis und Lücken" (JS-Container `datenbasis-inhalt`) |
 
   Kapitel-Titel nennen nur das These-Label („Bewertung von These 1"), nie das Statement — das
   steht genau einmal in Kapitel 1. Anhang-Reihenfolge wie in FR-025 aufgezählt: Einordnung
@@ -873,6 +895,12 @@ D-20–D-26 wie oben markiert. Das Genau-einmal-Prinzip gilt verschärft auch f�
   nur noch im Falsifikationsbericht (bisher standen sie dort UND in der Methodik — Dedupe).
   Trade-off: Gewichte-/Schwellen-Herkünfte sind nicht mehr im Dashboard sichtbar, nur noch im
   Code dokumentiert (config, D-08/D-09 unverändert — Nutzerentscheidung; § 12).
+  (Nachschärfung 2026-12-28: sichtbare Titel und Nav-Labels ohne das Wort „Kapitel",
+  Kapitel-1-Inhalt entschlankt, Footer entfällt — D-33; die Tabelle oben ist bereits
+  angepasst. Zweite Runde (D-34): Summary-Hinweistexte entfallen — die Summary-Spalte ist
+  aus der Tabelle entfernt; Nav-Linktexte sind die vollen Titel. Dritte Runde (Ticket #15,
+  D-35): Struktur ersetzt — 6 Top-Level-Details, Backtesting und Bewertung je These in
+  einem Kapitel, `kapitel-6` entfällt; die Tabelle oben ist damit überholt.)
 
 - **D-28 Kapitel 2: nur die Zuordnung (FR-025; ersetzt den Kapitel-2-Inhalt aus D-20/D-21):**
   Inhalt sind ausschließlich die Zuordnungsblöcke aus den D-21-Konstanten — je These ein
@@ -908,7 +936,10 @@ D-20–D-26 wie oben markiert. Das Genau-einmal-Prinzip gilt verschärft auch f�
   Backtest-Frage zu These 3; die D-21-Klassifikation des SDI als thesenübergreifend bleibt
   unberührt). Kein Falsifikationsbericht in Kapitel 3 — die Einzellisten stehen nur im
   Anhang (FR-016). Genau eine Metrik-Darstellung im Dashboard: das bisherige
-  `metricsTable`-Rendering (zweite Kopie derselben Zeilen) fällt weg.
+  `metricsTable`-Rendering (zweite Kopie derselben Zeilen) fällt weg. (Nachschärfung
+  2026-12-28, dritte Runde — Ticket #15: die drei These-Gruppen sind eigene Kapitel mit je
+  einem Backtest- und einem Bewertungs-Block, die Gesamtzeile wandert in den Anhang — D-35;
+  Zeileninhalt, Zeilen-Menge und Dedupe bleiben.)
 
 - **D-30 Datenvertrag-Dedupe, SCHEMA_VERSION → 3 (FR-018, NFR-003, NFR-006; ersetzt D-25s
   Vertragsliste, Rendering-Split bleibt):** Das JSON trägt jede Metrik-Datenmenge genau
@@ -944,6 +975,10 @@ D-20–D-26 wie oben markiert. Das Genau-einmal-Prinzip gilt verschärft auch f�
   Wiederholung in Karten oder Zwischenüberschriften. Die Belegzeilen bleiben kompakt (Titel,
   Wert, Signalstatus, Schwellenabstand — dieselben Felder wie D-22); die zugehörigen
   Detailtabellen stehen im Anhang, Zusammenfassung-vs-Detail nach dem D-19-Muster.
+  (Nachschärfung 2026-12-28: der Regeltext zu These 3 nennt die Basis „(Backtest)" statt
+  „(Kapitel 3)" — D-33. Dritte Runde — Ticket #15: der Bewertungs-Block (Urteil, Belegzeilen,
+  Bewertungsland-Zeile, Regeltext) wandert inhaltlich unverändert als zweiter h3-Block in das
+  jeweilige These-Kapitel — D-35.)
 
 - **D-32 Test-Fortschreibung (DoR; ergänzt D-26):** Zusätzlich zu D-26 brechen erwartbar:
   Top-Level-Zahl und -ids (8 → 7: `kapitel-1`…`kapitel-6`, `anhang`; alte ids/Anker weg),
@@ -965,17 +1000,144 @@ D-20–D-26 wie oben markiert. Das Genau-einmal-Prinzip gilt verschärft auch f�
   weiter funktionieren; keine doppelte Metrik-Tabelle (Metrik-Marker genau einmal);
   JSON-Dedupe (kanonische Mengen genau einmal, Duplikat-Felder abwesend, Spread-Note nur
   in `spreads.note_de`); Hints nach D-27; Determinismus byte-identisch; Seitengewicht
+  ≤ 500 KB. (Nachschärfung 2026-12-28: alle Hint-bezogenen Erwartungen entfallen mit
+  D-34 — Summary zeigt nur den Titel, keine Hint-Vergleiche; Nav-Linktext-Assertions
+  prüfen die vollen Titel inklusive „Anhang". Dritte Runde — Ticket #15 (D-35): 6 statt
+  7 Details, These-Kapitel statt separates Backtest-Kapitel, kein `#modus`/„Lauf vom"/
+  `stamp` im HTML, JS ohne `getElementById("modus")`, Gesamtzeile im Anhang.)
+
+- **D-33 Titel ohne „Kapitel", Kapitel 1 entschlankt, Footer entfällt (Nutzerentscheidungen
+  2026-12-28; ergänzt D-22/D-23/D-27/D-31; DOM-ids und hrefs bleiben unverändert — Stand
+  D-35: `kapitel-1`…`kapitel-5` und `anhang`, `kapitel-6` entfällt):** Sichtbare Sektions-Titel führen das Wort „Kapitel" nicht
+  mehr — „1: Die Thesen", „2: Zuordnung der Indikatoren zu den Thesen", „3: Backtesting pro
+  These", „4: Bewertung von These 1", „5: Bewertung von These 2", „6: Bewertung von These 3",
+  „Anhang" (`CHAPTER_TITLES_DE`); die Navigation trägt nur die Labels „1"–„6" und „Anhang".
+  Sichtbare Verweise nennen kein „Kapitel": `BUBBLE_BOARD_CLAIM_BURST_REFERENCE_DE` = „siehe
+  Backtest und Bewertung von These 3" (vierte Board-Zeile, D-23); `THESIS_3_CONTEXT_REFERENCE_DE`
+  = „siehe Anhang und Backtest" (D-22); `THESIS_3_BASIS_DE` = „Crash-Fenster-Bilanz aus dem
+  Backtest (aktive Referenzkrisen mit Kursdaten)" — Basisnennung zu These 3 in Urteils- und
+  Regeltext, deckt den Nenner-N aus dem D-22-QA-Pin; der Regeltext zu These 3 endet auf
+  „(Backtest)" statt „(Kapitel 3)" (D-31). Die übrigen gepinnten Verweis-Strings folgen
+  derselben Regel — kein „Kapitel", Ziele heißen „Anhang", „Backtest", „KI-Schulden";
+  betroffen `BACKTEST_KI_REFERENCE_DE` und `BACKTEST_OAS_REFERENCE_DE` (D-24/D-29); der
+  Querverweis „Signalreihe bei These 1" (D-29) bleibt. Kapitel 1 zeigt nur den Sektions-Titel,
+  die Überschrift „Die drei Thesen" (config-String `THESES_HEADING_DE`, D-14) und die drei
+  Thesen wörtlich
+  (FR-026, `THESIS_STATEMENTS_DE`); der Ober-These-Balken und die Lesehilfe entfallen mit
+  ihren Konstanten (`UMBRELLA_THESIS_STATEMENT_DE`, `THESES_READING_GUIDE_DE` — aus
+  `core/config.py` entfernt; Wiederholung, Nutzerentscheidung) — die Vision-These ist damit
+  nicht mehr Teil der Anzeige. Das Footer-Element samt Text entfällt aus dem Template; die
+  Artifact-Regeln (C-008, D-12) bleiben unberührt. Tests: SECTION_TITLES- und Nav-Label-
+  Assertions ohne „Kapitel", Abwesenheit von Ober-These/Lesehilfe/Footer im HTML;
+  `THESIS_STATEMENTS_DE` bleibt die einzige Statement-Anzeige; fixture-basiert wie gehabt.
+  (Nachschärfung 2026-12-28, zweite Runde: die Nav-Labels sind die vollen Titel
+  (`CHAPTER_TITLES_DE`), `CHAPTER_NAV_LABELS_DE` entfällt; Summary-Hinweistexte entfallen
+  — D-34. Klarstellung: `THESIS_3_HISTORICAL_SUFFIX_DE` — im Datenvertrag
+  `historical_suffix_de` — wird im Bewertungs-Block von Kapitel 5 sichtbar gerendert
+  (D-22-Zusatz) und bleibt deshalb im Vertrag — D-36.)
+
+- **D-34 Keine Summary-Hinweistexte, Navigation mit vollen Titeln (Nutzerentscheidungen
+  2026-12-28, „entferne alle grauen texte neben den titelzeilen" / „füge in die
+  navigationslinks oben die gesamte bezeichnung des titels statt nur die nummer"; ersetzt
+  die D-19/D-27-Regel der informativen Summary-Zeile — FR-018/FR-025 passt der PM an):**
+  Die grauen Hinweiszeilen neben den Titeln (`<span class="muted">` neben den Kapitel-/
+  Anhang-Titeln) entfallen vollständig: jede eingeklappte Sektion zeigt nur ihren Titel im
+  Summary, Kapitel 1 bleibt offen. `_collapsible_hints` und der `hints`-Kontext verlassen
+  den Render-Pfad (render + Template); `CHAPTER_NAV_LABELS_DE` entfällt. Die Navigation
+  trägt die vollen Titel als Linktext — „1: Die Thesen", „2: Zuordnung der Indikatoren zu
+  den Thesen", „3: Backtesting pro These", „4: Bewertung von These 1", „5: Bewertung von
+  These 2", „6: Bewertung von These 3", „Anhang" (aus `CHAPTER_TITLES_DE`) —, DOM-ids/hrefs
+  `#kapitel-1`… bleiben unverändert. Zusammenfassungen im Inhalt bleiben unberührt: Board
+  „Lage in einem Satz", Gesamtzeile in Kapitel 3, Urteilssätze in Kapitel 4–6. Ausgewiesene
+  Folge: der ungeschönte Falsifikations-Gesamtsatz ist nur noch innerhalb des eingeklappten
+  Anhangs sichtbar — FR-016 bleibt über den Bericht erfüllt, die D-19-Auslegung „ohne Klick
+  sichtbar" ist zurückgenommen (§ 12). Tests (Fortschreibung D-32): alle Hint-Vergleiche
+  entfallen, Summary zeigt nur den Titel; Nav-Linktexte == `CHAPTER_TITLES_DE` inklusive
+  „Anhang". (Nachschärfung 2026-12-28, dritte Runde — Ticket #15: Titel und Nav folgen D-35 —
+  drei kombinierte These-Kapitel, `anhang` bleibt; die ids `kapitel-3`…`kapitel-5` sind neu
+  belegt, `kapitel-6` entfällt.)
+
+- **D-35 Backtesting und Bewertung je These in einem Kapitel; Stamp-Zeile entfällt
+  (Nutzerentscheidungen 2026-12-28, Ticket #15; ersetzt die D-27/D-29/D-31-Struktur —
+  Urteilslogik, Datenvertrag und Dedupe bleiben unverändert):** Sechs Top-Level-`<details>`
+  (`kapitel-1` offen, Rest zu; Summary zeigt nur den Titel — D-34; kein Wort „Kapitel" in
+  sichtbaren Titeln, Nav trägt die vollen Titel):
+
+| id | Titel | Load | Inhalt |
+|---|---|---|---|
+| kapitel-1 | 1: Die Thesen | offen | unverändert (D-33): Überschrift „Die drei Thesen" + drei Thesen wörtlich |
+| kapitel-2 | 2: Zuordnung der Indikatoren zu den Thesen | zu | unverändert (D-28) |
+| kapitel-3 | 3: Backtesting und Bewertung von These 1 | zu | h3 „Backtest": Metrikzeilen der These-1-Indikatoren inkl. `BACKTEST_KI_REFERENCE_DE`-Verweiszeile (JS-Container `these-1-backtest`) · h3 „Bewertung": Urteil, Belegzeilen, Bewertungsland-Zeile, Regeltext (Jinja aus `theses`, D-22/D-31) |
+| kapitel-4 | 4: Backtesting und Bewertung von These 2 | zu | entsprechend These 2 (JS `these-2-backtest`; margin_debt-Querverweis, `BACKTEST_OAS_REFERENCE_DE`) |
+| kapitel-5 | 5: Backtesting und Bewertung von These 3 | zu | h3 „Backtest": Yield-Zeile (bestätigend), SDI-Composite-Zeile, Crash-Fenster-Tabelle aus `backtest.crises` — genau einmal im Dashboard (JS `these-3-backtest`) · h3 „Bewertung": Urteil mit Zählung (N/N), Verweis auf die Tabelle im selben Kapitel, Kontextverweis (`THESIS_3_CONTEXT_REFERENCE_DE`), Regeltext „(Backtest)" |
+| anhang | Anhang | zu | unverändert (D-27): „Kreditblase USA" · „Gefahrenstatus USA" · KI-Schulden · „Falsifikationsbericht" (am Anfang die Gesamtzeile „Gesamt: Precision X % · Recall Y %" je Land) · „Datenbasis und Lücken" |
+
+  Ordnung je These-Kapitel: erst der Backtest-Block (erprobte Aussagekraft der Belege),
+  dann der Bewertungs-Block (Urteil) — die FR-025-Erzählfolge „Belege, dann Urteil" und der
+  Kapiteltitel nennen Backtesting zuerst; die h3-Labels kommen aus config (D-14). JS:
+  der Container `backtest-inhalt` entfällt; ein Fetch-Handler füllt `these-1-backtest`,
+  `these-2-backtest`, `these-3-backtest` und die Anhang-Container; die Bewertung bleibt
+  Jinja-statisch aus dem Dokument (D-25). Crash-Fenster nur einmal (These 3): die Tabelle
+  steht im Backtest-Block (sie ist die Qualifikationsbilanz nach D-06), die Bewertung nennt
+  Urteil und Zählung und den entscheidenden Befund in einem Satz (nicht qualifizierende oder
+  kursdatenlose Krise) — keine zweite Liste je Krise, Zusammenfassung-vs-Detail nach dem
+  D-30-Muster; `backtest.crises` bleibt die kanonische Quelle, der Datenvertrag ist
+  unverändert (keine neue Schema-Version). (D-36-Ergänzung 2026-12-28: das `theses`-Objekt
+  wird entschlackt, SCHEMA_VERSION → 4 — `backtest.crises` und die Backtest-Felder bleiben
+  unverändert.) Gesamtzeile: „Gesamt: Precision X % · Recall Y %"
+  je Land (aus `backtest.countries[].overall_*`, Felder bleiben) steht als eine Zeile am
+  Anfang des Falsifikationsbericht-Blocks im Anhang — FR-015-Gesamtausweis, keine Dopplung
+  zum Falsifikations-Gesamtsatz (der nennt absolute Zahlen); die Kapitel tragen keine
+  Gesamtzeile. Kopfzeile: `<p class="stamp">` („Lauf vom … · Datenmodus: … · Datenstände je
+  Indikator in der Tabelle") entfällt vollständig samt `#modus`-Span; das Client-JS greift
+  nicht mehr auf `#modus` zu (Zeile weg). `generated_at` und `mode` bleiben im JSON; der
+  Datenbasis-Block im Anhang zeigt Datenmodus und Abrufzeitpunkt weiterhin. FR-018 passt
+  der PM an. Anhang-Inhalte, Reihenfolge und Dedupe (D-30) bleiben; keine Methodik-Sektion.
+  Tests (Fortschreibung D-32): 6 statt 7 Top-Level-details; SECTION_TITLES („3: Backtesting
+  und Bewertung von These 1" usw.), OPEN_SECTIONS = {"kapitel-1"}; `kapitel-6`-id und die
+  alten Einzel-Titel weg; Nav 6 Links mit vollen Titeln; die Struktur-Tests der #13-Umsetzung
+  und TC-3.10: kein separates Backtest-Kapitel, These-Gruppen in `these-N-backtest`;
+  Crash-Fenster-Tabelle genau einmal (Kapitel 5), Bewertung ohne zweite Krisenzeilen;
+  Gesamtzeile nur im Anhang; kein `#modus`, kein „Lauf vom", keine `stamp`-Klasse im HTML,
+  JS ohne `getElementById("modus")`; TC-3.4 bricht, die TC-3.1-JSON-Assertionen
+  (`generated_at`, `mode`) überleben; Determinismus byte-identisch; Seitengewicht
   ≤ 500 KB.
 
+- **D-36 Thesen-JSON entschlackt — nur Felder mit Verbraucher (Review-Fix 2026-12-28;
+  ergänzt D-25/D-35, SCHEMA_VERSION → 4; ersetzt die Schema-Pins aus D-30/D-32, dort → 3):**
+  Jedes `theses`-Feld hat genau einen Verbraucher; Duplikate und Felder ohne Renderer
+  (Dead Payload) entfallen — Fortsetzung des D-30-Dedupe auf das Thesen-Objekt. Behalten je
+  These: `key`, `nr`, `statement_de` (FR-026-Wortlaut als Teil des veröffentlichten
+  Datenvertrags), `verdict_de`, `badge_class`, `rule_de`, `note_de`; nur these_1/these_2
+  zusätzlich `basis_de`, `missing_note_de`, `evidence`, `context` — Urteilsbasis aus
+  Indikatorwerten (D-22); nur these_3 zusätzlich `historical_suffix_de` (sichtbar im
+  Bewertungs-Block von Kapitel 5, D-22-Zusatz), `priced_count`, `qualified_count`,
+  `non_qualifying`, `without_price_data` — die Crash-Fenster-Bilanz als Zählwerte statt
+  Indikatorzeilen (D-22-QA-Pin). Entfallen bei allen Thesen: `summary_de` (war Hint-Payload,
+  entfallen mit D-34), `basis_total`, `basis_available`, `basis_signaling` (Zählwerte ohne
+  Renderer — die Belegzeilen tragen die Information sichtbar) und `missing` (Liste ohne
+  Renderer; `missing_note_de` benennt die Lücke); bei these_3 zusätzlich `basis_de`,
+  `missing_note_de`, `evidence`, `context` (These 3 hat keine Indikator-Belegzeilen, ihre
+  Basis ist die Fensterbilanz). Engine, Urteilslogik (D-22) und Seitenstruktur (D-35)
+  unberührt. Tests (Fortschreibung D-32/D-35): Schema-Assertion → 4; die
+  Vertrags-Tests der #13-Umsetzung prüfen die Feldmenge je These (these_3 ohne
+  `evidence`/`context`, alle ohne `summary_de`/`basis_*`/`missing`); fixture-basiert,
+  keine Shipped-Data-Assertions.
+
 Umsetzung (Reihenfolge; ersetzt den Runden-1-Absatz): 1. `core/config.py` — Kapitel-/Anhang-
-Konstanten (Label-Titel, Nav), `BACKTEST_OAS_REFERENCE_DE`, Querverweis-/Hint-Vorlagen;
+Konstanten (Label-Titel; Nav-Linktexte = volle Titel, `CHAPTER_NAV_LABELS_DE` entfällt —
+D-34), `BACKTEST_OAS_REFERENCE_DE`, Querverweis-Vorlagen (Hint-Vorlagen entfallen — D-34);
 Urteils- und Zuordnungskonstanten wie D-21/D-22 unverändert. 2. `core/theses.py` —
 unverändert (D-22). 3. `generators/render.py` — `indicator_ratings` mit `theses`-Feld,
 Dedupe nach D-30 (Löschungen in `_country_backtest_view`, `_backtest_document`,
-`_country_view`, KI-Notes), Hints nach D-27, SCHEMA_VERSION 3, schlanker config-Export der
-zwei JS-Konstanten statt `_methodik_context()`; `theses`-Sicht unverändert (D-25/D-22).
-4. `templates/dashboard.html.j2` — sieben Top-Level-Details plus Anhang, Navigation,
-Kapitel-2-Blöcke, Anhang-Blöcke in gepinner Reihenfolge, Kapitel-4–6 (Label-Titel),
-Methodik-Blöcke weg; JS: These-Gruppen aus `indicator_ratings`, Fenster aus
-`backtest.crises`, Falsifikation/Datenbasis unverändert. 5. Tests nach D-32. Unberührt:
+`_country_view`, KI-Notes), Hint-Entfall nach D-34 (`_collapsible_hints`/`hints`-Kontext aus
+dem Render-Pfad), `theses`-Entschlackung nach D-36 (Feldmengen je These), SCHEMA_VERSION 4,
+schanker config-Export der zwei JS-Konstanten statt `_methodik_context()`; Urteilslogik
+unverändert (D-22).
+4. `templates/dashboard.html.j2` — sechs Top-Level-Details plus Anhang (D-35: These-Kapitel
+mit je Backtest- und Bewertungs-Block), Navigation, Kapitel-2-Blöcke, Anhang-Blöcke in
+gepinner Reihenfolge, Methodik- und Footer-Blöcke weg (D-33), Stamp-Zeile und
+`#modus`-Zugriff weg (D-35); JS: These-Gruppen aus `indicator_ratings` in `these-N-backtest`,
+Fenster aus `backtest.crises` nur im These-3-Kapitel, Falsifikation mit vorangestellter
+Gesamtzeile, Datenbasis unverändert. 5. Tests nach D-32/D-35/D-36. Unberührt:
 `engines/`, Fetcher, `scripts/`, Workflow, `curated/`.
