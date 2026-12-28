@@ -1403,6 +1403,14 @@ unverändert. 5. Tests nach D-32/D-35/D-36/D-37. Unberührt:
   angezeigt. Das Kreditblasen-Board samt „Übersicht der Lage zu den drei Thesen" wird im
   Anhang nicht mehr gerendert (Nutzerentscheidung 2026-12-28); die Anhang-Blöcke beginnen
   mit dem Gefahrenstatus USA.
+
+- **D-41 Backtest je These nur mit den thesen-eigenen Indikatoren (FR-025/FR-027,
+  Nutzerentscheidung 2026-12-28; ersetzt D-38s „alle 18 Einträge in jeder Tabelle"):** Der
+  Backtest jeder These listet und bewertet dieselben Indikatoren wie die Bewertung
+  (`config.thesis_indicator_keys(thesis_key)`): These 1 10 Zeilen, These 2 10 Zeilen, These 3
+  3 Zeilen; die vollständige 18er-Liste aus Kapitel 1 erscheint nicht mehr in jedem Backtest.
+  Die Erklärungssätze bleiben für die enthaltenen Einträge; Gruppen-/SDI-Verweise und der
+  key-Join im JS bleiben unverändert. Tests prüfen die Listen 10/10/3 statt 18/18/18.
   Tests: Bewertung aus allen Indikatoren (These 1/2/3), Kanten der neuen Schwellen,
   Gruppen-/SDI-Signale, einheitliche Indikatorenliste ohne Beleg/Kontext, These 3 ohne
   Crash-Fenster-Urteil; Fixture-basiert, kein Shipped-Data-Assertion.

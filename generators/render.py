@@ -723,39 +723,33 @@ def _backtest_role_de(thesis_key: str, key: str) -> str:
 
 
 def _backtest_table_rows(thesis_key: str) -> list[dict[str, Any]]:
-    """Eine vollständige Backtest-Zeile je These (D-38): 12 Specs, 5 Gruppen, SDI."""
+    """Die Backtest-Zeilen einer These: genau ihre eigenen Indikatoren (D-41)."""
 
     sentences = config.BACKTEST_CONTEXT_SENTENCES_DE[thesis_key]
     rows: list[dict[str, Any]] = []
-    for spec in config.INDICATOR_SPECS:
+    for key in config.thesis_indicator_keys(thesis_key):
+        if key in config.INDICATOR_BY_KEY:
+            spec = config.INDICATOR_BY_KEY[key]
+            title_de = spec.title_de
+            role_de = _backtest_role_de(thesis_key, key)
+            reference = None
+        elif key == config.THESIS_CROSS_CUTTING_SDI_KEY:
+            title_de = backtest.COMPOSITE_TITLE_DE
+            role_de = config.THESIS_ROLE_CROSS_CUTTING_DE
+            reference = None
+        else:
+            title_de = config.thesis_indicator_title_de(key)
+            role_de = config.THESIS_ROLE_KI_OBSERVATION_DE
+            reference = "oas" if key == "oas_spreads" else "ki"
         rows.append(
             {
-                "key": spec.key,
-                "title_de": spec.title_de,
-                "role_de": _backtest_role_de(thesis_key, spec.key),
-                "sentence_de": sentences[spec.key],
-                "reference": None,
+                "key": key,
+                "title_de": title_de,
+                "role_de": role_de,
+                "sentence_de": sentences[key],
+                "reference": reference,
             }
         )
-    for group_key, group_title in _backtest_group_entries():
-        rows.append(
-            {
-                "key": group_key,
-                "title_de": group_title,
-                "role_de": config.THESIS_ROLE_KI_OBSERVATION_DE,
-                "sentence_de": sentences[group_key],
-                "reference": "oas" if group_key == "oas_spreads" else "ki",
-            }
-        )
-    rows.append(
-        {
-            "key": config.THESIS_CROSS_CUTTING_SDI_KEY,
-            "title_de": backtest.COMPOSITE_TITLE_DE,
-            "role_de": config.THESIS_ROLE_CROSS_CUTTING_DE,
-            "sentence_de": sentences[config.THESIS_CROSS_CUTTING_SDI_KEY],
-            "reference": None,
-        }
-    )
     return rows
 
 

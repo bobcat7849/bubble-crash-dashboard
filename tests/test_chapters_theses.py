@@ -1271,13 +1271,18 @@ def test_tc_13_15_backtest_tables_list_all_entries_with_roles_sentences_and_spar
     ratings = document["backtest"]["countries"][0]["indicator_ratings"]
     ratings_by_key = {row["key"]: row for row in ratings}
     expected_key_lists = []
+    expected_lengths = {"these_1": 10, "these_2": 10, "these_3": 3}
     for thesis_key in config.THESIS_KEYS:
         rows = tables[thesis_key]
-        assert [row["key"] for row in rows] == canonical_keys
+        expected_keys = list(config.thesis_indicator_keys(thesis_key))
+        assert [row["key"] for row in rows] == expected_keys
+        assert len(rows) == expected_lengths[thesis_key]
         expected_key_lists.append([row["key"] for row in rows])
         sentences = config.BACKTEST_CONTEXT_SENTENCES_DE[thesis_key]
-        assert set(sentences) == set(canonical_keys)
-        assert all(isinstance(sentences[key], str) and sentences[key].strip() for key in sentences)
+        assert set(expected_keys) <= set(sentences)
+        assert all(
+            isinstance(sentences[key], str) and sentences[key].strip() for key in expected_keys
+        )
         for row in rows:
             key = row["key"]
             assert row["sentence_de"] == sentences[key]
@@ -1304,7 +1309,13 @@ def test_tc_13_15_backtest_tables_list_all_entries_with_roles_sentences_and_spar
                 else:
                     assert row["role_de"] == config.BACKTEST_ROLE_NOT_ASSIGNED_DE
                 assert row["reference"] is None
-    assert expected_key_lists[0] == expected_key_lists[1] == expected_key_lists[2]
+    assert [len(keys) for keys in expected_key_lists] == [10, 10, 3]
+    for thesis_key in config.THESIS_KEYS:
+        assert config.KEY_GOV_INTEREST in expected_key_lists[config.THESIS_KEYS.index(thesis_key)]
+        assert (
+            config.THESIS_CROSS_CUTTING_SDI_KEY
+            in expected_key_lists[config.THESIS_KEYS.index(thesis_key)]
+        )
 
     for marker in (
         "TABLE_HEADER_ROLE",
