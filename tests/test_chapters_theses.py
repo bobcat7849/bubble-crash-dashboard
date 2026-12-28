@@ -103,9 +103,10 @@ def test_tc_13_1_chapter_structure_and_navigation(
     html = result.html_path.read_text(encoding="utf-8")
     data = result.document
 
-    assert html.count("<details") == 5
-    assert html.count("</details>") == 5
-    assert config.CHAPTER_KEYS[-1] == "anhang"
+    assert html.count("<details") == 4
+    assert html.count("</details>") == 4
+    assert config.CHAPTER_KEYS[-1] == "kapitel-4"
+    assert "anhang" not in config.CHAPTER_KEYS
     assert "kapitel-5" not in config.CHAPTER_KEYS
     assert "kapitel-6" not in config.CHAPTER_KEYS
     for chapter_key in config.CHAPTER_KEYS:
@@ -139,6 +140,7 @@ def test_tc_13_1_chapter_structure_and_navigation(
         "ki-schulden",
         "datenbasis",
         "methodik",
+        "anhang",
         "kapitel-5",
         "kapitel-6",
     ):
@@ -151,10 +153,9 @@ def test_tc_13_1_chapter_structure_and_navigation(
         container_id = f"these-{thesis_nr}-backtest"
         assert html.count(f'id="{container_id}"') == 1
         assert f'id="{container_id}"' in _section_html(html, chapter_key)
-    appendix_block = re.search(r'<details[^>]*\bid="anhang"[^>]*>.*?</details>', html, re.DOTALL)
-    assert appendix_block is not None
-    for container_id in ("laender-inhalt", "falsifikation-inhalt", "datenbasis-inhalt"):
-        assert f'id="{container_id}"' in appendix_block.group(0)
+    assert 'id="laender-inhalt"' in _section_html(html, "kapitel-2")
+    for container_id in ("falsifikation-inhalt", "datenbasis-inhalt"):
+        assert f'id="{container_id}"' in _section_html(html, "kapitel-4")
 
     assert "Kapitel" not in html
     assert "Lesehilfe" not in html
@@ -273,12 +274,11 @@ def test_tc_13_4_indicator_assignment_invariants() -> None:
         "kapitel-2",
         "kapitel-3",
         "kapitel-4",
-        "anhang",
     ]
+    assert "anhang" not in config.CHAPTER_TITLES_DE
     assert "kapitel-5" not in config.CHAPTER_TITLES_DE
     assert "kapitel-6" not in config.CHAPTER_TITLES_DE
     assert list(config.CHAPTER_TITLES_DE) == list(config.CHAPTER_KEYS)
-    assert config.CHAPTER_TITLES_DE["anhang"] == "Anhang"
     spec_keys = {spec.key for spec in config.INDICATOR_SPECS}
     assigned: set[str] = set()
     for mapping in (
@@ -388,7 +388,7 @@ def test_tc_13_5_thesis_1_and_2_judgement_rule() -> None:
         )
         assert none_available.verdict_de == config.VERDICT_NICHT_BEURTEILBAR_DE
         assert none_available.missing_note_de is not None
-        assert "Datenbasis und Lücken" in none_available.missing_note_de
+        assert none_available.missing_note_de.startswith("Nicht verfügbar:")
         for key in keys:
             title = config.thesis_indicator_title_de(key)
             assert title in none_available.missing
@@ -814,7 +814,7 @@ def test_tc_13_8_board_claims_title_rows_and_burst_row(tmp_path: Path) -> None:
     assert board["bank_context"]["title_de"] == config.BUBBLE_BOARD_BANK_CONTEXT_TITLE_DE
     assert len(board["bank_context"]["rows"]) == 3
     assert 'id="kreditblase"' not in html
-    assert 'id="anhang"' in html
+    assert 'id="anhang"' not in html
 
 
 def test_tc_13_8_board_burst_row_follows_thesis3_verdict(tmp_path: Path) -> None:
@@ -947,7 +947,7 @@ def test_tc_13_10_chapter_one_contains_theses_and_assignment_blocks(tmp_path: Pa
     assert "<svg" not in chapter1
     assert "Perzentil" not in chapter1
     assert config.BUBBLE_BOARD_TITLE_DE not in chapter1
-    assert config.ANHANG_STATUS_TITLE_DE not in chapter1
+    assert config.GEFAHRENSTATUS_TITLE_DE not in chapter1
     assert config.AI_DEBT_SECTION_TITLE_DE not in chapter1
     assert config.AI_DEBT_GAP_DEFINITION_DE not in chapter1
     assert "laender-inhalt" not in chapter1
@@ -993,7 +993,12 @@ def test_tc_13_11_thesis_chapters_combine_backtest_then_rating(tmp_path: Path) -
             < chapter.index(rating_heading)
         )
         assert 'id="backtest-inhalt"' not in chapter
-        assert "Falsifikationsbericht" not in chapter
+        if chapter_key == "kapitel-4":
+            assert config.FALSIFICATION_TITLE_DE in chapter
+            assert config.DATA_BASIS_TITLE_DE in chapter
+        else:
+            assert config.FALSIFICATION_TITLE_DE not in chapter
+            assert config.DATA_BASIS_TITLE_DE not in chapter
         assert "Fehlalarme" not in chapter
         assert "Limitationen" not in chapter
         assert "Gesamt: Precision " not in chapter
@@ -1043,34 +1048,55 @@ def test_tc_13_11_thesis_chapters_combine_backtest_then_rating(tmp_path: Path) -
     assert config.BACKTEST_OAS_REFERENCE_DE in html
     assert html.count(config.BACKTEST_KI_REFERENCE_DE) == 1
     assert html.count(config.BACKTEST_OAS_REFERENCE_DE) == 1
-    assert config.BACKTEST_SDI_REFERENCE_DE in html
-    assert html.count(config.BACKTEST_SDI_REFERENCE_DE) == 1
+    assert "SDI-Verlauf im Anhang" not in html
     assert html.count("<h3>Fehlalarme</h3>") == 1
 
 
-# --- TC-13.12: Anhang und JS-Config -----------------------------------------
+# --- TC-13.12: Anhang-Inhalte in den Kapiteln, JS-Config --------------------
 
 
-def test_tc_13_12_appendix_order_containers_and_js_config(tmp_path: Path) -> None:
+def test_tc_13_12_appendix_content_lives_in_thesis_chapters_and_js_config(
+    tmp_path: Path,
+) -> None:
     result = _render(tmp_path)
     document = result.document
     html = result.html_path.read_text(encoding="utf-8")
-    appendix = _section_html(html, "anhang")
 
-    headings = [
-        " ".join(text.split()) for text in re.findall(r"<h3>(.*?)</h3>", appendix, re.DOTALL)
+    assert 'id="anhang"' not in html
+    chapter2 = _section_html(html, "kapitel-2")
+    chapter3 = _section_html(html, "kapitel-3")
+    chapter4 = _section_html(html, "kapitel-4")
+
+    headings2 = [
+        " ".join(text.split()) for text in re.findall(r"<h3>(.*?)</h3>", chapter2, re.DOTALL)
     ]
-    assert headings == [
-        config.ANHANG_STATUS_TITLE_DE,
-        document["ki_schulden"]["title_de"],
-        config.ANHANG_FALSIFICATION_TITLE_DE,
-        config.ANHANG_DATA_TITLE_DE,
+    assert config.GEFAHRENSTATUS_TITLE_DE in headings2
+    assert document["ki_schulden"]["title_de"] in headings2
+    assert headings2.index(config.GEFAHRENSTATUS_TITLE_DE) < headings2.index(
+        document["ki_schulden"]["title_de"]
+    )
+    assert 'id="laender-inhalt"' in chapter2
+    assert config.BUBBLE_BOARD_TITLE_DE not in chapter2
+    assert config.BUBBLE_BOARD_CLAIMS_TITLE_DE not in chapter2
+
+    headings3 = [
+        " ".join(text.split()) for text in re.findall(r"<h3>(.*?)</h3>", chapter3, re.DOTALL)
     ]
-    assert config.BUBBLE_BOARD_TITLE_DE not in appendix
-    assert config.BUBBLE_BOARD_CLAIMS_TITLE_DE not in appendix
-    for container_id in ("laender-inhalt", "falsifikation-inhalt", "datenbasis-inhalt"):
-        assert f'id="{container_id}"' in appendix
-    assert 'id="backtest-inhalt"' not in appendix
+    assert document["ki_schulden"]["spreads"]["title_de"] in headings3
+    assert config.AI_DEBT_SPREADS_DEFINITION_DE in chapter3
+    assert config.AI_DEBT_SPREADS_IDS[0] in chapter3
+
+    headings4 = [
+        " ".join(text.split()) for text in re.findall(r"<h3>(.*?)</h3>", chapter4, re.DOTALL)
+    ]
+    assert config.FALSIFICATION_TITLE_DE in headings4
+    assert config.DATA_BASIS_TITLE_DE in headings4
+    assert headings4.index(config.FALSIFICATION_TITLE_DE) < headings4.index(
+        config.DATA_BASIS_TITLE_DE
+    )
+    for container_id in ("falsifikation-inhalt", "datenbasis-inhalt"):
+        assert f'id="{container_id}"' in chapter4
+
     assert 'id="backtest-inhalt"' not in html
     assert "Gesamt: Precision " in html
     assert html.count("Gesamt: Precision ") == 1
@@ -1147,7 +1173,13 @@ def test_tc_13_13_thesis_chapters_have_badge_indicators_rule_once(
         assert f"<h3>{config.THESIS_INDICATORS_HEADING_DE}</h3>" in chapter
         assert "Belegzeilen" not in chapter
         assert "Kontext (Beobachtung, kein Urteil)" not in chapter
+        next_heading = {
+            "kapitel-2": config.GEFAHRENSTATUS_TITLE_DE,
+            "kapitel-3": document["ki_schulden"]["spreads"]["title_de"],
+            "kapitel-4": config.FALSIFICATION_TITLE_DE,
+        }[chapter_key]
         rating_part = chapter.split(f"<h3>{config.THESIS_RATING_TITLE_DE}</h3>", 1)[1]
+        rating_part = rating_part.split(f"<h3>{next_heading}</h3>", 1)[0]
         assert rating_part.count("<table") == 1
         assert rating_part.count("<tr") == len(thesis["evidence"]) + 1
         for row in thesis["evidence"]:
@@ -1326,7 +1358,6 @@ def test_tc_13_15_backtest_tables_list_all_entries_with_roles_sentences_and_spar
         config.BACKTEST_TABLE_HEADER_PRECISION_RECALL_DE,
         config.BACKTEST_TABLE_HEADER_EPISODES_DE,
         config.BACKTEST_TABLE_HEADER_SPARKLINE_DE,
-        config.BACKTEST_SDI_REFERENCE_DE,
     ):
         assert marker in html
     assert 'class="backtest-table"' in html
@@ -1380,9 +1411,11 @@ def test_tc_13_15_backtest_tables_list_all_entries_with_roles_sentences_and_spar
     assert 'row.reference === "oas"' in thesis_fn
     assert "KI_REFERENCE" in thesis_fn
     assert "OAS_REFERENCE" in thesis_fn
-    assert "SDI_REFERENCE" in thesis_fn
-    assert "row.key === SDI_KEY" in thesis_fn
+    assert "SDI_REFERENCE" not in thesis_fn
+    assert "row.key === SDI_KEY" not in thesis_fn
     assert "row.key !== SDI_KEY" not in thesis_fn
+    assert "country.sdi.history" in html
+    assert "indicatorsByKey[SDI_KEY]" in html
     assert "sparkline(indicator, windows, domain)" in thesis_fn
     assert "sharedDomain(chapterIndicators, windows)" in thesis_fn
     assert "axisSvg(domain)" in thesis_fn
@@ -1397,10 +1430,10 @@ def test_tc_13_15_backtest_tables_list_all_entries_with_roles_sentences_and_spar
     assert "keys[0] === thesisKey" not in thesis_fn
 
 
-# --- TC-13.16: Anhang ohne Sparklines, These-3-Kontext-Minitabelle ----------
+# --- TC-13.16: Gefahrenstatus ohne Sparklines, These-3-Kontext-Minitabelle --
 
 
-def test_tc_13_16_appendix_has_no_sparklines_and_thesis3_context_mini_table(
+def test_tc_13_16_gefahrenstatus_has_no_sparklines_and_thesis3_context_mini_table(
     tmp_path: Path,
 ) -> None:
     result = _render(tmp_path)
@@ -1419,6 +1452,7 @@ def test_tc_13_16_appendix_has_no_sparklines_and_thesis3_context_mini_table(
     assert "context" not in document["theses"]["these_3"]
     chapter4 = _section_html(html, "kapitel-4")
     rating_part = chapter4.split(f"<h3>{config.THESIS_RATING_TITLE_DE}</h3>", 1)[1]
+    rating_part = rating_part.split(f"<h3>{config.FALSIFICATION_TITLE_DE}</h3>", 1)[0]
     assert config.INDICATOR_BY_KEY[config.KEY_YIELD_CURVE].title_de in rating_part
     assert config.THESIS_CROSS_CUTTING_SDI_TITLE_DE in rating_part
     assert config.INDICATOR_BY_KEY[config.KEY_GOV_INTEREST].title_de in rating_part

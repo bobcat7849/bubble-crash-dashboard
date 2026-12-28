@@ -1414,3 +1414,17 @@ unverändert. 5. Tests nach D-32/D-35/D-36/D-37. Unberührt:
   Tests: Bewertung aus allen Indikatoren (These 1/2/3), Kanten der neuen Schwellen,
   Gruppen-/SDI-Signale, einheitliche Indikatorenliste ohne Beleg/Kontext, These 3 ohne
   Crash-Fenster-Urteil; Fixture-basiert, kein Shipped-Data-Assertion.
+
+- **D-42 Anhang aufgelöst: Inhalte in den These-Kapiteln (FR-025, Nutzerentscheidung
+  2026-12-28; ersetzt D-27/D-37-Anhang):** Vier Top-Level-Details (`kapitel-1`…`kapitel-4`),
+  kein `anhang` mehr; Navigation vier Kapitel. Kapitel 2 (These 1) enthält nach der Bewertung
+  „Gefahrenstatus USA" (`laender-inhalt`) und KI-Schulden samt Größen, Lücke und Dealliste;
+  Kapitel 3 (These 2) die Kreditspreads (ICE BofA OAS); Kapitel 4 (These 3) den
+  Falsifikationsbericht und „Datenbasis und Lücken" (`falsifikation-inhalt`,
+  `datenbasis-inhalt`). Referenztexte entfallen: die SDI-Zeile jeder Backtest-Tabelle zeigt
+  ihren SDI-Verlauf als Sparkline (aus `countries[].sdi.history`, Schwelle Composite-Signal),
+  KI-/OAS-Zeilen verweisen nur noch auf den Block im selben Kapitel, Bewertungszeilen zeigen
+  Werte statt Verweis und keine KI-Sektionsnotiz, `missing_note_de` nennt nur die Lücken.
+  Config-Konstanten heißen `GEFAHRENSTATUS_TITLE_DE`, `FALSIFICATION_TITLE_DE`,
+  `DATA_BASIS_TITLE_DE`; Datenvertrag (Schema 4) und Urteilslogik unverändert. Tests prüfen
+  vier Kapitel, Blockreihenfolge je Kapitel, keine Anhang-Reste und die SDI-Sparkline.

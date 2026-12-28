@@ -918,14 +918,12 @@ CHAPTER_KEYS: tuple[str, ...] = (
     "kapitel-2",
     "kapitel-3",
     "kapitel-4",
-    "anhang",
 )
 CHAPTER_TITLES_DE: dict[str, str] = {
     "kapitel-1": "1: Die Thesen und ihre Indikatoren",
     "kapitel-2": "2: Backtesting und Bewertung von These 1",
     "kapitel-3": "3: Backtesting und Bewertung von These 2",
     "kapitel-4": "4: Backtesting und Bewertung von These 3",
-    "anhang": "Anhang",
 }
 THESES_HEADING_DE = "Die drei Thesen"
 THESIS_BACKTEST_TITLE_DE = "Backtest"
@@ -938,10 +936,9 @@ BACKTEST_TABLE_HEADER_SPARKLINE_DE = "Signalverlauf"
 BACKTEST_HITS_PREFIX_DE = "Treffer: "
 BACKTEST_HIT_LEAD_TEMPLATE_DE = "{title_de} (Lead {months} M.)"
 DASHBOARD_DATA_STAND_LABEL_DE = "Datenstand"
-BACKTEST_SDI_REFERENCE_DE = "siehe SDI-Verlauf im Anhang"
-ANHANG_STATUS_TITLE_DE = "Gefahrenstatus USA"
-ANHANG_FALSIFICATION_TITLE_DE = "Falsifikationsbericht"
-ANHANG_DATA_TITLE_DE = "Datenbasis und Lücken"
+GEFAHRENSTATUS_TITLE_DE = "Gefahrenstatus USA"
+FALSIFICATION_TITLE_DE = "Falsifikationsbericht"
+DATA_BASIS_TITLE_DE = "Datenbasis und Lücken"
 
 VERDICT_GESTAERKT_DE = "gestärkt"
 VERDICT_ABGESCHWAECHT_DE = "abgeschwächt"
@@ -957,10 +954,7 @@ THESIS_3_HISTORICAL_SUFFIX_DE = "historisch belegt"
 THESIS_3_NO_COURSE_DATA_DE = "keine Kursdaten"
 THESIS_3_QUALIFIES_DE = "qualifiziert"
 THESIS_3_NOT_QUALIFIES_DE = "qualifiziert nicht"
-THESIS_DATA_BASIS_REFERENCE_DE = "siehe Datenbasis und Lücken"
 THESIS_COUNTRY_LABEL_DE = "Bewertungsland"
-THESIS_SEE_KI_SECTION_DE = "siehe KI-Schulden-Sektion im Anhang"
-THESIS_3_CONTEXT_REFERENCE_DE = "siehe Anhang und Backtest"
 THESIS_3_BASIS_DE = "Crash-Fenster-Bilanz aus dem Backtest (aktive Referenzkrisen mit Kursdaten)"
 THESIS_3_COUNT_LABEL_DE = "Crash-Fenster mit Kursdaten"
 THESIS_3_TABLE_REFERENCE_DE = "siehe Crash-Fenster-Tabelle im Backtest"
@@ -1100,10 +1094,10 @@ THESIS_NOTES_DE: dict[str, str] = {
 
 BACKTEST_NO_SIGNAL_ROW_DE = "keine Signalreihe (Beobachtung)"
 BACKTEST_KI_REFERENCE_DE = (
-    "KI-Größen: Beobachtung ohne Signalreihe — siehe KI-Schulden-Sektion im Anhang."
+    "KI-Größen: Beobachtung ohne Signalreihe — Details im KI-Schulden-Block unten."
 )
 BACKTEST_OAS_REFERENCE_DE = (
-    "OAS-Kreditspreads: Beobachtung ohne Signalreihe — siehe KI-Schulden-Sektion im Anhang."
+    "OAS-Kreditspreads: Beobachtung ohne Signalreihe — Details im Kreditspreads-Block unten."
 )
 BACKTEST_CROSS_REFERENCE_TEMPLATE_DE = "{title_de}: Signalreihe bei {label_de}"
 BACKTEST_ROLE_NOT_ASSIGNED_DE = "nicht dieser These zugeordnet"

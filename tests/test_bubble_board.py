@@ -388,7 +388,7 @@ def test_tc_12_4_bubble_board_has_layers_claims_percentile_summary_and_html(
     assert tiles[config.KEY_GOV_INTEREST]["percentile_display_de"] == "zu kurze Historie"
     html = result.html_path.read_text(encoding="utf-8")
     assert 'id="kreditblase"' not in html
-    assert 'id="anhang"' in html
+    assert 'id="anhang"' not in html
     assert config.BUBBLE_BOARD_TITLE_DE not in html
     assert config.BUBBLE_BOARD_NOTE_DE not in html
     assert config.BUBBLE_BOARD_CLAIMS_TITLE_DE not in html

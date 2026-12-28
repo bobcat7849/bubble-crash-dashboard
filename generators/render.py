@@ -1361,7 +1361,7 @@ def _ki_context_row(
     available = False
     signal = False
     distance = config.BUBBLE_BOARD_NO_DATA_DE
-    note = config.THESIS_SEE_KI_SECTION_DE
+    note = None
     if group_key in (
         config.AI_DEBT_GAP_KEY,
         config.AI_DEBT_NET_DEBT_KEY,
@@ -1429,17 +1429,21 @@ def _ki_context_row(
         series = ki.get("spreads", {}).get("series", {})
         available = bool(series) and all(bool(entry.get("available")) for entry in series.values())
         if available:
-            value = config.THESIS_SEE_KI_SECTION_DE
             thresholds = {
                 config.AI_DEBT_SPREADS_IDS[0]: config.OAS_TOTAL_THRESHOLD_PP,
                 config.AI_DEBT_SPREADS_IDS[1]: config.OAS_BBB_THRESHOLD_PP,
                 config.AI_DEBT_SPREADS_IDS[2]: config.OAS_HIGH_YIELD_THRESHOLD_PP,
             }
+            displayed: list[str] = []
             for series_id, entry in series.items():
                 raw = entry.get("value")
                 if isinstance(raw, (int, float)) and not isinstance(raw, bool):
                     if float(raw) > thresholds.get(series_id, float("inf")):
                         signal = True
+                    display = entry.get("value_display_de") or _de_number(float(raw), 2)
+                    unit = str(entry.get("unit_de", "")).strip()
+                    displayed.append(f"{display} {unit}".strip())
+            value = " · ".join(displayed) if displayed else config.BUBBLE_BOARD_NO_DATA_DE
             distance = "über Schwelle (Signal)" if signal else f"unter Schwelle ({threshold})"
     return {
         "key": group_key,
@@ -1675,7 +1679,7 @@ def _ki_gap_view(
     if codes:
         reason_text = f"SEC EDGAR nicht erreichbar (HTTP {', '.join(codes)})"
     elif relevant_gaps:
-        reason_text = "SEC EDGAR nicht verfügbar (siehe Datenbasis und Lücken)"
+        reason_text = "SEC EDGAR nicht verfügbar"
     else:
         reason_text = "SEC EDGAR derzeit nicht verfügbar"
 

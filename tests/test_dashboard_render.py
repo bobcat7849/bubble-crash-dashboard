@@ -460,7 +460,7 @@ def test_tc_3_10_top_level_sections_are_details_with_open_flags_and_summaries(
     site_dir, _ = _render(tmp_path, monkeypatch)
     html, data = _read_outputs(site_dir)
 
-    assert html.count("<details") == 5
+    assert html.count("<details") == 4
     for section_id, expected_title in SECTION_TITLES.items():
         assert len(re.findall(rf'<details[^>]*\bid="{re.escape(section_id)}"', html)) == 1
         assert f'<section id="{section_id}"' not in html

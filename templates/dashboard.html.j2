@@ -160,12 +160,9 @@
         </tbody>
       </table>
       {% endif %}
-    </details>
-    {% endfor %}
 
-    <details id="anhang">
-      <summary><h2>{{ board_text.CHAPTER_TITLES_DE["anhang"] }}</h2></summary>
-      <h3>{{ board_text.ANHANG_STATUS_TITLE_DE }}</h3>
+      {% if thesis_key == "these_1" %}
+      <h3>{{ board_text.GEFAHRENSTATUS_TITLE_DE }}</h3>
       <p id="ladehinweis" class="muted">Daten werden geladen …</p>
       <div id="laender-inhalt"></div>
 
@@ -252,26 +249,6 @@
       </div>
       {% endfor %}
 
-      <h4>{{ ki_schulden.spreads.title_de }}</h4>
-      <p>{{ ki_schulden.spreads.definition_de }}</p>
-      <p class="muted">Herkunft: {{ ki_schulden.spreads.source_de }}</p>
-      <p>{{ ki_schulden.spreads.note_de }}</p>
-      {% for series_id in ki_schulden.spreads.series %}
-      {% set spread = ki_schulden.spreads.series[series_id] %}
-      <div class="card">
-        <h4>{{ series_id }} — {{ spread.title_de }}</h4>
-        {% if spread.available %}
-        <p><strong>{{ spread.value_display_de }} {{ spread.unit_de }}</strong> · Datenstand {{ spread.data_stand }} · Quelle {{ spread.source }}</p>
-        <svg class="sparkline spread-sparkline" viewBox="0 0 300 40" role="img" aria-label="Kreditspread-Verlauf">
-          <polyline points="{{ spread.sparkline_points }}"></polyline>
-        </svg>
-        <p class="muted">{{ spread.history|length }} Beobachtungen</p>
-        {% else %}
-        <p>{{ spread.value }} · Datenstand {{ spread.data_stand }} · Quelle {{ spread.source }}</p>
-        {% endif %}
-      </div>
-      {% endfor %}
-
       <h4>{{ ki_schulden.deals.title_de }}</h4>
       <p><span class="badge unknown">{{ ki_schulden.deals.label_de }}</span> <span class="muted">{{ ki_schulden.deals.source_de }}</span></p>
       <p class="muted">{{ ki_schulden.deals.incomplete_note_de }}</p>
@@ -335,13 +312,35 @@
         </tbody>
       </table>
       {% endif %}
-
-      <h3>{{ board_text.ANHANG_FALSIFICATION_TITLE_DE }}</h3>
+      {% elif thesis_key == "these_2" %}
+      <h3>{{ ki_schulden.spreads.title_de }}</h3>
+      <p>{{ ki_schulden.spreads.definition_de }}</p>
+      <p class="muted">Herkunft: {{ ki_schulden.spreads.source_de }}</p>
+      <p>{{ ki_schulden.spreads.note_de }}</p>
+      {% for series_id in ki_schulden.spreads.series %}
+      {% set spread = ki_schulden.spreads.series[series_id] %}
+      <div class="card">
+        <h4>{{ series_id }} — {{ spread.title_de }}</h4>
+        {% if spread.available %}
+        <p><strong>{{ spread.value_display_de }} {{ spread.unit_de }}</strong> · Datenstand {{ spread.data_stand }} · Quelle {{ spread.source }}</p>
+        <svg class="sparkline spread-sparkline" viewBox="0 0 300 40" role="img" aria-label="Kreditspread-Verlauf">
+          <polyline points="{{ spread.sparkline_points }}"></polyline>
+        </svg>
+        <p class="muted">{{ spread.history|length }} Beobachtungen</p>
+        {% else %}
+        <p>{{ spread.value }} · Datenstand {{ spread.data_stand }} · Quelle {{ spread.source }}</p>
+        {% endif %}
+      </div>
+      {% endfor %}
+      {% elif thesis_key == "these_3" %}
+      <h3>{{ board_text.FALSIFICATION_TITLE_DE }}</h3>
       <div id="falsifikation-inhalt"></div>
 
-      <h3>{{ board_text.ANHANG_DATA_TITLE_DE }}</h3>
+      <h3>{{ board_text.DATA_BASIS_TITLE_DE }}</h3>
       <div id="datenbasis-inhalt"></div>
+      {% endif %}
     </details>
+    {% endfor %}
   </main>
 
   <script>
@@ -399,7 +398,6 @@
       var TABLE_HEADER_PRECISION_RECALL = "{{ board_text.BACKTEST_TABLE_HEADER_PRECISION_RECALL_DE }}";
       var TABLE_HEADER_EPISODES = "{{ board_text.BACKTEST_TABLE_HEADER_EPISODES_DE }}";
       var TABLE_HEADER_SPARKLINE = "{{ board_text.BACKTEST_TABLE_HEADER_SPARKLINE_DE }}";
-      var SDI_REFERENCE = "{{ board_text.BACKTEST_SDI_REFERENCE_DE }}";
       var SDI_KEY = "{{ board_text.THESIS_CROSS_CUTTING_SDI_KEY }}";
       var HITS_PREFIX = "{{ board_text.BACKTEST_HITS_PREFIX_DE }}";
       var HIT_LEAD_TEMPLATE = "{{ board_text.BACKTEST_HIT_LEAD_TEMPLATE_DE }}";
@@ -772,11 +770,6 @@
               '</td><td class="spark-cell"><span class="muted">' + esc(reference) + "</span></td></tr>";
             return;
           }
-          if (row.key === SDI_KEY) {
-            html += "<tr><td>" + title + "</td>" + metricCells(rating, crises) +
-              '<td class="spark-cell"><span class="muted">' + esc(SDI_REFERENCE) + "</span></td></tr>";
-            return;
-          }
           var sparkCell = '<td class="spark-cell">' +
             (indicator ? sparkline(indicator, windows, domain) : "keine Daten") +
             '<div class="spark-tip muted"></div></td>';
@@ -801,9 +794,19 @@
         });
         var indicatorsByKey = {};
         if (data.countries && data.countries.length) {
-          data.countries[0].indicators.forEach(function (indicator) {
+          var country = data.countries[0];
+          country.indicators.forEach(function (indicator) {
             indicatorsByKey[indicator.key] = indicator;
           });
+          if (country.sdi && country.sdi.history && country.sdi.history.length) {
+            indicatorsByKey[SDI_KEY] = {
+              key: SDI_KEY,
+              title_de: "SDI-Composite",
+              history: { values: country.sdi.history, signal_months: [] },
+              threshold_value: COMPOSITE_THRESHOLD,
+              value_decimals: 0
+            };
+          }
         }
         var dataStand = '<p class="muted">' + esc(DATA_STAND_LABEL) + ": " +
           esc(backtest.as_of || "–") + "</p>";
