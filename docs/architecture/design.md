@@ -27,7 +27,9 @@ Footer entfällt — D-33, § 13. Zweite Runde: Summary-Hinweistexte entfallen, 
 die vollen Titel — D-34. Dritte Runde (Ticket #15): Backtesting und Bewertung je These in
 einem Kapitel, Stamp-Zeile entfällt — D-35. Review-Fix: Thesen-JSON entschlackt
 (SCHEMA_VERSION → 4) — D-36. Vierte Runde (Ticket #16): Thesen und Zuordnung verschmolzen
-(5 Sektionen), einheitliche These-Kapitel, Sparklines im Backtest — D-37.
+(5 Sektionen), einheitliche These-Kapitel, Sparklines im Backtest — D-37. Fünfte Runde
+(Ticket #17): Backtest-Tabellen vollständig — alle 18 Kapitel-1-Einträge je These,
+Erklärungssatz je Zeile, Sparkline-Wiederholung statt Einmaligkeit — D-38.
 
 **Namens-Festlegungen (Vorschlag, vom Nutzer überschreibbar):** Repo
 `bobcat7849/bubble-crash-dashboard`, Pages <https://bobcat7849.github.io/bubble-crash-dashboard/>,
@@ -533,14 +535,14 @@ Dashboard-Sektion umgesetzt (Body-Dateien zur Issue-Anlage; [#8.3] blockiert von
 | FR-015 Precision/Recall | § 6.6 |
 | FR-016 Falsifikationsbericht | § 6.7 |
 | FR-017 Gefahrenstatus | § 5 Alarmlogik |
-| FR-018 Dashboard | D-14 (Methodik-Anzeige entfällt — D-27), D-19 (Öffnungszustände ersetzt durch D-20/D-27; Summary-Hinweise entfallen — D-34; Stamp-Zeile entfällt — D-35), D-27, D-30, D-33, D-34, D-35, D-37, Ticket 5 |
+| FR-018 Dashboard | D-14 (Methodik-Anzeige entfällt — D-27), D-19 (Öffnungszustände ersetzt durch D-20/D-27; Summary-Hinweise entfallen — D-34; Stamp-Zeile entfällt — D-35), D-27, D-30, D-33, D-34, D-35, D-37, D-38, Ticket 5 |
 | FR-019 Deploy | D-12, § 7 |
 | FR-020 KI-Schulden | D-16, § 3, § 7a |
 | FR-021 Bankaktien beobachten | D-17, § 5, § 7a |
 | FR-022 Staatszinslast beobachten | D-18, § 5 |
 | FR-023 Kreditstress beobachten | D-18, § 5 |
 | FR-024 Kreditblasen-Board | D-18 (ergänzt durch D-23), D-23, D-27 (Anhang-Heimat), D-33 (Verweis-String) |
-| FR-025 Kapitelstruktur | D-20 (ersetzt durch D-27), D-21, D-27, D-28, D-29, D-30, D-33, D-34, D-35, D-37 |
+| FR-025 Kapitelstruktur | D-20 (ersetzt durch D-27), D-21, D-27, D-28, D-29, D-30, D-33, D-34, D-35, D-37, D-38 |
 | FR-026 Thesen (Kapitel 1) | D-21, D-27, D-33, D-37 |
 | FR-027 Thesen-Bewertung | D-22, D-25, D-31, D-35, D-36, D-37 |
 | NFR-001–NFR-006 | D-15; § 2 Budget; § 9 Canary; § 7; D-12/D-03 |
@@ -614,7 +616,16 @@ Dashboard-Sektion umgesetzt (Body-Dateien zur Issue-Anlage; [#8.3] blockiert von
   mehr — die Signalverläufe stehen in den Backtest-Tabellen der These-Kapitel (jede
   Sparkline genau einmal, Invariante: ein Indikator, eine Primär-These). Bewusster
   Trade-off der Nutzerentscheidung (Ticket #16); Beobachtungsindikatoren behalten dort
-  ihren Verlauf ohne Schwelle.
+  ihren Verlauf ohne Schwelle. Fünfte Runde (Ticket #17, D-38): die Backtest-Tabellen
+  werden vollständig — der Verlauf eines Indikators wiederholt sich in allen drei
+  Tabellen; Anhang-Tabelle und Crash-Fenster-Tabelle bleiben einmalig.
+- **Vertrags-Restfelder ohne Renderer (D-38):** `cross_reference_de` und
+  `thesis_labels_de` auf der margin_debt-Zeile sowie `theses` und `role_de` auf den
+  `indicator_ratings`-Zeilen haben seit D-38 keinen Renderer, bleiben aber im
+  eingefrorenen Vertrag (SCHEMA_VERSION 4 — Nutzer-Boundary des Tickets #17) —
+  `cross_reference_de`, `theses` und `role_de` nur noch von Vertrags-Tests geprüft;
+  Entfernen mit der nächsten Vertragsänderung (Schema → 5, D-30/D-36-Muster) — bis dahin
+  dokumentierte Ausnahme vom D-36-Prinzip „kein Feld ohne Verbraucher".
 
 ## 13. Nachtrag 2026-12-27: Kapitelstruktur und Thesen-Bewertung (FR-025–FR-027)
 
@@ -1183,7 +1194,10 @@ D-20–D-26 wie oben markiert. Das Genau-einmal-Prinzip gilt verschärft auch f�
   Primär-These, also steht jede Sparkline genau einmal (Invariante; `margin_debt` nur bei
   These 1, Composite ohne Sparkline). `gov_interest` ist thesenübergreifend (`theses = []`),
   hat keine Primär-These — sein Signalverlauf entfällt mit der Sparkline-Wanderung
-  bewusst (FR-022 verlangt nur die Werte, die im Anhang sichtbar bleiben). Die
+  bewusst (FR-022 verlangt nur die Werte, die im Anhang sichtbar bleiben). (Fortschreibung
+  2026-12-28 — Ticket #17, D-38: die vollständige Liste je These ersetzt die
+  Einmaligkeits-Invariante für die Backtest-Tabellen; `gov_interest` zeigt seinen Verlauf
+  in allen drei Tabellen.) Die
   Indikatoren-Tabelle im Anhang verliert Sparkline-Spalte
   und Zeitachsen-Footer und behält Wert, Perzentil, Datenstand, Quelle, Signal und
   Schwellenabstand; SDI-Karte und SDI-Verlauf, Krisenvergleich, Board, KI-Sektion,
@@ -1219,3 +1233,133 @@ aus den Indikator-Views (`key`-Join, `bindSparkTips` zuletzt), Fenster aus `back
 nur im These-3-Kapitel, Falsifikation mit vorangestellter Gesamtzeile, Datenbasis
 unverändert. 5. Tests nach D-32/D-35/D-36/D-37. Unberührt:
 `engines/`, Fetcher, `scripts/`, Workflow, `curated/`.
+
+- **D-38 Backtest-Tabellen vollständig: alle Kapitel-1-Einträge je These, Erklärungssatz
+  je Zeile (Ticket #17, Nutzerentscheidung 2026-12-28; ergänzt D-14/D-21/D-27/D-37; ersetzt
+  die D-37-Invariante „jede Sparkline genau einmal" und die § 13-Regel „jede Anzeige genau
+  einmal" jeweils für die drei Backtest-Tabellen):** Jede der drei Backtest-Tabellen
+  (These 1–3) listet dieselben 18 Einträge vollständig — Kapitel 1 dedupliziert: die 12
+  `INDICATOR_SPECS` (inkl. `gov_interest`), die 5 Beobachtungsgruppen aus
+  `THESIS_OBSERVATION_GROUPS` (Finanzierungslücke, Nettoverschuldung, Anleiheemissionen,
+  Kuratierte KI-Dealliste, Kreditspreads (ICE BofA OAS)) und das SDI-Composite. Zeilenfolge
+  in allen drei Tabellen identisch: `INDICATOR_SPECS`-Reihenfolge, dann die Gruppen in
+  Konfigurationsreihenfolge, SDI zuletzt — die heutige relative Zeilenfolge bleibt erhalten
+  (Erweiterung statt Umordnung; bewusster Trade-off: die Folge spiegelt nicht die
+  Blattfolge der Kapitel-1-Karten). Die `primaryRows`/`referenceRows`-Trennung entfällt; die
+  KI-/OAS-Verweisabsätze nach den Tabellen und die margin_debt-Querverweiszeile gehen in der
+  vollständigen Liste auf. Keine neue Signalreihe, kein neuer Datenfluss: SCHEMA_VERSION
+  bleibt 4, `dashboard_data.json` unverändert.
+
+  **Zeileninhalte — alles, was es zum Eintrag gibt:** Indikatoren mit Signalreihe zeigen
+  Precision/Recall, Episoden-Bilanz und Signalverlauf-Sparkline (Schwelle, Crash-Fenster,
+  Signalpunkte — Client-Render aus denselben JSON-Feldern wie D-37), jetzt in jeder der
+  drei Tabellen. Beobachtungsindikatoren (inkl. `gov_interest`) tragen den Marker „keine
+  Signalreihe (Beobachtung)" über den Kennzahl-Spalten und einen Verlauf ohne Schwelle und
+  ohne Metriken — `gov_interest` (thesenübergreifend, `theses = []`) bekommt seinen Verlauf
+  damit in allen drei Tabellen (D-37-Entfall zurückgenommen). Beobachtungsgruppen tragen
+  denselben Marker; ihre Signal-Zelle zeigt den bestehenden Verweis auf die
+  KI-Schulden-Sektion im Anhang (KI-Gruppen `BACKTEST_KI_REFERENCE_DE`, OAS-Gruppe
+  `BACKTEST_OAS_REFERENCE_DE`) — Gruppen haben keine Indikator-Views. Die SDI-Composite-
+  Zeile zeigt Kennzahlen plus Verweis auf den SDI-Verlauf im Anhang
+  (`BACKTEST_SDI_REFERENCE_DE`) in der Signal-Zelle, in allen drei Tabellen — keine
+  SDI-Sparkline: der vollständige SDI-Verlauf behält seine Heimat im Anhang (D-27), und der
+  Nutzerauftrag verlangt Vollständigkeit der Liste und Erklärung, keine neue Visualisierung;
+  eine Sparkline aus `countries[].sdi.history` wäre zwar ohne Schemawechsel möglich, wurde
+  aber als neue Sonderbehandlung einer einzigen Zeile verworfen (bewusster Trade-off: die
+  SDI-Zeile bleibt die einzige Zeile mit Kennzahlen ohne Verlauf). margin_debt erscheint als
+  volle Zeile in allen drei Tabellen; der Querverweisgedanke („Signalreihe bei These 1")
+  lebt im Erklärungssatz weiter.
+
+  **Rolle je Zeile (thesenbezogen, nicht global — dieselben Strings wie Kapitel 1):**
+  Die Rolle kommt nicht aus `indicator_ratings`: `generators/render.py` komponiert sie
+  statisch je Zeile aus der gemeinsamen Zuordnungslogik (`_backtest_role_de` auf
+  `_rating_role_de`; bei Mehrfachzuordnung korrekt: margin_debt ist Urteilsbasis in
+  beiden seinen Thesen) in die exportierte Zeile. Beobachtungsgruppen
+  zeigen „Beobachtung (Kontext, KI-Schulden)" (`THESIS_ROLE_KI_OBSERVATION_DE`);
+  `gov_interest` (leeres `theses`) und SDI zeigen „Thesenübergreifend"
+  (`THESIS_ROLE_CROSS_CUTTING_DE`); nicht zugeordnete Indikatoren zeigen die neue Konstante
+  `BACKTEST_ROLE_NOT_ASSIGNED_DE` („nicht dieser These zugeordnet" — umgesetzt und
+  config-getrieben; der Wortlaut-Abgleich mit FR-025 ist erledigt, kein offener
+  PM-Punkt).
+
+  **Erklärungssatz je Zeile und These (D-14):** Jede der 18 Zeilen jeder Tabelle trägt
+  einen kurzen, allgemein verständlichen Satz zu Kontext und Zusammenhang des Eintrags mit
+  der jeweiligen These — als zweite Zeile in der Indikator-Zelle (muted, unter Titel und
+  Rolle), nicht als eigene Spalte: die Tabelle bleibt vierspaltig (die Sparkline-Spalte
+  behält ihren Raum) und der Satz steht direkt unter dem Namen, den er erklärt; bewusster
+  Trade-off: kein eigener Spaltentitel „Kontext und Zusammenhang" — die gleichmäßige
+  Präsenz in jeder Zeile macht das Muster selbsterklärend, und FR-025 beschreibt den Satz,
+  nicht das Layout (PM). Satzregeln: ein kurzer Satz, einfache Worte; er nennt (a), was der
+  Eintrag misst oder ist — nur aus bestehenden Definitionen (Titel, Schwelle, Quelle,
+  Glossar) — und (b) seinen Zusammenhang mit dieser These (Urteilsbasis, Kontext, nicht
+  zugeordnet/der Vollständigkeit halber, thesenübergreifend); keine neuen Zahlen, Quellen
+  oder Behauptungen. 54 Sätze (18 × 3) als `BACKTEST_CONTEXT_SENTENCES_DE` in
+  `core/config.py`, geschlüsselt nach (These, Eintrag) mit dem Spec-/Gruppen- bzw.
+  SDI-Schlüssel; Wiederholung über die Thesen ist gewollt (Nutzerentscheidung). Tests
+  prüfen Struktur und Vorhandensein, nie den Wortlaut.
+
+  **JS-Weg:** Der Client-Render-Pfad aus D-37 bleibt. Die statische Zeilenkomposition —
+  Reihenfolge, Titel, Rollenklasse, Satz, Gruppen-Verweis — wird in `generators/render.py`
+  aus bestehenden Konstanten zusammengesetzt (keine zweite Wahrheitsquelle neben
+  `INDICATOR_SPECS`/`THESIS_OBSERVATION_GROUPS`/Zuordnungen) und über den bestehenden
+  `_js_config`-Export (D-27) als dritter Schlüssel (Arbeitsname `backtest_tables`) ins
+  Template-JS gegeben; flache sichtbare Strings folgen dem `board_text`-Muster. Das JS
+  iteriert die exportierte Liste — die Rolle steht in der exportierten Zeile
+  (`row.role_de`; der Rückfall auf `rating.role_de` ist entfallen) — und joint per `key`
+  gegen `indicator_ratings` (Kennzahlen, `kind`, `marker_de`) und die Indikator-Views
+  (Sparkline) — alles aus derselben `dashboard_data.json`.
+
+  **Sparklines:** Der Verlauf eines Indikators mit Historie erscheint in jeder der drei
+  Backtest-Tabellen (12 Sparklines je Tabelle, Laufzeit-SVG ohne Dateigewicht); Domain je
+  Tabelle über die dort gezeigten Indikatoren mit Verlauf plus die qualifizierenden
+  Crash-Fenster — mit vollständiger Liste identisch in allen drei; `bindSparkTips()` läuft
+  nach allen drei Fills; jede Tabelle behält ihre gemeinsame Zeitachse als Footer. Die
+  Einmaligkeit gilt weiter, wo sie herkommt: Anhang-Indikatoren-Tabelle ohne
+  Sparkline-Spalte und Zeitachsen-Footer (unverändert, D-37), Crash-Fenster-Tabelle genau
+  einmal bei These 3.
+
+  **Trade-off Vertrag (D-36-Annotation):** Mit dem Entfall der Querverweiszeilen verlieren
+  `cross_reference_de` und `thesis_labels_de` auf der margin_debt-Zeile ihren Renderer;
+  mit der statischen Zeilenkomposition ebenso `theses` und mit dem entfallenen
+  Rollen-Fallback `role_de` auf den `indicator_ratings`-Zeilen — das JS liest weder
+  `rating.theses` noch `rating.role_de`. Alle vier bleiben diese Runde im eingefrorenen
+  Vertrag (Nutzer-Boundary: SCHEMA_VERSION 4, keine neuen JSON-Felder); ihr Entfernen wäre
+  eine Vertragsänderung (SCHEMA_VERSION → 5 nach D-30/D-36-Muster) und wird auf die
+  nächste Schema-Runde verschoben (§ 12). Bis dahin prüfen sie nur noch Vertrags-Tests
+  (tc_13_7/tc_13_11/tc_13_14 für `cross_reference_de`, `theses` und `role_de`;
+  `thesis_labels_de` ohne eigenen Pin).
+
+  Tests (Fortschreibung D-32/D-35/D-36/D-37 — fünfte Runde, Ticket #17; Test-ids wie die
+  Testfunktionen in `tests/test_chapters_theses.py`): Erwartbar brechen nur tc_13_11
+  (JS-Quellen-Marker `keys[0] === thesisKey`, `cross_reference_de` im JS), tc_13_12
+  (`_js_config`-Schlüsselmenge → drei Schlüssel) und tc_13_15 (referenceRows-Block,
+  gov_interest-nicht-Primär-Intent, Filter-Marker, Rollen-Fallback-Pin `rating.role_de`
+  entfällt); tc_13_16 und die übrigen
+  tc_13_*-Tests bleiben grün — der Datenvertrag ist unberührt (Schema 4,
+  `theses`-Feldmengen, `indicator_ratings`; tc_13_3/tc_13_7/tc_13_9/tc_13_14 prüfen ihn
+  weiter), Anhang und Bewertungs-Blöcke unverändert. Neue fixture-basierte Prüfungen auf der Composer-Seam
+  (`_js_config`) und an JS-Quellen-Markern, ohne Shipped-Data-Assertions und ohne
+  Satz-Wortlaut: je These genau die 18 Einträge in gepinner Reihenfolge, identisch in allen
+  drei Tabellen (12 Spec-Schlüssel + 5 Gruppen-Schlüssel + SDI); thesenübergreifende
+  Einträge (`gov_interest`, SDI) in allen drei Listen; je Eintrag ein nicht-leerer Satz und
+  Satz-Map-Schlüssel == die 18 kanonischen Schlüssel je These; Rollen-Regeln wie oben;
+  Beobachtungs-/Gruppen-Marker und KI-/OAS-/SDI-Verweise in den Zeilen statt der
+  entfallenen Absätze (`BACKTEST_KI_REFERENCE_DE`/`BACKTEST_OAS_REFERENCE_DE` weiterhin
+  genau einmal als JS-Definition im HTML); Iteration der exportierten Liste ohne
+  primaryRows/referenceRows-Split; `bindSparkTips()` nach allen drei Fills; Crash-Fenster
+  genau einmal; Anhang ohne Sparkline/Zeitachse; Determinismus byte-identisch;
+  Seitengewicht ≤ 500 KB (HTML wächst um Sätze und Eintragsmetadaten, grob 10 KB bei heute
+  62 KB).
+
+  Umsetzung (Reihenfolge): 1. `core/config.py` — `BACKTEST_CONTEXT_SENTENCES_DE` (54 Sätze
+  nach den Satzregeln) und `BACKTEST_ROLE_NOT_ASSIGNED_DE`; Zuordnungs-, Urteils- und
+  Schwellen-Konstanten unverändert. 2. `generators/render.py` — Zusammensetzung der 18
+  Einträge je These aus bestehenden Konstanten; Export über `_js_config` als dritter
+  Schlüssel; Datenvertrag und SCHEMA_VERSION unberührt. 3. `templates/dashboard.html.j2` —
+  Export- und Rollen-Variablen im JS; `thesisRatingGroup` auf Listen-Iteration umgestellt
+  mit `key`-Join wie D-37; zweite Zeile in der Indikator-Zelle;
+  `primaryRows`/`referenceRows`, `CROSS_REFERENCE_TEMPLATE`-Variable und die KI-/OAS-Absätze
+  entfallen; Domain, Zeitachsen-Footer und `bindSparkTips`-Reihenfolge unverändert; Anhang
+  und Kapitel 1 unberührt. 4. Tests nach der D-32-Fortschreibung oben. Unberührt:
+  `engines/`, `core/theses.py` (Urteilslogik D-22), Fetcher, `scripts/`, Workflow,
+  `curated/`.

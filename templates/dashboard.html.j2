@@ -488,13 +488,13 @@
       var NO_SIGNAL_ROW = "{{ board_text.BACKTEST_NO_SIGNAL_ROW_DE }}";
       var KI_REFERENCE = "{{ board_text.BACKTEST_KI_REFERENCE_DE }}";
       var OAS_REFERENCE = "{{ board_text.BACKTEST_OAS_REFERENCE_DE }}";
-      var CROSS_REFERENCE_TEMPLATE = "{{ board_text.BACKTEST_CROSS_REFERENCE_TEMPLATE_DE }}";
       var TABLE_HEADER_ROLE = "{{ board_text.BACKTEST_TABLE_HEADER_ROLE_DE }}";
       var TABLE_HEADER_PRECISION_RECALL = "{{ board_text.BACKTEST_TABLE_HEADER_PRECISION_RECALL_DE }}";
       var TABLE_HEADER_EPISODES = "{{ board_text.BACKTEST_TABLE_HEADER_EPISODES_DE }}";
       var TABLE_HEADER_SPARKLINE = "{{ board_text.BACKTEST_TABLE_HEADER_SPARKLINE_DE }}";
       var SDI_REFERENCE = "{{ board_text.BACKTEST_SDI_REFERENCE_DE }}";
       var SDI_KEY = "{{ board_text.THESIS_CROSS_CUTTING_SDI_KEY }}";
+      var BACKTEST_TABLES = {{ js_config.backtest_tables|tojson }};
       var SPARK_SERIES = [];
 
       function stageLegend() {
@@ -800,18 +800,30 @@
         return html + "</tbody></table>";
       }
 
+      function metricCells(rating) {
+        if (!rating) {
+          return "<td>–</td><td>–</td>";
+        }
+        var metrics = rating;
+        var pr = "P " + percent(metrics.precision) + " · R " + percent(metrics.recall);
+        var episodes = "Treffer " + (metrics.hits ? metrics.hits.length : 0) +
+          " · Fehlalarme " + (metrics.false_alarms ? metrics.false_alarms.length : 0) +
+          " · Auslassungen " + (metrics.omissions ? metrics.omissions.length : 0) +
+          " · prüfbare Krisen " + (metrics.checkable_crises ? metrics.checkable_crises.length : 0);
+        return "<td>" + esc(pr) + "</td><td>" + esc(episodes) + "</td>";
+      }
+
       function thesisRatingGroup(thesisKey, ratings, crises, indicatorsByKey, windows) {
-        var primaryRows = ratings.filter(function (row) {
-          var keys = row.theses || [];
-          return keys.length > 0 && keys[0] === thesisKey;
+        var tableRows = BACKTEST_TABLES[thesisKey] || [];
+        var ratingsByKey = {};
+        ratings.forEach(function (rating) {
+          ratingsByKey[rating.key] = rating;
         });
-        var referenceRows = ratings.filter(function (row) {
-          var keys = row.theses || [];
-          return keys.length > 1 && keys[0] !== thesisKey && keys.indexOf(thesisKey) >= 0;
+        var chapterIndicators = [];
+        tableRows.forEach(function (row) {
+          var indicator = indicatorsByKey[row.key];
+          if (indicator) { chapterIndicators.push(indicator); }
         });
-        var chapterIndicators = primaryRows
-          .filter(function (row) { return row.key !== SDI_KEY && indicatorsByKey[row.key]; })
-          .map(function (row) { return indicatorsByKey[row.key]; });
         var domain = sharedDomain(chapterIndicators, windows);
         var html = "";
         if (thesisKey === "these_3") {
@@ -820,45 +832,37 @@
         html += '<table class="backtest-table"><thead><tr><th>' + esc(TABLE_HEADER_ROLE) + "</th><th>" +
           esc(TABLE_HEADER_PRECISION_RECALL) + "</th><th>" + esc(TABLE_HEADER_EPISODES) + "</th><th>" +
           esc(TABLE_HEADER_SPARKLINE) + "</th></tr></thead><tbody>";
-        primaryRows.forEach(function (row) {
-          var role = row.role_de ? ' <span class="muted">' + esc(row.role_de) + "</span>" : "";
-          var title = "<strong>" + esc(row.title_de) + "</strong>" + role;
+        tableRows.forEach(function (row) {
+          var rating = ratingsByKey[row.key];
+          var roleText = row.role_de || "";
+          var role = roleText ? ' <span class="muted">' + esc(roleText) + "</span>" : "";
+          var sentence = row.sentence_de ? '<div class="muted">' + esc(row.sentence_de) + "</div>" : "";
+          var title = "<strong>" + esc(row.title_de) + "</strong>" + role + sentence;
           var indicator = indicatorsByKey[row.key];
-          var sparkCell = '<td class="spark-cell">';
-          if (row.kind === "beobachtung") {
-            sparkCell += (indicator ? sparkline(indicator, windows, domain) : "keine Daten") +
-              '<div class="spark-tip muted"></div></td>';
-            html += "<tr><td>" + title + '</td><td colspan="2">' +
-              esc(row.marker_de || NO_SIGNAL_ROW) + "</td>" + sparkCell + "</tr>";
-          } else {
-            var pr = "P " + percent(row.precision) + " · R " + percent(row.recall);
-            var episodes = "Treffer " + (row.hits ? row.hits.length : 0) +
-              " · Fehlalarme " + (row.false_alarms ? row.false_alarms.length : 0) +
-              " · Auslassungen " + (row.omissions ? row.omissions.length : 0) +
-              " · prüfbare Krisen " + (row.checkable_crises ? row.checkable_crises.length : 0);
-            if (row.key === SDI_KEY) {
-              sparkCell += '<span class="muted">' + esc(SDI_REFERENCE) + "</span></td>";
-            } else {
-              sparkCell += (indicator ? sparkline(indicator, windows, domain) : "keine Daten") +
-                '<div class="spark-tip muted"></div></td>';
-            }
-            html += "<tr><td>" + title + "</td><td>" + esc(pr) + "</td><td>" + esc(episodes) + "</td>" +
-              sparkCell + "</tr>";
+          if (row.reference === "ki" || row.reference === "oas") {
+            var reference = row.reference === "ki" ? KI_REFERENCE : OAS_REFERENCE;
+            html += "<tr><td>" + title + '</td><td colspan="2">' + esc(NO_SIGNAL_ROW) +
+              '</td><td class="spark-cell"><span class="muted">' + esc(reference) + "</span></td></tr>";
+            return;
           }
-        });
-        referenceRows.forEach(function (row) {
-          var crossText = row.cross_reference_de || CROSS_REFERENCE_TEMPLATE
-            .replace("{title_de}", row.title_de)
-            .replace("{label_de}", (row.thesis_labels_de || [])[0] || "");
-          html += '<tr><td colspan="4" class="muted">' + esc(crossText) + "</td></tr>";
+          if (row.key === SDI_KEY) {
+            html += "<tr><td>" + title + "</td>" + metricCells(rating) +
+              '<td class="spark-cell"><span class="muted">' + esc(SDI_REFERENCE) + "</span></td></tr>";
+            return;
+          }
+          var sparkCell = '<td class="spark-cell">' +
+            (indicator ? sparkline(indicator, windows, domain) : "keine Daten") +
+            '<div class="spark-tip muted"></div></td>';
+          if (rating && rating.kind === "beobachtung") {
+            var marker = rating.marker_de || NO_SIGNAL_ROW;
+            html += "<tr><td>" + title + '</td><td colspan="2">' + esc(marker) + "</td>" +
+              sparkCell + "</tr>";
+            return;
+          }
+          html += "<tr><td>" + title + "</td>" + metricCells(rating) + sparkCell + "</tr>";
         });
         html += "</tbody><tfoot><tr><td colspan=\"3\"></td><td>" + axisSvg(domain) +
           '<div class="muted axis-label">Jahre</div></td></tr></tfoot></table>';
-        if (thesisKey === "these_1") {
-          html += '<p class="muted">' + esc(KI_REFERENCE) + "</p>";
-        } else if (thesisKey === "these_2") {
-          html += '<p class="muted">' + esc(OAS_REFERENCE) + "</p>";
-        }
         return html;
       }
 

@@ -95,11 +95,12 @@ def _threshold_display(spec: config.IndicatorSpec) -> str:
 
 
 def _js_config() -> dict[str, Any]:
-    """Die zwei JS-Konstanten, die das Client-JS aus config braucht (D-27)."""
+    """Die drei JS-Konstanten, die das Client-JS aus config braucht (D-27, D-38)."""
 
     return {
         "stage_bounds": list(config.STAGE_BOUNDS),
         "composite_threshold": _de_plain(config.SDI_COMPOSITE_SIGNAL_THRESHOLD),
+        "backtest_tables": _backtest_tables(),
     }
 
 
@@ -656,6 +657,78 @@ def _rating_role_de(key: str) -> str | None:
         if key in config.THESIS_OBSERVATION_INDICATORS.get(thesis_key, ()):
             return config.THESIS_ROLE_OBSERVATION_DE
     return None
+
+
+def _backtest_group_entries() -> tuple[tuple[str, str], ...]:
+    """Die Beobachtungsgruppen in Konfigurationsreihenfolge (D-38)."""
+
+    entries: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for thesis_key in config.THESIS_KEYS:
+        for group_key, group_title in config.THESIS_OBSERVATION_GROUPS.get(thesis_key, ()):
+            if group_key in seen:
+                continue
+            seen.add(group_key)
+            entries.append((group_key, group_title))
+    return tuple(entries)
+
+
+def _backtest_role_de(thesis_key: str, key: str) -> str:
+    """Thesenbezogene Rolle einer Backtest-Zeile (D-38, dieselben Strings wie Kapitel 1)."""
+
+    if key == config.THESIS_CROSS_CUTTING_SDI_KEY or key in config.THESIS_CROSS_CUTTING_INDICATORS:
+        return config.THESIS_ROLE_CROSS_CUTTING_DE
+    assigned = key in config.THESIS_THRESHOLDED_INDICATORS.get(
+        thesis_key, ()
+    ) or key in config.THESIS_OBSERVATION_INDICATORS.get(thesis_key, ())
+    if assigned:
+        role_de = _rating_role_de(key)
+        if role_de is not None:
+            return role_de
+    return config.BACKTEST_ROLE_NOT_ASSIGNED_DE
+
+
+def _backtest_table_rows(thesis_key: str) -> list[dict[str, Any]]:
+    """Eine vollständige Backtest-Zeile je These (D-38): 12 Specs, 5 Gruppen, SDI."""
+
+    sentences = config.BACKTEST_CONTEXT_SENTENCES_DE[thesis_key]
+    rows: list[dict[str, Any]] = []
+    for spec in config.INDICATOR_SPECS:
+        rows.append(
+            {
+                "key": spec.key,
+                "title_de": spec.title_de,
+                "role_de": _backtest_role_de(thesis_key, spec.key),
+                "sentence_de": sentences[spec.key],
+                "reference": None,
+            }
+        )
+    for group_key, group_title in _backtest_group_entries():
+        rows.append(
+            {
+                "key": group_key,
+                "title_de": group_title,
+                "role_de": config.THESIS_ROLE_KI_OBSERVATION_DE,
+                "sentence_de": sentences[group_key],
+                "reference": "oas" if group_key == "oas_spreads" else "ki",
+            }
+        )
+    rows.append(
+        {
+            "key": config.THESIS_CROSS_CUTTING_SDI_KEY,
+            "title_de": backtest.COMPOSITE_TITLE_DE,
+            "role_de": config.THESIS_ROLE_CROSS_CUTTING_DE,
+            "sentence_de": sentences[config.THESIS_CROSS_CUTTING_SDI_KEY],
+            "reference": None,
+        }
+    )
+    return rows
+
+
+def _backtest_tables() -> dict[str, list[dict[str, Any]]]:
+    """Die statische Zeilenkomposition je These für das Client-JS (D-38)."""
+
+    return {thesis_key: _backtest_table_rows(thesis_key) for thesis_key in config.THESIS_KEYS}
 
 
 def _rating_thesis_fields(key: str, title_de: str) -> dict[str, Any]:

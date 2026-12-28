@@ -1052,8 +1052,11 @@ def test_tc_13_11_thesis_chapters_combine_backtest_then_rating(tmp_path: Path) -
     assert 'document.getElementById("these-2-backtest")' in html
     assert 'document.getElementById("these-3-backtest")' in html
     assert "function thesisRatingGroup" in html
-    assert "keys[0] === thesisKey" in html
-    assert "cross_reference_de" in html
+    assert "keys[0] === thesisKey" not in html
+    assert "cross_reference_de" not in html
+    assert "CROSS_REFERENCE_TEMPLATE" not in html
+    assert "primaryRows" not in html
+    assert "referenceRows" not in html
     assert "KI_REFERENCE" in html
     assert "OAS_REFERENCE" in html
     assert 'if (thesisKey === "these_3")' in html
@@ -1066,6 +1069,8 @@ def test_tc_13_11_thesis_chapters_combine_backtest_then_rating(tmp_path: Path) -
     assert config.BACKTEST_OAS_REFERENCE_DE in html
     assert html.count(config.BACKTEST_KI_REFERENCE_DE) == 1
     assert html.count(config.BACKTEST_OAS_REFERENCE_DE) == 1
+    assert config.BACKTEST_SDI_REFERENCE_DE in html
+    assert html.count(config.BACKTEST_SDI_REFERENCE_DE) == 1
     assert html.count("<h3>Fehlalarme</h3>") == 1
 
 
@@ -1103,11 +1108,12 @@ def test_tc_13_12_appendix_order_containers_and_js_config(tmp_path: Path) -> Non
     assert "report.limitations" in html
 
     js_config = render._js_config()
-    assert set(js_config) == {"stage_bounds", "composite_threshold"}
-    assert js_config == {
-        "stage_bounds": list(config.STAGE_BOUNDS),
-        "composite_threshold": render._de_plain(config.SDI_COMPOSITE_SIGNAL_THRESHOLD),
-    }
+    assert set(js_config) == {"stage_bounds", "composite_threshold", "backtest_tables"}
+    assert js_config["stage_bounds"] == list(config.STAGE_BOUNDS)
+    assert js_config["composite_threshold"] == render._de_plain(
+        config.SDI_COMPOSITE_SIGNAL_THRESHOLD
+    )
+    assert list(js_config["backtest_tables"]) == list(config.THESIS_KEYS)
 
 
 @pytest.mark.parametrize("gap_count", [0, 1, 2])
@@ -1272,10 +1278,68 @@ def test_tc_13_14_js_crash_window_bands_use_backtest_crises(tmp_path: Path) -> N
 # --- TC-13.15: Backtest-Tabellen Variante A mit Sparklines ------------------
 
 
-def test_tc_13_15_backtest_tables_use_variant_a_and_sparklines(tmp_path: Path) -> None:
+def test_tc_13_15_backtest_tables_list_all_entries_with_roles_sentences_and_sparklines(
+    tmp_path: Path,
+) -> None:
     result = _render(tmp_path)
     document = result.document
     html = result.html_path.read_text(encoding="utf-8")
+    tables = render._js_config()["backtest_tables"]
+
+    group_titles: dict[str, str] = {}
+    for thesis_key in config.THESIS_KEYS:
+        for group_key, group_title in config.THESIS_OBSERVATION_GROUPS.get(thesis_key, ()):
+            group_titles.setdefault(group_key, group_title)
+    canonical_keys = (
+        [spec.key for spec in config.INDICATOR_SPECS]
+        + list(group_titles)
+        + [config.THESIS_CROSS_CUTTING_SDI_KEY]
+    )
+    assert len(canonical_keys) == 18
+    assert config.KEY_GOV_INTEREST in canonical_keys
+    assert config.THESIS_CROSS_CUTTING_SDI_KEY in canonical_keys
+    assert list(tables) == list(config.THESIS_KEYS)
+
+    assert set(config.BACKTEST_CONTEXT_SENTENCES_DE) == set(config.THESIS_KEYS)
+    assert config.BACKTEST_ROLE_NOT_ASSIGNED_DE
+    spec_titles = {spec.key: spec.title_de for spec in config.INDICATOR_SPECS}
+    ratings = document["backtest"]["countries"][0]["indicator_ratings"]
+    ratings_by_key = {row["key"]: row for row in ratings}
+    expected_key_lists = []
+    for thesis_key in config.THESIS_KEYS:
+        rows = tables[thesis_key]
+        assert [row["key"] for row in rows] == canonical_keys
+        expected_key_lists.append([row["key"] for row in rows])
+        sentences = config.BACKTEST_CONTEXT_SENTENCES_DE[thesis_key]
+        assert set(sentences) == set(canonical_keys)
+        assert all(isinstance(sentences[key], str) and sentences[key].strip() for key in sentences)
+        for row in rows:
+            key = row["key"]
+            assert row["sentence_de"] == sentences[key]
+            assert row["sentence_de"].strip()
+            if key in spec_titles:
+                assert row["title_de"] == spec_titles[key]
+            elif key in group_titles:
+                assert row["title_de"] == group_titles[key]
+                assert row["role_de"] == config.THESIS_ROLE_KI_OBSERVATION_DE
+                assert row["reference"] == ("oas" if key == "oas_spreads" else "ki")
+            else:
+                assert key == config.THESIS_CROSS_CUTTING_SDI_KEY
+                assert row["title_de"] == backtest.COMPOSITE_TITLE_DE
+                assert row["role_de"] == config.THESIS_ROLE_CROSS_CUTTING_DE
+                assert row["reference"] is None
+            if key in spec_titles:
+                assigned = key in config.THESIS_THRESHOLDED_INDICATORS.get(
+                    thesis_key, ()
+                ) or key in config.THESIS_OBSERVATION_INDICATORS.get(thesis_key, ())
+                if key in config.THESIS_CROSS_CUTTING_INDICATORS:
+                    assert row["role_de"] == config.THESIS_ROLE_CROSS_CUTTING_DE
+                elif assigned:
+                    assert row["role_de"] == ratings_by_key[key]["role_de"]
+                else:
+                    assert row["role_de"] == config.BACKTEST_ROLE_NOT_ASSIGNED_DE
+                assert row["reference"] is None
+    assert expected_key_lists[0] == expected_key_lists[1] == expected_key_lists[2]
 
     for marker in (
         "TABLE_HEADER_ROLE",
@@ -1290,7 +1354,7 @@ def test_tc_13_15_backtest_tables_use_variant_a_and_sparklines(tmp_path: Path) -
     ):
         assert marker in html
     assert 'class="backtest-table"' in html
-    assert '"P " + percent(row.precision) + " · R " + percent(row.recall)' in html
+    assert '"P " + percent(metrics.precision) + " · R " + percent(metrics.recall)' in html
     assert '" · Fehlalarme "' in html
     assert '" · Auslassungen "' in html
     assert '" · prüfbare Krisen "' in html
@@ -1298,6 +1362,7 @@ def test_tc_13_15_backtest_tables_use_variant_a_and_sparklines(tmp_path: Path) -
     assert "indicatorsByKey[row.key]" in html
     assert "+ axisSvg(domain)" in html
     assert html.count("+ axisSvg(domain)") == 1
+    assert "var BACKTEST_TABLES = " in html
 
     first_fill = html.index('document.getElementById("these-1-backtest").innerHTML')
     second_fill = html.index('document.getElementById("these-2-backtest").innerHTML')
@@ -1315,33 +1380,35 @@ def test_tc_13_15_backtest_tables_use_variant_a_and_sparklines(tmp_path: Path) -
 
     thesis_fn = _js_function(html, "thesisRatingGroup")
     assert 'var SDI_KEY = "sdi";' in html
-    assert "row.key === SDI_KEY" in thesis_fn
-    assert "row.key !== SDI_KEY" in thesis_fn
+    assert "tableRows.forEach" in thesis_fn
+    assert "BACKTEST_TABLES[thesisKey]" in thesis_fn
+    assert "ratingsByKey[row.key]" in thesis_fn
+    assert "indicatorsByKey[row.key]" in thesis_fn
+    assert "row.role_de" in thesis_fn
+    assert "rating.role_de" not in thesis_fn
+    assert "row.sentence_de" in thesis_fn
+    assert 'rating.kind === "beobachtung"' in thesis_fn
+    assert "rating.marker_de" in thesis_fn
+    assert "NO_SIGNAL_ROW" in thesis_fn
+    assert 'row.reference === "ki"' in thesis_fn
+    assert 'row.reference === "oas"' in thesis_fn
+    assert "KI_REFERENCE" in thesis_fn
+    assert "OAS_REFERENCE" in thesis_fn
     assert "SDI_REFERENCE" in thesis_fn
-    assert 'row.kind === "beobachtung"' in thesis_fn
-    assert "esc(row.marker_de || NO_SIGNAL_ROW)" in thesis_fn
+    assert "row.key === SDI_KEY" in thesis_fn
+    assert "row.key !== SDI_KEY" not in thesis_fn
     assert "sparkline(indicator, windows, domain)" in thesis_fn
-    reference_start = thesis_fn.index("referenceRows.forEach")
-    reference_end = thesis_fn.index('html += "</tbody>', reference_start)
-    reference_block = thesis_fn[reference_start:reference_end]
-    assert '<tr><td colspan="4" class="muted">' in reference_block
-    assert "sparkCell" not in reference_block
-    assert "sparkline(" not in reference_block
-    assert "spark-cell" not in reference_block
-
-    ratings = document["backtest"]["countries"][0]["indicator_ratings"]
-    primary = [row for row in ratings if row["theses"] and row["theses"][0] in config.THESIS_KEYS]
-    primary_keys = [row["key"] for row in primary]
-    assert len(primary_keys) == len(set(primary_keys))
-    assert next(row for row in primary if row["key"] == config.KEY_MARGIN_DEBT)["theses"][0] == (
-        "these_1"
-    )
-    assert all(row["key"] != config.KEY_GOV_INTEREST for row in primary)
-    assert next(row for row in ratings if row["key"] == "sdi")["theses"] == ["these_3"]
-    view_keys = {view["key"] for view in document["countries"][0]["indicators"]}
-    for row in primary:
-        if row["key"] != "sdi":
-            assert row["key"] in view_keys
+    assert "sharedDomain(chapterIndicators, windows)" in thesis_fn
+    assert "axisSvg(domain)" in thesis_fn
+    assert thesis_fn.count("crisisTable(crises)") == 1
+    assert 'if (thesisKey === "these_3")' in thesis_fn
+    assert 'if (thesisKey === "these_1")' not in thesis_fn
+    assert 'if (thesisKey === "these_2")' not in thesis_fn
+    assert "primaryRows" not in thesis_fn
+    assert "referenceRows" not in thesis_fn
+    assert "CROSS_REFERENCE_TEMPLATE" not in thesis_fn
+    assert "cross_reference_de" not in thesis_fn
+    assert "keys[0] === thesisKey" not in thesis_fn
 
 
 # --- TC-13.16: Anhang ohne Sparklines, These-3-Kontext-Minitabelle ----------

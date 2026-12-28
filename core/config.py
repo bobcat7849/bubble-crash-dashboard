@@ -1055,3 +1055,252 @@ BACKTEST_OAS_REFERENCE_DE = (
     "OAS-Kreditspreads: Beobachtung ohne Signalreihe — siehe KI-Schulden-Sektion im Anhang."
 )
 BACKTEST_CROSS_REFERENCE_TEMPLATE_DE = "{title_de}: Signalreihe bei {label_de}"
+BACKTEST_ROLE_NOT_ASSIGNED_DE = "nicht dieser These zugeordnet"
+
+# Erklärungssatz je Backtest-Zeile und These (D-38, FR-025): ein kurzer Satz in
+# einfachen Worten, der nennt, was der Eintrag misst oder ist (nur bestehende
+# Definitionen, Titel, Schwellen, Quellen, Glossar) und welchen Zusammenhang er
+# mit der jeweiligen These hat. 18 Einträge × 3 Thesen = 54 Sätze; Schlüssel je
+# These sind die Spec-Keys aus INDICATOR_SPECS, die Gruppen-Keys aus
+# THESIS_OBSERVATION_GROUPS und der SDI-Key.
+BACKTEST_CONTEXT_SENTENCES_DE: dict[str, dict[str, str]] = {
+    "these_1": {
+        KEY_CREDIT_GAP: (
+            "Der Credit-to-GDP-Gap misst den Kreditbestand des privaten nichtfinanziellen "
+            "Sektors in Prozent des BIP bezogen auf seinen langfristigen Trend; er ist "
+            "Urteilsbasis für diese These."
+        ),
+        KEY_HOUSEHOLD_DEBT: (
+            "Die Haushaltsschuldenquote misst den Schuldenstand der Haushalte in Prozent des "
+            "BIP samt Wachstum über 3 und 5 Jahre; sie ist Urteilsbasis für diese These."
+        ),
+        KEY_CORPORATE_DEBT: (
+            "Die Unternehmensschuldenquote misst den Schuldenstand der nichtfinanziellen "
+            "Unternehmen in Prozent des BIP samt Wachstum über 3 und 5 Jahre; sie ist "
+            "Urteilsbasis für diese These."
+        ),
+        KEY_DEBT_SERVICE: (
+            "Die Debt-Service-Ratio misst Zins- und Tilgungszahlungen eines Sektors in "
+            "Prozent seines Einkommens; in dieser These steht sie nur der Vollständigkeit "
+            "halber."
+        ),
+        KEY_MARGIN_DEBT: (
+            "Margin Debt im Verhältnis zur Marktkapitalisierung misst die Kredite von "
+            "Wertpapierkunden gegen Depotwerte; dieser Indikator ist Urteilsbasis für diese "
+            "und für These 2."
+        ),
+        KEY_YIELD_CURVE: (
+            "Die Yield Curve vergleicht den 10-Jahres-Zins mit dem 3-Monats-Zins; in dieser "
+            "These steht sie nur der Vollständigkeit halber."
+        ),
+        KEY_BANK_FAILURES: (
+            "Die Bankausfälle zählen die jährlichen Bankausfälle in den USA; in dieser These "
+            "stehen sie nur der Vollständigkeit halber."
+        ),
+        KEY_BANK_INDEX: (
+            "Der Bankindex misst die Kursentwicklung US-amerikanischer Bankaktien; in dieser "
+            "These steht er nur der Vollständigkeit halber."
+        ),
+        KEY_CREDIT_CARD_DELINQUENCY: (
+            "Die Kreditkarten-Delinquenzrate misst den Anteil notleidender Kreditkartenkredite; "
+            "in dieser These steht sie nur der Vollständigkeit halber."
+        ),
+        KEY_BUSINESS_DELINQUENCY: (
+            "Die Unternehmenskredit-Delinquenzrate misst den Anteil notleidender "
+            "Unternehmenskredite; in dieser These steht sie nur der Vollständigkeit halber."
+        ),
+        KEY_BAA_SPREAD: (
+            "Der Baa-Spread misst den Zinsabstand von Baa-Unternehmensanleihen zur "
+            "10-Jahres-Treasury; in dieser These steht er nur der Vollständigkeit halber."
+        ),
+        KEY_GOV_INTEREST: (
+            "Die Staatszinslast misst die Zinsausgaben der US-Bundesregierung der letzten 12 "
+            "Monate; sie ist thesenübergreifend und steht hier als Kontext."
+        ),
+        AI_DEBT_GAP_KEY: (
+            "Die Finanzierungslücke misst Capex minus operativen Cashflow der KI-Firmen; sie "
+            "ist in dieser These Kontext zu den KI-Schulden."
+        ),
+        AI_DEBT_NET_DEBT_KEY: (
+            "Die Nettoverschuldung misst Langfristschulden minus Cash & Equivalente der "
+            "KI-Firmen; sie ist in dieser These Kontext zu den KI-Schulden."
+        ),
+        AI_DEBT_EMISSIONS_KEY: (
+            "Die Anleiheemissionen messen den Quartalsanstieg der Langfristschulden der "
+            "KI-Firmen; sie sind in dieser These Kontext zu den KI-Schulden."
+        ),
+        "deals": (
+            "Die Kuratierte KI-Dealliste sammelt große KI-Schuldenemissionen mit Betrag, "
+            "Datum und Quelle; sie ist in dieser These Kontext zu den KI-Schulden."
+        ),
+        "oas_spreads": (
+            "Die Kreditspreads (ICE BofA OAS) messen den Zinsabstand dreier OAS-Serien "
+            "(gesamt, BBB, High Yield) für US-Unternehmensanleihen; in dieser These stehen "
+            "sie nur der Vollständigkeit halber."
+        ),
+        THESIS_CROSS_CUTTING_SDI_KEY: (
+            "Der Schuldendruck-Index fasst die Indikatoren thesenfest gewichtet zu einem "
+            "Score je Land zusammen; er ist thesenübergreifend und steht hier als Kontext."
+        ),
+    },
+    "these_2": {
+        KEY_CREDIT_GAP: (
+            "Der Credit-to-GDP-Gap misst den Kreditbestand des privaten nichtfinanziellen "
+            "Sektors in Prozent des BIP bezogen auf seinen langfristigen Trend; in dieser "
+            "These steht er nur der Vollständigkeit halber."
+        ),
+        KEY_HOUSEHOLD_DEBT: (
+            "Die Haushaltsschuldenquote misst den Schuldenstand der Haushalte in Prozent des "
+            "BIP samt Wachstum über 3 und 5 Jahre; in dieser These steht sie nur der "
+            "Vollständigkeit halber."
+        ),
+        KEY_CORPORATE_DEBT: (
+            "Die Unternehmensschuldenquote misst den Schuldenstand der nichtfinanziellen "
+            "Unternehmen in Prozent des BIP samt Wachstum über 3 und 5 Jahre; in dieser These "
+            "steht sie nur der Vollständigkeit halber."
+        ),
+        KEY_DEBT_SERVICE: (
+            "Die Debt-Service-Ratio misst Zins- und Tilgungszahlungen eines Sektors in "
+            "Prozent seines Einkommens; sie ist Urteilsbasis für diese These."
+        ),
+        KEY_MARGIN_DEBT: (
+            "Margin Debt im Verhältnis zur Marktkapitalisierung misst die Kredite von "
+            "Wertpapierkunden gegen Depotwerte; dieser Indikator ist Urteilsbasis für diese "
+            "und für These 1."
+        ),
+        KEY_YIELD_CURVE: (
+            "Die Yield Curve vergleicht den 10-Jahres-Zins mit dem 3-Monats-Zins; in dieser "
+            "These steht sie nur der Vollständigkeit halber."
+        ),
+        KEY_BANK_FAILURES: (
+            "Die Bankausfälle zählen die jährlichen Bankausfälle in den USA; mit der "
+            "dokumentierten Kennzahl von mehr als 10 pro Jahr sind sie Urteilsbasis für diese "
+            "These."
+        ),
+        KEY_BANK_INDEX: (
+            "Der Bankindex misst die Kursentwicklung US-amerikanischer Bankaktien; er ist in "
+            "dieser These Beobachtung im Kontext."
+        ),
+        KEY_CREDIT_CARD_DELINQUENCY: (
+            "Die Kreditkarten-Delinquenzrate misst den Anteil notleidender Kreditkartenkredite; "
+            "sie ist in dieser These Beobachtung im Kontext."
+        ),
+        KEY_BUSINESS_DELINQUENCY: (
+            "Die Unternehmenskredit-Delinquenzrate misst den Anteil notleidender "
+            "Unternehmenskredite; sie ist in dieser These Beobachtung im Kontext."
+        ),
+        KEY_BAA_SPREAD: (
+            "Der Baa-Spread misst den Zinsabstand von Baa-Unternehmensanleihen zur "
+            "10-Jahres-Treasury; er ist in dieser These Beobachtung im Kontext."
+        ),
+        KEY_GOV_INTEREST: (
+            "Die Staatszinslast misst die Zinsausgaben der US-Bundesregierung der letzten 12 "
+            "Monate; sie ist thesenübergreifend und steht hier als Kontext."
+        ),
+        AI_DEBT_GAP_KEY: (
+            "Die Finanzierungslücke misst Capex minus operativen Cashflow der KI-Firmen; in "
+            "dieser These steht sie nur der Vollständigkeit halber."
+        ),
+        AI_DEBT_NET_DEBT_KEY: (
+            "Die Nettoverschuldung misst Langfristschulden minus Cash & Equivalente der "
+            "KI-Firmen; in dieser These steht sie nur der Vollständigkeit halber."
+        ),
+        AI_DEBT_EMISSIONS_KEY: (
+            "Die Anleiheemissionen messen den Quartalsanstieg der Langfristschulden der "
+            "KI-Firmen; in dieser These stehen sie nur der Vollständigkeit halber."
+        ),
+        "deals": (
+            "Die Kuratierte KI-Dealliste sammelt große KI-Schuldenemissionen mit Betrag, "
+            "Datum und Quelle; in dieser These steht sie nur der Vollständigkeit halber."
+        ),
+        "oas_spreads": (
+            "Die Kreditspreads (ICE BofA OAS) messen den Zinsabstand dreier OAS-Serien "
+            "(gesamt, BBB, High Yield) für US-Unternehmensanleihen; sie sind in dieser These "
+            "Beobachtung im Kontext."
+        ),
+        THESIS_CROSS_CUTTING_SDI_KEY: (
+            "Der Schuldendruck-Index fasst die Indikatoren thesenfest gewichtet zu einem "
+            "Score je Land zusammen; er ist thesenübergreifend und steht hier als Kontext."
+        ),
+    },
+    "these_3": {
+        KEY_CREDIT_GAP: (
+            "Der Credit-to-GDP-Gap misst den Kreditbestand des privaten nichtfinanziellen "
+            "Sektors in Prozent des BIP bezogen auf seinen langfristigen Trend; in dieser "
+            "These steht er nur der Vollständigkeit halber."
+        ),
+        KEY_HOUSEHOLD_DEBT: (
+            "Die Haushaltsschuldenquote misst den Schuldenstand der Haushalte in Prozent des "
+            "BIP samt Wachstum über 3 und 5 Jahre; in dieser These steht sie nur der "
+            "Vollständigkeit halber."
+        ),
+        KEY_CORPORATE_DEBT: (
+            "Die Unternehmensschuldenquote misst den Schuldenstand der nichtfinanziellen "
+            "Unternehmen in Prozent des BIP samt Wachstum über 3 und 5 Jahre; in dieser These "
+            "steht sie nur der Vollständigkeit halber."
+        ),
+        KEY_DEBT_SERVICE: (
+            "Die Debt-Service-Ratio misst Zins- und Tilgungszahlungen eines Sektors in "
+            "Prozent seines Einkommens; in dieser These steht sie nur der Vollständigkeit "
+            "halber."
+        ),
+        KEY_MARGIN_DEBT: (
+            "Margin Debt im Verhältnis zur Marktkapitalisierung misst die Kredite von "
+            "Wertpapierkunden gegen Depotwerte; in dieser These steht der Indikator nur der "
+            "Vollständigkeit halber."
+        ),
+        KEY_YIELD_CURVE: (
+            "Die Yield Curve vergleicht den 10-Jahres-Zins mit dem 3-Monats-Zins; sie ist in "
+            "dieser These bestätigender Kontext, nie Urteilsbasis."
+        ),
+        KEY_BANK_FAILURES: (
+            "Die Bankausfälle zählen die jährlichen Bankausfälle in den USA; in dieser These "
+            "stehen sie nur der Vollständigkeit halber."
+        ),
+        KEY_BANK_INDEX: (
+            "Der Bankindex misst die Kursentwicklung US-amerikanischer Bankaktien; in dieser "
+            "These steht er nur der Vollständigkeit halber."
+        ),
+        KEY_CREDIT_CARD_DELINQUENCY: (
+            "Die Kreditkarten-Delinquenzrate misst den Anteil notleidender Kreditkartenkredite; "
+            "in dieser These steht sie nur der Vollständigkeit halber."
+        ),
+        KEY_BUSINESS_DELINQUENCY: (
+            "Die Unternehmenskredit-Delinquenzrate misst den Anteil notleidender "
+            "Unternehmenskredite; in dieser These steht sie nur der Vollständigkeit halber."
+        ),
+        KEY_BAA_SPREAD: (
+            "Der Baa-Spread misst den Zinsabstand von Baa-Unternehmensanleihen zur "
+            "10-Jahres-Treasury; in dieser These steht er nur der Vollständigkeit halber."
+        ),
+        KEY_GOV_INTEREST: (
+            "Die Staatszinslast misst die Zinsausgaben der US-Bundesregierung der letzten 12 "
+            "Monate; sie ist thesenübergreifend und steht hier als Kontext."
+        ),
+        AI_DEBT_GAP_KEY: (
+            "Die Finanzierungslücke misst Capex minus operativen Cashflow der KI-Firmen; in "
+            "dieser These steht sie nur der Vollständigkeit halber."
+        ),
+        AI_DEBT_NET_DEBT_KEY: (
+            "Die Nettoverschuldung misst Langfristschulden minus Cash & Equivalente der "
+            "KI-Firmen; in dieser These steht sie nur der Vollständigkeit halber."
+        ),
+        AI_DEBT_EMISSIONS_KEY: (
+            "Die Anleiheemissionen messen den Quartalsanstieg der Langfristschulden der "
+            "KI-Firmen; in dieser These stehen sie nur der Vollständigkeit halber."
+        ),
+        "deals": (
+            "Die Kuratierte KI-Dealliste sammelt große KI-Schuldenemissionen mit Betrag, "
+            "Datum und Quelle; in dieser These steht sie nur der Vollständigkeit halber."
+        ),
+        "oas_spreads": (
+            "Die Kreditspreads (ICE BofA OAS) messen den Zinsabstand dreier OAS-Serien "
+            "(gesamt, BBB, High Yield) für US-Unternehmensanleihen; in dieser These stehen "
+            "sie nur der Vollständigkeit halber."
+        ),
+        THESIS_CROSS_CUTTING_SDI_KEY: (
+            "Der Schuldendruck-Index fasst die Indikatoren thesenfest gewichtet zu einem "
+            "Score je Land zusammen; er ist thesenübergreifend und steht hier als Kontext."
+        ),
+    },
+}
