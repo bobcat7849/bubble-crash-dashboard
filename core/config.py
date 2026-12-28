@@ -928,6 +928,9 @@ BACKTEST_TABLE_HEADER_ROLE_DE = "Rolle"
 BACKTEST_TABLE_HEADER_PRECISION_RECALL_DE = "Precision / Recall"
 BACKTEST_TABLE_HEADER_EPISODES_DE = "Episoden-Bilanz"
 BACKTEST_TABLE_HEADER_SPARKLINE_DE = "Signalverlauf"
+BACKTEST_HITS_PREFIX_DE = "Treffer: "
+BACKTEST_HIT_LEAD_TEMPLATE_DE = "{title_de} (Lead {months} M.)"
+DASHBOARD_DATA_STAND_LABEL_DE = "Datenstand"
 BACKTEST_SDI_REFERENCE_DE = "siehe SDI-Verlauf im Anhang"
 ANHANG_STATUS_TITLE_DE = "Gefahrenstatus USA"
 ANHANG_FALSIFICATION_TITLE_DE = "Falsifikationsbericht"
@@ -994,7 +997,7 @@ THESIS_OBSERVATION_GROUPS: dict[str, tuple[tuple[str, str], ...]] = {
 }
 THESIS_CROSS_CUTTING_SDI_KEY = "sdi"
 THESIS_CROSS_CUTTING_SDI_TITLE_DE = "SDI/Gefahrenstatus"
-THESIS_CROSS_CUTTING_SDI_NOTE_DE = "thesenfest gewichtet (D-08, § 5)"
+THESIS_CROSS_CUTTING_SDI_NOTE_DE = "thesenfest gewichtet · Composite-Signal ≥ 50 (D-08, § 5)"
 
 THESIS_ROLE_BASIS_DE = "Urteilsbasis (Schwellen-Indikator)"
 THESIS_ROLE_OBSERVATION_DE = "Beobachtung (Kontext)"

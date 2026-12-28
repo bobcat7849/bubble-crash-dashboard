@@ -137,6 +137,7 @@
       {% if theses and thesis_key in theses %}
       {% set thesis = theses[thesis_key] %}
       <p class="muted">{{ board_text.THESIS_COUNTRY_LABEL_DE }}: {{ theses.country }}</p>
+      <p class="muted">{{ board_text.DASHBOARD_DATA_STAND_LABEL_DE }}: {{ data_stand_de or "–" }}</p>
       <div class="card">
         <p><span class="badge {{ thesis.badge_class }}">{{ thesis.verdict_de }}</span></p>
         {% if thesis_key == "these_3" and thesis.historical_suffix_de %}<p><strong>{{ thesis.historical_suffix_de }}</strong></p>{% endif %}
@@ -158,7 +159,7 @@
           {% for row in thesis3_context %}
           <tr{% if not row.available %} class="missing"{% endif %}>
             <td>{{ row.title_de }} <span class="muted">{{ row.role_de }}</span></td>
-            <td>{{ row.value_display_de }}</td>
+            <td>{{ row.value_display_de }}{% if indicator_stands.get(row.key) %}<div class="muted">{{ board_text.DASHBOARD_DATA_STAND_LABEL_DE }}: {{ indicator_stands.get(row.key) }}</div>{% endif %}</td>
             <td>{{ row.signal_de }}</td>
             <td class="muted">{{ row.threshold_distance_de }}{% if row.note_de %} · {{ row.note_de }}{% endif %}</td>
           </tr>
@@ -176,7 +177,7 @@
           {% for row in thesis.evidence %}
           <tr>
             <td>{{ row.title_de }}{% if row.role_de %} <span class="muted">{{ row.role_de }}</span>{% endif %}</td>
-            <td>{{ row.value_display_de }}</td>
+            <td>{{ row.value_display_de }}{% if indicator_stands.get(row.key) %}<div class="muted">{{ board_text.DASHBOARD_DATA_STAND_LABEL_DE }}: {{ indicator_stands.get(row.key) }}</div>{% endif %}</td>
             <td>{{ row.signal_de }}</td>
             <td class="muted">{{ row.threshold_distance_de }}{% if row.note_de and row.note_de != row.threshold_distance_de %} · {{ row.note_de }}{% endif %}</td>
           </tr>
@@ -191,7 +192,7 @@
           {% for row in thesis.context %}
           <tr{% if not row.available %} class="missing"{% endif %}>
             <td>{{ row.title_de }} <span class="muted">{{ row.role_de }}</span></td>
-            <td>{{ row.value_display_de }}</td>
+            <td>{{ row.value_display_de }}{% if indicator_stands.get(row.key) %}<div class="muted">{{ board_text.DASHBOARD_DATA_STAND_LABEL_DE }}: {{ indicator_stands.get(row.key) }}</div>{% endif %}</td>
             <td>{{ row.signal_de }}</td>
             <td class="muted">{{ row.threshold_distance_de }}{% if row.note_de %} · {{ row.note_de }}{% endif %}</td>
           </tr>
@@ -489,6 +490,9 @@
       var TABLE_HEADER_SPARKLINE = "{{ board_text.BACKTEST_TABLE_HEADER_SPARKLINE_DE }}";
       var SDI_REFERENCE = "{{ board_text.BACKTEST_SDI_REFERENCE_DE }}";
       var SDI_KEY = "{{ board_text.THESIS_CROSS_CUTTING_SDI_KEY }}";
+      var HITS_PREFIX = "{{ board_text.BACKTEST_HITS_PREFIX_DE }}";
+      var HIT_LEAD_TEMPLATE = "{{ board_text.BACKTEST_HIT_LEAD_TEMPLATE_DE }}";
+      var DATA_STAND_LABEL = "{{ board_text.DASHBOARD_DATA_STAND_LABEL_DE }}";
       var BACKTEST_TABLES = {{ js_config.backtest_tables|tojson }};
       var SPARK_SERIES = [];
 
@@ -795,7 +799,23 @@
         return html + "</tbody></table>";
       }
 
-      function metricCells(rating) {
+      function hitDetails(hits, crises) {
+        if (!hits || !hits.length) {
+          return "";
+        }
+        var titles = {};
+        (crises || []).forEach(function (crisis) {
+          titles[crisis.crisis_key] = crisis.title_de;
+        });
+        var parts = hits.map(function (hit) {
+          var title = titles[hit.crisis_key] || hit.crisis_key;
+          return HIT_LEAD_TEMPLATE.replace("{title_de}", title)
+            .replace("{months}", hit.lead_months);
+        });
+        return '<div class="muted">' + esc(HITS_PREFIX) + esc(parts.join(", ")) + "</div>";
+      }
+
+      function metricCells(rating, crises) {
         if (!rating) {
           return "<td>–</td><td>–</td>";
         }
@@ -805,7 +825,8 @@
           " · Fehlalarme " + (metrics.false_alarms ? metrics.false_alarms.length : 0) +
           " · Auslassungen " + (metrics.omissions ? metrics.omissions.length : 0) +
           " · prüfbare Krisen " + (metrics.checkable_crises ? metrics.checkable_crises.length : 0);
-        return "<td>" + esc(pr) + "</td><td>" + esc(episodes) + "</td>";
+        return "<td>" + esc(pr) + "</td><td>" + esc(episodes) +
+          hitDetails(metrics.hits, crises) + "</td>";
       }
 
       function thesisRatingGroup(thesisKey, ratings, crises, indicatorsByKey, windows) {
@@ -841,7 +862,7 @@
             return;
           }
           if (row.key === SDI_KEY) {
-            html += "<tr><td>" + title + "</td>" + metricCells(rating) +
+            html += "<tr><td>" + title + "</td>" + metricCells(rating, crises) +
               '<td class="spark-cell"><span class="muted">' + esc(SDI_REFERENCE) + "</span></td></tr>";
             return;
           }
@@ -854,7 +875,7 @@
               sparkCell + "</tr>";
             return;
           }
-          html += "<tr><td>" + title + "</td>" + metricCells(rating) + sparkCell + "</tr>";
+          html += "<tr><td>" + title + "</td>" + metricCells(rating, crises) + sparkCell + "</tr>";
         });
         html += "</tbody><tfoot><tr><td colspan=\"3\"></td><td>" + axisSvg(domain) +
           '<div class="muted axis-label">Jahre</div></td></tr></tfoot></table>';
@@ -873,12 +894,15 @@
             indicatorsByKey[indicator.key] = indicator;
           });
         }
-        return thesisRatingGroup(thesisKey, ratings, backtest.crises, indicatorsByKey, windows);
+        var dataStand = '<p class="muted">' + esc(DATA_STAND_LABEL) + ": " +
+          esc(backtest.as_of || "–") + "</p>";
+        return dataStand + thesisRatingGroup(thesisKey, ratings, backtest.crises, indicatorsByKey, windows);
       }
 
       function falsificationSection(data) {
         var report = data.backtest.falsification;
-        var html = "";
+        var html = '<p class="muted">' + esc(DATA_STAND_LABEL) + ": " +
+          esc(data.backtest.as_of || "–") + "</p>";
         data.backtest.countries.forEach(function (countryBacktest) {
           html += "<p><strong>" + esc(countryBacktest.country) + ":</strong> " +
             "Gesamt: Precision " + percent(countryBacktest.overall_precision) +

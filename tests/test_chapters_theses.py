@@ -975,6 +975,8 @@ def test_tc_13_10_chapter_one_contains_theses_and_assignment_blocks(tmp_path: Pa
     assert config.THESIS_ROLE_OBSERVATION_DE in chapter1
     assert config.THESIS_ROLE_CONFIRMING_DE in chapter1
     assert config.THESIS_ROLE_CROSS_CUTTING_DE in chapter1
+    assert config.THESIS_CROSS_CUTTING_SDI_NOTE_DE in chapter1_text
+    assert "Composite-Signal ≥ 50" in chapter1_text
 
     assert "<svg" not in chapter1
     assert "Perzentil" not in chapter1
@@ -1166,6 +1168,7 @@ def test_tc_13_13_thesis_chapters_have_badge_evidence_rule_once(
         assert statement not in chapter
         assert config.THESIS_COUNTRY_LABEL_DE in chapter
         assert document["theses"]["country"] in chapter
+        assert f"{config.DASHBOARD_DATA_STAND_LABEL_DE}: {document['backtest']['as_of']}" in chapter
         assert (
             f'<span class="badge {thesis["badge_class"]}">{thesis["verdict_de"]}</span>' in chapter
         )
@@ -1177,6 +1180,19 @@ def test_tc_13_13_thesis_chapters_have_badge_evidence_rule_once(
     for chapter_key in ("kapitel-2", "kapitel-3"):
         chapter = _section_html(html, chapter_key)
         assert chapter.count("<h3>Belegzeilen</h3>") == 1
+
+    indicator_stands = {
+        view["key"]: view.get("data_stand") for view in document["countries"][0]["indicators"]
+    }
+    chapter2 = _section_html(html, "kapitel-2")
+    stands = [
+        indicator_stands[row["key"]]
+        for row in document["theses"]["these_1"]["evidence"]
+        if indicator_stands.get(row["key"])
+    ]
+    assert stands
+    for stand in stands:
+        assert f"{config.DASHBOARD_DATA_STAND_LABEL_DE}: {stand}" in chapter2
 
     chapter4 = _section_html(html, "kapitel-4")
     thesis3 = document["theses"]["these_3"]
@@ -1369,6 +1385,16 @@ def test_tc_13_15_backtest_tables_list_all_entries_with_roles_sentences_and_spar
     assert "+ axisSvg(domain)" in html
     assert html.count("+ axisSvg(domain)") == 1
     assert "var BACKTEST_TABLES = " in html
+    assert "function hitDetails(hits, crises)" in html
+    assert "hit.lead_months" in html
+    assert "hit.crisis_key" in html
+    assert "HIT_LEAD_TEMPLATE.replace" in html
+    assert config.BACKTEST_HITS_PREFIX_DE in html
+    assert config.BACKTEST_HIT_LEAD_TEMPLATE_DE in html
+    assert "metricCells(rating, crises)" in html
+    assert "DATA_STAND_LABEL" in html
+    assert "backtest.as_of" in html
+    assert "data.backtest.as_of" in html
 
     first_fill = html.index('document.getElementById("these-1-backtest").innerHTML')
     second_fill = html.index('document.getElementById("these-2-backtest").innerHTML')

@@ -1282,6 +1282,12 @@ unverändert. 5. Tests nach D-32/D-35/D-36/D-37. Unberührt:
   config-getrieben; der Wortlaut-Abgleich mit FR-025 ist erledigt, kein offener
   PM-Punkt).
 
+  **Treffer/Lead Time und Datenstand (Nachtrag 2026-12-28, FR-014/NFR-001):** Die
+  Episoden-Bilanz-Zelle nennt bei Treffern zusätzlich Krise und Lead Time aus `hits`
+  (`crisis_key`, `lead_months`; Krisentitel aus `backtest.crises`); Backtest-, Bewertungs-
+  und Falsifikationsbereich nennen den Datenstand (`backtest.as_of`), Beleg- und
+  Kontextzeilen den `data_stand` des Indikators (Render-View, kein neues JSON-Feld).
+
   **Erklärungssatz je Zeile und These (D-14):** Jede der 18 Zeilen jeder Tabelle trägt
   einen kurzen, allgemein verständlichen Satz zu Kontext und Zusammenhang des Eintrags mit
   der jeweiligen These — als zweite Zeile in der Indikator-Zelle (muted, unter Titel und

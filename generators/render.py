@@ -1622,6 +1622,16 @@ def _render_html(document: Mapping[str, Any]) -> str:
         keep_trailing_newline=True,
     )
     assignments = _thesis_assignment_context()
+    countries = document.get("countries") or []
+    indicator_stands = (
+        {view["key"]: view.get("data_stand") for view in countries[0]["indicators"]}
+        if countries
+        else {}
+    )
+    if countries:
+        sdi_history = countries[0].get("sdi", {}).get("history") or []
+        if sdi_history:
+            indicator_stands[config.THESIS_CROSS_CUTTING_SDI_KEY] = sdi_history[-1][0]
     return environment.get_template("dashboard.html.j2").render(
         js_config=_js_config(),
         ki_schulden=document["ki_schulden"],
@@ -1630,6 +1640,8 @@ def _render_html(document: Mapping[str, Any]) -> str:
         theses=document.get("theses"),
         thesis_assignments=assignments,
         thesis3_context=_thesis3_context_rows(document),
+        indicator_stands=indicator_stands,
+        data_stand_de=(document.get("backtest") or {}).get("as_of"),
         board_text=config,
     )
 
