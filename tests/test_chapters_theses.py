@@ -742,8 +742,8 @@ def test_tc_13_8_board_claims_title_rows_and_burst_row(tmp_path: Path) -> None:
     assert config.BUBBLE_BOARD_CLAIMS_THESIS_COLUMN_DE == "These / Lage"
     assert board["claims_title_de"] == config.BUBBLE_BOARD_CLAIMS_TITLE_DE
     assert board["claims_column_de"] == config.BUBBLE_BOARD_CLAIMS_THESIS_COLUMN_DE
-    assert config.BUBBLE_BOARD_CLAIMS_TITLE_DE in html
-    assert config.BUBBLE_BOARD_CLAIMS_THESIS_COLUMN_DE in html
+    assert config.BUBBLE_BOARD_CLAIMS_TITLE_DE not in html
+    assert config.BUBBLE_BOARD_CLAIMS_THESIS_COLUMN_DE not in html
     assert len(board["claims"]) == 4
     assert [claim["title_de"] for claim in board["claims"]] == [
         config.BUBBLE_BOARD_CLAIM_EXPANSION_DE,
@@ -785,7 +785,6 @@ def test_tc_13_8_board_claims_title_rows_and_burst_row(tmp_path: Path) -> None:
         else:
             expected_badge = "orange"
         assert claim["badge_class"] == expected_badge
-        assert f'<span class="badge {claim["badge_class"]}">{claim["status_de"]}</span>' in html
 
     partial_windows = [dict(window) for window in windows]
     for window in partial_windows:
@@ -1062,12 +1061,13 @@ def test_tc_13_12_appendix_order_containers_and_js_config(tmp_path: Path) -> Non
         " ".join(text.split()) for text in re.findall(r"<h3>(.*?)</h3>", appendix, re.DOTALL)
     ]
     assert headings == [
-        config.BUBBLE_BOARD_TITLE_DE,
         config.ANHANG_STATUS_TITLE_DE,
         document["ki_schulden"]["title_de"],
         config.ANHANG_FALSIFICATION_TITLE_DE,
         config.ANHANG_DATA_TITLE_DE,
     ]
+    assert config.BUBBLE_BOARD_TITLE_DE not in appendix
+    assert config.BUBBLE_BOARD_CLAIMS_TITLE_DE not in appendix
     for container_id in ("laender-inhalt", "falsifikation-inhalt", "datenbasis-inhalt"):
         assert f'id="{container_id}"' in appendix
     assert 'id="backtest-inhalt"' not in appendix

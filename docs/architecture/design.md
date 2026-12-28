@@ -1400,7 +1400,9 @@ unverändert. 5. Tests nach D-32/D-35/D-36/D-37. Unberührt:
   verfügbaren Indikator; nicht beurteilbar, wenn kein Indikator verfügbar ist. Die
   Bewertung zeigt eine einheitliche Indikatorenliste (Wert, Signal, Schwellenabstand,
   Datenstand) für alle Indikatoren der These; eine Regel-/Hinweiszeile wird nicht
-  angezeigt.
+  angezeigt. Das Kreditblasen-Board samt „Übersicht der Lage zu den drei Thesen" wird im
+  Anhang nicht mehr gerendert (Nutzerentscheidung 2026-12-28); die Anhang-Blöcke beginnen
+  mit dem Gefahrenstatus USA.
   Tests: Bewertung aus allen Indikatoren (These 1/2/3), Kanten der neuen Schwellen,
   Gruppen-/SDI-Signale, einheitliche Indikatorenliste ohne Beleg/Kontext, These 3 ohne
   Crash-Fenster-Urteil; Fixture-basiert, kein Shipped-Data-Assertion.

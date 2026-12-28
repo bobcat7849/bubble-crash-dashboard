@@ -165,51 +165,6 @@
 
     <details id="anhang">
       <summary><h2>{{ board_text.CHAPTER_TITLES_DE["anhang"] }}</h2></summary>
-      {% if bubble_board %}
-      <h3>{{ bubble_board.title_de }}</h3>
-      <div class="card">
-        <p><strong>{{ bubble_board.summary_title_de }}:</strong> {{ bubble_board.summary_de }}</p>
-        <p class="muted">{{ bubble_board.note_de }}</p>
-      </div>
-      <h4>{{ bubble_board.claims_title_de }}</h4>
-      <table class="claims-table">
-        <thead><tr><th>{{ bubble_board.claims_column_de }}</th><th>Befund</th><th>Evidenz</th></tr></thead>
-        <tbody>
-          {% for claim in bubble_board.claims %}
-          <tr>
-            <td><span class="muted">{{ claim.thesis_de }}</span><br><strong>{{ claim.title_de }}</strong></td>
-            <td><span class="badge {{ claim.badge_class }}">{{ claim.status_de }}</span></td>
-            <td class="muted">{{ claim.detail_de }}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-      <div class="board-grid">
-        {% for layer in bubble_board.layers %}
-        <div class="board-card">
-          <h4>{{ layer.title_de }}</h4>
-          <p class="muted">{{ layer.note_de }}</p>
-          {% for item in layer["items"] %}
-          <div class="tile">
-            <div>{{ item.title_de }}</div>
-            <div class="tile-value">{{ item.value_display_de }}</div>
-            <div class="tile-meta">
-              {% if item.percentile_display_de %}{{ item.percentile_display_de }}{% if item.history_start_year %} (seit {{ item.history_start_year }}){% endif %} · {% endif %}{{ item.threshold_distance_de }} · {{ item.status_de }}{% if item.data_stand and item.data_stand != board_text.BUBBLE_BOARD_NO_DATA_DE %} · Stand {{ item.data_stand }}{% endif %}
-            </div>
-            {% if item.detail_de %}<div class="tile-meta">{{ item.detail_de }}</div>{% endif %}
-          </div>
-          {% endfor %}
-        </div>
-        {% endfor %}
-      </div>
-      <h4>{{ bubble_board.bank_context.title_de }}</h4>
-      <ul>
-        {% for row in bubble_board.bank_context.rows %}
-        <li><strong>{{ row.title_de }}:</strong> {{ row.value_de }}</li>
-        {% endfor %}
-      </ul>
-      {% endif %}
-
       <h3>{{ board_text.ANHANG_STATUS_TITLE_DE }}</h3>
       <p id="ladehinweis" class="muted">Daten werden geladen …</p>
       <div id="laender-inhalt"></div>

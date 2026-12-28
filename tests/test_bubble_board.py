@@ -389,12 +389,11 @@ def test_tc_12_4_bubble_board_has_layers_claims_percentile_summary_and_html(
     html = result.html_path.read_text(encoding="utf-8")
     assert 'id="kreditblase"' not in html
     assert 'id="anhang"' in html
-    assert config.BUBBLE_BOARD_TITLE_DE in html
-    assert config.BUBBLE_BOARD_NOTE_DE in html
-    assert config.BUBBLE_BOARD_CLAIMS_TITLE_DE in html
-    assert config.BUBBLE_BOARD_CLAIMS_THESIS_COLUMN_DE in html
-    assert "Perzentil der Historie" in html
-    assert "zu kurze Historie" in html
+    assert config.BUBBLE_BOARD_TITLE_DE not in html
+    assert config.BUBBLE_BOARD_NOTE_DE not in html
+    assert config.BUBBLE_BOARD_CLAIMS_TITLE_DE not in html
+    assert config.BUBBLE_BOARD_CLAIMS_THESIS_COLUMN_DE not in html
+    assert "Perzentil der Historie" not in html
 
     monkeypatch.setattr(config, "GAP_SIGNAL_THRESHOLD_PP", 12.0)
     patched = render.render_dashboard(cache_dir, AS_OF, tmp_path / "patched", mode="offline")
