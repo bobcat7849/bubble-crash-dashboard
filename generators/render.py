@@ -889,7 +889,7 @@ def _backtest_document(
     }
 
 
-# --- Kreditblasen-Board und These-Prüfung (D-18, FR-024) --------------------
+# --- Kreditblasen-Board und These-Prüfung (D-18, FR-025) --------------------
 
 
 def _ordered_observations(cache_dir: Path, series_id: str, as_of: date) -> list[cache.Observation]:

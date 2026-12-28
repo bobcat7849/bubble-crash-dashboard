@@ -1,4 +1,4 @@
-"""Fast-Path-Tests TC-12.1–TC-12.6 (FR-022–FR-024, design.md D-18).
+"""Fast-Path-Tests TC-12.1–TC-12.6 (FR-025, FR-028–FR-030, design.md D-18).
 
 Alle Läufe nutzen synthetische Cache-Fixtures unter ``tmp_path`` oder injizierte
 Fake-Transporte — kein Netz, keine Shipped-Data-Assertions.

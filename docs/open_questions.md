@@ -35,7 +35,7 @@ FR-013 verlangt je Referenzkrise ein dokumentiertes Crash-Window, aber die Defin
 **Antwort (Nutzer, 2026-12-13):** Reading (a) — thesenfest: Gewichte direkt aus der These abgeleitet (Schulden-/Kreditindikatoren dominieren, Yield Curve nur bestätigend), zentral dokumentiert, NIE am Backtest kalibriert.  
 **Resolved in:** `docs/architecture/design.md` (§ 5, D-08).  
 
-Vorgabe des Auftraggebers: Schuldindikatoren wirken primär, die Yield Curve nur bestätigend (FR-011); die konkreten Gewichte und Stufen-Schwellen stehen aber noch nicht in der Spezifikation. Betrifft auch FR-017. Readings: (a) thesengemäß von Hand festgelegt und zentral dokumentiert (z. B. Schuldindikatoren 80 %, Bestätigung 20 %; dokumentierte Stufen-Schwellen) — transparent, ohne Kalibrierung auf den Backtest (recommended). (b) Historisch kalibriert (Gewichte so optimiert, dass der Backtest am besten abschneidet) — Overfitting-Gefahr, widerspricht dem Falsifikationsstil. (c) Ungewichtetes Voting (Majorität der Indikatoren entscheidet).
+Vorgabe des Auftraggebers: Schuldindikatoren wirken primär, die Yield Curve nur bestätigend (FR-030); die konkreten Gewichte und Stufen-Schwellen stehen aber noch nicht in der Spezifikation. Betrifft auch FR-017. Readings: (a) thesengemäß von Hand festgelegt und zentral dokumentiert (z. B. Schuldindikatoren 80 %, Bestätigung 20 %; dokumentierte Stufen-Schwellen) — transparent, ohne Kalibrierung auf den Backtest (recommended). (b) Historisch kalibriert (Gewichte so optimiert, dass der Backtest am besten abschneidet) — Overfitting-Gefahr, widerspricht dem Falsifikationsstil. (c) Ungewichtetes Voting (Majorität der Indikatoren entscheidet).
 
 ## OQ-004: Nach welchen Kriterien überschreiten Einzelindikatoren ihre Signal-Schwelle?
 
@@ -50,24 +50,24 @@ FR-014 misst Signale, aber die Schwellen je Indikator fehlen noch; ohne sie sind
 
 ## OQ-005: Bleibt der Bankausfall-Indikator US-only?
 
-**Element:** FR-010  
+**Element:** FR-029  
 **Raised by:** /requirements, 2026-12-13  
 **Blocking:** No  
 **Status:** Open  
 **Assumed:** US-only (FDIC via FRED); eine freie globale Bankausfall-Reihe existiert nicht (C-004).  
 
-FR-010 deckt nur die USA ab. Mögliche Erweiterung: eine kuratierte, quellenbelegte Ereignisliste für weitere Länder (z. B. Japan 1990er, Eurozone 2008) — manuell gepflegt und damit außerhalb der drei automatisierten Quellen. Readings: (a) US-only belassen — vollständig reproduzierbar (recommended). (b) Kuratierte Ereignisliste zusätzlich zulassen — mit Quellenangabe je Eintrag und Ausweisung als manuell gepflegt.
+FR-029 deckt nur die USA ab. Mögliche Erweiterung: eine kuratierte, quellenbelegte Ereignisliste für weitere Länder (z. B. Japan 1990er, Eurozone 2008) — manuell gepflegt und damit außerhalb der drei automatisierten Quellen. Readings: (a) US-only belassen — vollständig reproduzierbar (recommended). (b) Kuratierte Ereignisliste zusätzlich zulassen — mit Quellenangabe je Eintrag und Ausweisung als manuell gepflegt.
 
 ## OQ-006: Welche Länder deckt das System ab?
 
-**Element:** FR-005  
+**Element:** FR-028  
 **Raised by:** /requirements, 2026-12-13  
 **Blocking:** No  
 **Status:** Resolved  
 **Antwort (Nutzer, 2026-12-13):** Nur USA. Japan entfällt, weil die freien Quellen die Indikatoren nicht ausreichend tragen (DSR und Margin Debt fehlen strukturell); weitere Länder nur bei ausreichender Datenlage.  
 **Resolved in:** `docs/requirements.md` (Scope, C-003).  
 
-Die Frage betrifft jede „je Land"-Zeile (FR-005–FR-012, FR-017). Readings: (a) USA und Japan — das Minimum, das die Referenzkrisen 1987/2000/2008 und Japan 1990 verlangt. (b) Zusätzlich Eurozone und Großbritannien — BIS-Spiegelung auf FRED vorhanden, eigene Referenzkrisen dort aber weniger deutlich. (c) Nur USA — kleinster Datenapparat, verliert aber Japan 1990 aus dem Backtest (gewählt 2026-12-13).
+Die Frage betrifft jede „je Land"-Zeile (FR-028–FR-030, FR-012, FR-017). Readings: (a) USA und Japan — das Minimum, das die Referenzkrisen 1987/2000/2008 und Japan 1990 verlangt. (b) Zusätzlich Eurozone und Großbritannien — BIS-Spiegelung auf FRED vorhanden, eigene Referenzkrisen dort aber weniger deutlich. (c) Nur USA — kleinster Datenapparat, verliert aber Japan 1990 aus dem Backtest (gewählt 2026-12-13).
 
 ## OQ-007: Zählt 2022 als Referenzkrise?
 
@@ -100,11 +100,11 @@ C-005: Der keylose Stooq-CSV-Download ist mindestens seit 2026-12 durch eine Ant
 
 ## OQ-010: Welche freie Datenquelle trägt KI-/Rechenzentrums-Schulden?
 
-**Element:** FR-020  
+**Element:** FR-028  
 **Raised by:** /requirements, 2026-12-13  
 **Blocking:** Yes  
 **Status:** Resolved  
 **Antwort (Nutzer, 2026-12-16):** Reading (a) erweitert — quantitativer KI-Korb über SEC EDGAR (Finanzierungslücke, Nettoverschuldung, Emissionen), Kreditspreads über FRED, dazu eine kuratierte Dealliste großer KI-Schuldenemissionen mit Betrag, Datum, Quelle; Fehlendes bleibt „nicht verfügbar" (FR-004), nie geschätzt. SEC EDGAR wird als freie Quelle in C-001 aufgenommen.  
-**Resolved in:** `docs/requirements.md` (FR-020, C-001).  
+**Resolved in:** `docs/requirements.md` (FR-028, FR-029, C-001).  
 
-FR-020 verlangt einen eigenen KI-Schulden-Indikator, aber FRED, Stooq und Yahoo führen keine KI-spezifische Schuldenreihe; Unternehmensanleihen und Private Credit sind nur aggregiert oder gar nicht verfügbar. Bis zur Klärung bleibt der Indikator „nicht verfügbar" (FR-004). Readings: (a) Aggregierte Reihen zu Unternehmensanleihen als Näherung — billig, aber der KI-Anteil ist nicht isolierbar. (b) Kuratierte, quellenbelegte Ereignisliste großer KI-Schuldenemissionen — manuell gepflegt, außerhalb der drei automatisierten Quellen. (c) Indikator zurückstellen, bis eine belastbare freie Reihe existiert.
+FR-028 und FR-029 verlangen einen eigenen KI-Schulden-Indikator, aber FRED, Stooq und Yahoo führen keine KI-spezifische Schuldenreihe; Unternehmensanleihen und Private Credit sind nur aggregiert oder gar nicht verfügbar. Bis zur Klärung bleibt der Indikator „nicht verfügbar" (FR-004). Readings: (a) Aggregierte Reihen zu Unternehmensanleihen als Näherung — billig, aber der KI-Anteil ist nicht isolierbar. (b) Kuratierte, quellenbelegte Ereignisliste großer KI-Schuldenemissionen — manuell gepflegt, außerhalb der drei automatisierten Quellen. (c) Indikator zurückstellen, bis eine belastbare freie Reihe existiert.

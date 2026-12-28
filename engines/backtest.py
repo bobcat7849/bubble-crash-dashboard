@@ -12,7 +12,7 @@ Signale sind Monatswerte; aufeinanderfolgende Signalmonate kollabieren zu einer
 Episode. Ein Treffer ist eine Episode, die höchstens 12 Monate vor einem
 Window-Beginn beginnt; die Lead Time ist der Monatsabstand. Episoden ohne
 folgenden Window-Beginn binnen 12 Monaten sind Fehlalarme. Nicht prüfbare Krisen
-(keine Schulden-/Kredit-Basis am Window-Beginn, C-003/FR-011) stehen als eigene
+(keine Schulden-/Kredit-Basis am Window-Beginn, C-003/FR-030) stehen als eigene
 Zeile und zählen nicht in den Recall (D-11). Composite-Signal ist SDI ≥ 50.
 """
 
@@ -286,7 +286,7 @@ class SignalMetrics:
 
 
 def _has_debt_basis(signals: Sequence[SignalHistory], month: date) -> bool:
-    """Mindestabdeckung: mindestens ein Schulden-/Kreditindikator (FR-011/FR-012)."""
+    """Mindestabdeckung: mindestens ein Schulden-/Kreditindikator (FR-030/FR-012)."""
 
     return any(
         (history.family == config.FAMILY_DEBT or history.is_composite) and history.covers(month)
@@ -529,7 +529,7 @@ def run_backtest(
                 history.key for history in signals if history.covers(window_start)
             ),
             note_de=(
-                "keine Schulden-/Kredit-Basis am Window-Beginn (C-003/FR-011) — "
+                "keine Schulden-/Kredit-Basis am Window-Beginn (C-003/FR-030) — "
                 "nicht prüfbar, nicht im Recall"
             ),
         )

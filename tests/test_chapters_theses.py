@@ -894,14 +894,14 @@ def test_d26_methodik_follows_patched_thesis_constants(
     rules = dict(config.THESIS_RULES_DE)
     rules["these_1"] = "Gepatchte-Regel-Marker"
     monkeypatch.setattr(config, "THESIS_RULES_DE", rules)
-    monkeypatch.setattr(config, "THESIS_CROSS_CUTTING_LABEL_DE", "Gepatchter-Zuordnungs-Marker")
+    monkeypatch.setattr(config, "THESIS_CROSS_CUTTING_SDI_TITLE_DE", "Gepatchter-Zuordnungs-Marker")
     monkeypatch.setattr(config, "THESES_HEADING_DE", "Gepatchter-Thesen-Marker")
     result = _render(tmp_path)
     html = result.html_path.read_text(encoding="utf-8")
     chapter1 = re.search(r'<details[^>]*\bid="kapitel-1"[^>]*>.*?</details>', html, re.DOTALL)
     assert chapter1 is not None
     assert "<h3>Gepatchter-Thesen-Marker</h3>" in chapter1.group(0)
-    assert "Gepatchter-Zuordnungs-Marker" in chapter1.group(0)
+    assert chapter1.group(0).count("Gepatchter-Zuordnungs-Marker") == 3
     assert html.count("Gepatchte-Regel-Marker") == 1
     assert "Methodik" not in html
 
@@ -937,7 +937,13 @@ def test_tc_13_10_chapter_one_contains_theses_and_assignment_blocks(tmp_path: Pa
         assert f"<h4>{config.THESIS_LABELS_DE[thesis_key]}</h4>" in chapter1
         assert chapter1.count(config.THESIS_STATEMENTS_DE[thesis_key]) == 1
         assert config.THESIS_STATEMENTS_DE[thesis_key] in chapter1
-    assert f"<h4>{config.THESIS_CROSS_CUTTING_LABEL_DE}</h4>" in chapter1
+    cards = re.findall(r'<div class="card">(.*?)</div>', chapter1, re.DOTALL)
+    assert len(cards) == 3
+    gov_title = config.INDICATOR_BY_KEY[config.KEY_GOV_INTEREST].title_de
+    for card in cards:
+        assert gov_title in card
+        assert config.THESIS_CROSS_CUTTING_SDI_TITLE_DE in card
+        assert card.count(config.THESIS_ROLE_CROSS_CUTTING_DE) == 2
 
     for key in (
         config.KEY_CREDIT_GAP,
@@ -959,7 +965,8 @@ def test_tc_13_10_chapter_one_contains_theses_and_assignment_blocks(tmp_path: Pa
         assert chapter1.count(group_title) == 1
     for _group_key, group_title in config.THESIS_OBSERVATION_GROUPS["these_2"]:
         assert chapter1.count(group_title) == 1
-    assert config.THESIS_CROSS_CUTTING_SDI_TITLE_DE in chapter1
+    assert chapter1.count(config.THESIS_CROSS_CUTTING_SDI_TITLE_DE) == 3
+    assert chapter1.count(gov_title) == 3
     chapter1_text = html_lib.unescape(chapter1)
     assert "> 10 pp" in chapter1_text
     assert "> 14 %" in chapter1_text
@@ -967,6 +974,7 @@ def test_tc_13_10_chapter_one_contains_theses_and_assignment_blocks(tmp_path: Pa
     assert config.THESIS_ROLE_BASIS_DE in chapter1
     assert config.THESIS_ROLE_OBSERVATION_DE in chapter1
     assert config.THESIS_ROLE_CONFIRMING_DE in chapter1
+    assert config.THESIS_ROLE_CROSS_CUTTING_DE in chapter1
 
     assert "<svg" not in chapter1
     assert "Perzentil" not in chapter1
@@ -977,15 +985,13 @@ def test_tc_13_10_chapter_one_contains_theses_and_assignment_blocks(tmp_path: Pa
     assert "laender-inhalt" not in chapter1
     assert "these-1-backtest" not in chapter1
 
-    assigned_count = (
-        sum(
-            len(config.THESIS_THRESHOLDED_INDICATORS[key])
-            + len(config.THESIS_OBSERVATION_INDICATORS[key])
-            + len(config.THESIS_OBSERVATION_GROUPS[key])
-            for key in config.THESIS_KEYS
-        )
+    assigned_count = sum(
+        len(config.THESIS_THRESHOLDED_INDICATORS[key])
+        + len(config.THESIS_OBSERVATION_INDICATORS[key])
+        + len(config.THESIS_OBSERVATION_GROUPS[key])
         + len(config.THESIS_CROSS_CUTTING_INDICATORS)
         + 1
+        for key in config.THESIS_KEYS
     )
     assert chapter1.count("<li>") == assigned_count
 

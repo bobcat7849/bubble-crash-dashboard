@@ -1,4 +1,5 @@
-"""Treasury-Fiscal-Data-Abruf (design.md D-18, FR-022): keyless, JSON-API, injizierbarer Transport.
+"""Treasury-Fiscal-Data-Abruf (design.md D-18, FR-028–FR-030): keyless, JSON-API,
+injizierbarer Transport.
 
 Der Abruf holt nur das rollierende Fenster bis ``as_of`` (die API ist bei
 Fensterabfragen über mehr als ein Jahr langsam/timeout-gefährdet): monatliche

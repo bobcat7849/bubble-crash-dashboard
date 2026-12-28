@@ -1,4 +1,4 @@
-"""Alpha-Vantage-Fallback-Tests (FR-020, D-16, C-001).
+"""Alpha-Vantage-Fallback-Tests (FR-028, D-16, C-001).
 
 Alle Abrufe laufen hinter injizierten Fake-Transporten; Fixtures sind synthetisch,
 kein Test berührt das Netz oder shipped data.

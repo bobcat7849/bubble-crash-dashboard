@@ -1,6 +1,7 @@
 # Solution Design — Bubble-Crash-Dashboard
 
-Stage-2-Design (2026-12-13) auf Basis von `docs/requirements.md` (FR-001–FR-021, NFR-001–NFR-006,
+Stage-2-Design (2026-12-13) auf Basis von `docs/requirements.md` (FR-001–FR-004, FR-012–FR-019,
+FR-025–FR-030, NFR-001–NFR-006,
 C-001–C-008), `docs/glossary.md` und den am 2026-12-13 gelösten OQ-001–OQ-004
 (`docs/open_questions.md`). Bewährte Muster des Schwester-Repos `bobcat7849/market-signals`
 (öffentliche Referenz, geprüft 2026-12-13): Source-Ladder (frisch → stale → fehlend), FRED-Auth mit
@@ -8,15 +9,16 @@ injizierbarem Transport, deterministische Snapshot-CSVs + `meta.json`, Jinja-Ren
 Monthly-Workflow mit Pages-Artifact-Deploy, Fixture-Tests ohne Shipped-Data-Assertions. Dieses Projekt
 ist ein **eigenes Repo**, kein zweites Dashboard in market-signals (Nutzerentscheidung).
 
-Nachtrag 2026-12-16 (Issue #8, OQ-010-Antwort): FR-020 (KI-Schulden) und FR-021 (Bankaktien
-beobachten) — Entscheidungen D-16/D-17; alle neuen Quellen am 2026-12-16 live verifiziert (§ 3).
+Nachtrag 2026-12-16 (Issue #8, OQ-010-Antwort): FR-028/FR-029 (KI-Schulden) und die Bankaktien-Beobachtung
+(heute Teil von FR-029) — Entscheidungen D-16/D-17; alle neuen Quellen am 2026-12-16 live
+verifiziert (§ 3).
 
 Nachtrag 2026-12-27 (Anforderungsänderung, Nutzerentscheidung): Kapitelstruktur und drei Thesen
-(FR-025–FR-027; FR-018/FR-024 angepasst) — Entscheidungen D-20–D-26 in § 13; D-19 (Öffnungszustände,
+(FR-025–FR-027; FR-018/FR-025 angepasst) — Entscheidungen D-20–D-26 in § 13; D-19 (Öffnungszustände,
 Sektionsliste) und § 7a (Layout-Pin) dort ersetzt, D-18/§ 5/§ 6 ergänzt. Bestehendes Material wird
 recycelt — keine neuen Quellen (C-001), keine neuen Schwellen (OQ-003/OQ-004).
 
-Nachschärfung 2026-12-27 (Issue #13, Nutzerentscheidungen; FR-018/FR-024/FR-025 fortgeschrieben):
+Nachschärfung 2026-12-27 (Issue #13, Nutzerentscheidungen; FR-018/FR-025 fortgeschrieben):
 Kapitel 2 nur Zuordnung, Kapitel 3 Backtesting pro These, übrige Blöcke im Anhang, keine
 Methodik-Sektion — Entscheidungen D-27–D-32 in § 13; sie ersetzen/ergänzen D-20/D-21/D-23/D-24/
 D-25/D-26 wie dort markiert.
@@ -90,11 +92,11 @@ dieses Systems (§ 9); der Backtest liest ausschließlich Cache-Daten (NFR-003).
 | Yield US | `T10Y3M` (ab 1982-04), `T10Y2Y` (ab 1976-06) | Täglich | s. Spalte | verifiziert (T10Y3M auch im Schwester-Repo) |
 | Referenzindizes | Yahoo `^GSPC`, `^IXIC`; Fallback Stooq keyless | Täglich | Spans je Symbol in config gepinnt; gegen Endpunkt verifizieren (Ticket 2/6) | Schwester-Muster D-21: gepinnte Epoch-Spans, Browser-UA, Density-Guard (≥ 200 Bars/Jahr, sonst ehrlicher Abbruch), nie `range=max` |
 | FRED-Auth | REST `api.stlouisfed.org/fred/series/observations` mit `FRED_API_KEY`; ohne Secret: `fredgraph.csv` + Retry + Lücken-Ausweis | — | — | Nutzerentscheidung OQ-001; Secret-Kopie = Nutzer-Wizard-Schritt |
-| KI-Korb (FR-020) | SEC EDGAR `data.sec.gov/api/xbrl/companyfacts/CIK##########.json`, keyless, deklarierter User-Agent; 6 Firmen (D-16) | Quartal (XBRL-Fakten) | je Firma ab erster 10-Q (CoreWeave ab 2024-12-31) | live verifiziert 2026-12-16 (EDGAR-Firmenseiten + companyconcept): CIKs und Tag-Matrix s. D-16; 403 Rate-Threshold → Lücke (§ 12) |
-| KI-Korb-Fallback (FR-020) | Alpha Vantage Fundamentals API (`CASH_FLOW`, `BALANCE_SHEET`), kostenloser Key `ALPHA_VANTAGE_API_KEY`, 25 Abrufe/Tag, 1 Abruf/Sekunde | Quartal | je Firma verfügbare Historie (live 2026-12-20: 81 Quartale, META 64–67, CRWV 12) | live verifiziert 2026-12-20 für alle 6 Ticker; `longTermDebt` fehlt bei ORCL im neuesten Quartal → `shortLongTermDebtTotal − shortTermDebt` (D-16) |
-| Kreditspreads (FR-020) | FRED `BAMLC0A0CM` (US Corporate gesamt), `BAMLC0A4CBBB` (BBB), `BAMLH0A0HYM2` (High Yield) — ICE BofA OAS | Täglich (Close), %, NSA | rollierend ~3 Jahre (ICE liefert FRED seit 2026-04 nur noch 3 Jahre) | live verifiziert 2026-12-16 (Serienseiten; Letztwerte 1,03/1,28/3,91 pp per 2026-12-15); `fredgraph.csv` keyless antwortete nicht (Timeout) — Lauf über die D-02-Ladder |
-| Bankenindex (FR-021) | Yahoo `^BKX` (KBW Bank Index); Alternative `KBE` (ETF-Proxy) | Täglich | 1993-02-22 | live verifiziert 2026-12-16 über den Chart-Endpunkt aus `fetch_market.py`: 8 513 Bars, 251,8/Jahr — Density-Guard bestanden; KBE ab 2005-11-15 verifiziert |
-| KI-Dealliste (FR-020) | `curated/ki_deals.json` — operator-gepflegt, committet (kein Abruf) | — | — | Inhalt operator-owned; Tests asserten nie den Inhalt, nur Verhalten mit Fixtures (DoR) |
+| KI-Korb (FR-028) | SEC EDGAR `data.sec.gov/api/xbrl/companyfacts/CIK##########.json`, keyless, deklarierter User-Agent; 6 Firmen (D-16) | Quartal (XBRL-Fakten) | je Firma ab erster 10-Q (CoreWeave ab 2024-12-31) | live verifiziert 2026-12-16 (EDGAR-Firmenseiten + companyconcept): CIKs und Tag-Matrix s. D-16; 403 Rate-Threshold → Lücke (§ 12) |
+| KI-Korb-Fallback (FR-028) | Alpha Vantage Fundamentals API (`CASH_FLOW`, `BALANCE_SHEET`), kostenloser Key `ALPHA_VANTAGE_API_KEY`, 25 Abrufe/Tag, 1 Abruf/Sekunde | Quartal | je Firma verfügbare Historie (live 2026-12-20: 81 Quartale, META 64–67, CRWV 12) | live verifiziert 2026-12-20 für alle 6 Ticker; `longTermDebt` fehlt bei ORCL im neuesten Quartal → `shortLongTermDebtTotal − shortTermDebt` (D-16) |
+| Kreditspreads (FR-029) | FRED `BAMLC0A0CM` (US Corporate gesamt), `BAMLC0A4CBBB` (BBB), `BAMLH0A0HYM2` (High Yield) — ICE BofA OAS | Täglich (Close), %, NSA | rollierend ~3 Jahre (ICE liefert FRED seit 2026-04 nur noch 3 Jahre) | live verifiziert 2026-12-16 (Serienseiten; Letztwerte 1,03/1,28/3,91 pp per 2026-12-15); `fredgraph.csv` keyless antwortete nicht (Timeout) — Lauf über die D-02-Ladder |
+| Bankenindex (FR-029) | Yahoo `^BKX` (KBW Bank Index); Alternative `KBE` (ETF-Proxy) | Täglich | 1993-02-22 | live verifiziert 2026-12-16 über den Chart-Endpunkt aus `fetch_market.py`: 8 513 Bars, 251,8/Jahr — Density-Guard bestanden; KBE ab 2005-11-15 verifiziert |
+| KI-Dealliste (FR-028) | `curated/ki_deals.json` — operator-gepflegt, committet (kein Abruf) | — | — | Inhalt operator-owned; Tests asserten nie den Inhalt, nur Verhalten mit Fixtures (DoR) |
 
 Anfrage-Budget: 22 Abrufe pro Kaltlauf — 13 FRED (10 bestehende + 3 OAS), 3 Yahoo-Indizes
 (2 Referenz + `^BKX`), 6 SEC-companyfacts (je ~5–15 MB; die größten Einzeldownloads) — weit unter
@@ -154,14 +156,14 @@ Kunde ich nie: der Cache wird nie committet; veröffentlicht werden nur `dashboa
   Backtest kalibriert. Fehlende Indikatoren: Renormierung nur innerhalb der Schulden-Familie —
   die Familie trägt immer genau 0,80, solange ein Mitglied verfügbar ist (Formel § 5); fehlt sie
   komplett, gibt es keinen SDI-Wert und keine Gefahrenstufe, und die Yield Curve bleibt
-  Bestätigungs-Overlay (FR-011, QA-Pin 2026-12-13). Abdeckungsgrad nominal ausgewiesen, „nie
+  Bestätigungs-Overlay (FR-030, QA-Pin 2026-12-13). Abdeckungsgrad nominal ausgewiesen, „nie
   still grün" per Alarmlogik-Regel (§ 5). Stufenwechsel-Datum wird
   aus der monatlichen SDI-Historie zurückgerechnet — kein gespeicherter Zustand (NFR-003).
 - **D-09 Absolute Literatur-Schwellen (OQ-004-Antwort, FR-014):** Tabelle § 5; jede Schwelle nennt
   ihre Quelle in der Methodik-Sektion. DSR- und Margin-Endwerte werden im Indikatoren-Ticket gegen
   die historische Spanne der Serie verifiziert und als Konstante gepinnt — Größenordnungs-Verifikation,
   ausdrücklich keine Backtest-Optimierung.
-- **D-10 Bankausfälle beobachten, nie warnen (FR-010, These-Struktur):** Ausfälle sind das
+- **D-10 Bankausfälle beobachten, nie warnen (FR-029, These-Struktur):** Ausfälle sind das
   Umverteilungs-**Ergebnis** (koinaldent, nicht führend) — sie erscheinen als eigener
   Beobachtungs-Indikator und als „Umverteilung im Gang"-Kennzeichen (> 10/Jahr), gehen aber NICHT in
   den SDI ein. Trade-off: der these-nächste Indikator hebt den Gefahrenstatus nie — bewusst, denn er
@@ -202,7 +204,7 @@ Kunde ich nie: der Cache wird nie committet; veröffentlicht werden nur `dashboa
 - **D-15 Determinismus (NFR-003):** sortierte JSON-Keys, feste Iterationsordnung, feste
   Dezimalprägung; einzige Uhrzeit im Output ist der Erzeugungszeitstempel; zwei Läufe über
   denselben Cache sind byte-identisch (Test § 9).
-- **D-16 KI-Schulden über einen festen KI-Korb (FR-020; OQ-010-Antwort 2026-12-16; C-001):**
+- **D-16 KI-Schulden über einen festen KI-Korb (FR-028/FR-029; OQ-010-Antwort 2026-12-16; C-001):**
   Korb wie BIS-Quartalsbericht Dezember 2026 (Box B): Alphabet (CIK 1652044, FYE 12-31),
   Amazon (1018724, 12-31), Meta (1326801, 12-31), Microsoft (789019, 06-30), Oracle (1341439,
   05-31), CoreWeave (1769628, 12-31, erstes 10-K 2026-03-02) — alle CIKs live verifiziert
@@ -244,7 +246,7 @@ Kunde ich nie: der Cache wird nie committet; veröffentlicht werden nur `dashboa
   Kalenderquartale gelegt (MSFT/ORCL verschieben um 1–2 Quartale — Limitation). Plausibilitäts-
   Belege der Live-Daten: META `LongTermDebtNoncurrent` 28,8 Mrd. (Q4-2024) → 83,7 Mrd. (Q2-2026);
   CRWV 5,5 → 17,3 Mrd. (Q4-2024 → Q1-2026) — genau die Bewegung, die die Sektion sichtbar macht.
-  **Alpha-Vantage-Fallback (C-001, FR-020, Nutzerentscheidung 2026-12-20):** Weist SEC EDGAR
+  **Alpha-Vantage-Fallback (C-001, FR-028, Nutzerentscheidung 2026-12-20):** Weist SEC EDGAR
   den Abruf ab (z. B. HTTP 403; live beobachtet 2026-12-20 von VM und GitHub-Runnern), versucht
   die Ladder je Firma `CASH_FLOW` und `BALANCE_SHEET` über die freie Alpha-Vantage-API
   (kostenloser Key, Actions-Secret `ALPHA_VANTAGE_API_KEY`; lokal zusätzlich `.env` im
@@ -267,7 +269,7 @@ Kunde ich nie: der Cache wird nie committet; veröffentlicht werden nur `dashboa
   ungültige Einträge werden übersprungen und gemeldet, eine fehlende Datei wird als „nicht
   verfügbar" ausgewiesen. Der Inhalt ist operator-owned: Tests asserten nie shipped data (DoR).
   Kein SDI-Beitrag, kein Backtest-Fitting — alle vier Größen sind Beobachtung (§ 5).
-- **D-17 Bankindex via Yahoo, Gewicht 0 (FR-021):** Symbol `^BKX` (KBW Bank Index), live
+- **D-17 Bankindex via Yahoo, Gewicht 0 (FR-029):** Symbol `^BKX` (KBW Bank Index), live
   verifiziert 2026-12-16 (s. § 3): gepinnter Span ab 1993-02-22, Yahoo primär über den bestehenden
   Chart-Endpunkt aus `fetch_market.py` (Browser-UA, Density-Guard bestanden), Stooq nicht
   konfiguriert (ehrlicher „kein Symbol"-Ausweis statt schlechtem Fallback); `KBE` (ab
@@ -284,7 +286,7 @@ Kunde ich nie: der Cache wird nie committet; veröffentlicht werden nur `dashboa
   leere Signalreihe würde für jede prüfbare Krise eine Schein-Auslassung listen. Begründung ist
   die D-10-Logik selbst: koinaldent beobachten, nie voraussetzen. Bank-CDS und Loan-Loss-
   Provisionen: „nicht verfügbar" (FR-004), bis eine freie Quelle existiert — als Note ausgewiesen.
-- **D-18 Kreditblasen-Board, Staatszinslast und Kreditstress (FR-022–FR-024):** Das Board trennt
+- **D-18 Kreditblasen-Board, Staatszinslast und Kreditstress (FR-025, FR-028–FR-030):** Das Board trennt
   Blasengröße (Niveau, Perzentil der eigenen Monatshistorie) und Alarmsignal (absolute Schwellen)
   in vier Lagen — Perzentile/Schwellenabstände sind reine Einordnung („kein Signal, nicht
   kalibriert") und ändern weder SDI-Gewichte noch Schwellen noch Backtest. Schwellenlinien,
@@ -342,16 +344,16 @@ und Schwellen bleiben unverändert, keine Kalibrierung (OQ-003/OQ-004).)
 | Haushalts-/Unternehmensquote | 3-J-Anstieg > 10 pp oder 5-J-Anstieg > 15 pp | Boom-Screen-Größenordnung der BIS-Gap-Skala |
 | DSR (TDSP) | > 14 % (Endwert in Ticket 3 an Serie verifiziert) | Niveau vor 2008 (Fed-DSR-Release) |
 | Margin Debt / Marktkap | > 2,0 % (Endwert in Ticket 3 an Z.1-Serie verifiziert) | historische Boom-Bereiche 2000/2007 |
-| Yield 10y−3m | ≤ 0 pp (Inversion) | Konvention; nur bestätigend (FR-011) |
+| Yield 10y−3m | ≤ 0 pp (Inversion) | Konvention; nur bestätigend (FR-030) |
 | Bankausfälle (Beobachtung, D-10) | > 10/Jahr = „Umverteilung im Gang" | S&W-/GFC-Krisenjahre klar getrennt von Ruhejahren (0–5) |
 
 **SDI** = 100 × (Σ renormierte Familiengewichte der alarmierenden Schulden-/Kreditindikatoren
 + 0,20 × Yield-Alarm) / (0,80 + 0,20 × [Yield verfügbar]). **Renormierung nur innerhalb der
-Schulden-Familie (QA-Pin 2026-12-13, FR-011):** fehlen Familienmitglieder (Gap, Haushalt,
+Schulden-Familie (QA-Pin 2026-12-13, FR-030):** fehlen Familienmitglieder (Gap, Haushalt,
 Unternehmen, DSR, Margin), werden die verfügbaren Familiengewichte proportional auf genau 0,80
 reskaliert (w̃ᵢ = wᵢ × 0,80 / Σ Familie); das Yield-Gewicht wird nie hochskaliert und fließt nie
 in die Familie. Fehlt nur die Yield Curve, zählt der Nenner 0,80. **Kein SDI-Wert, wenn die
-Schulden-Familie komplett fehlt (FR-011 „nie allein alarmgebend"):** dann weder Score noch
+Schulden-Familie komplett fehlt (FR-030 „nie allein alarmgebend"):** dann weder Score noch
 Gefahrenstufe, sondern Ausweis „keine Schulden-/Kredit-Basis"; die Yield Curve bleibt als
 bestätigendes Overlay sichtbar (Inversion ja/nein), ohne Stufe. Beispiel: fehlt der DSR, trägt
 der Gap 0,30 × 0,80/0,70 = 0,3428…; nur Gap alarmiert → SDI 34,29 → gelb. Der Abdeckungsgrad
@@ -363,8 +365,8 @@ Schulden-/Kreditindikatoren nicht verfügbar, trägt der Status den Zusatz „ei
 Datenbasis" und bleibt höchstens gelb — Unvollständigkeit kann nie grün aussehen. Composite-Signal für den Backtest: SDI ≥ 50 (D-11).
 
 **Beobachtungs-Indikatoren (Gewicht 0, nie SDI-Treiber; D-10/D-16/D-17):** Bankausfälle
-(bestehend, Kennzahl-Schwelle > 10/Jahr), Bankindex `^BKX` (FR-021) sowie die vier KI-Schulden-
-Größen und die drei OAS-Kreditspreads (FR-020) erscheinen im Ausweis mit Wert, Datenstand und
+(bestehend, Kennzahl-Schwelle > 10/Jahr), Bankindex `^BKX` (FR-029) sowie die vier KI-Schulden-
+Größen und die drei OAS-Kreditspreads (FR-029) erscheinen im Ausweis mit Wert, Datenstand und
 Quelle — SDI-Zähler, Nenner, Renormierung, Abdeckungsausweis, Treiberliste und Gefahrenstufen
 bleiben von ihnen unberührt. Es gibt keine Signal-Schwellen für die neuen Indikatoren: die
 Spezifikation definiert keine, und eine erfundene Schwelle wäre eine Anforderungsänderung,
@@ -414,7 +416,7 @@ Live-Verifikation nach dem ersten Push folgt der Checkliste „Erster Deploy" im
 `scripts/update_dashboard.py` (Kaltlauf ≤ 10 min, NFR-002); `--publish` bereitet den
 Snapshot-Commit vor und meldet den ausstehenden Push (Fleet-Politik, C-008).
 
-## 7a. Dashboard-Sektionen (FR-018, FR-020, FR-021)
+## 7a. Dashboard-Sektionen (FR-018, FR-028, FR-029)
 
 (Ersetzt 2026-12-27 als Layout-Pin durch die Kapitelstruktur — D-20, nachgeschärft durch
 D-27/D-30, § 13; die inhaltlichen Regeln — Bankindex-Zeile in der USA-Tabelle, KI-Sektion,
@@ -483,7 +485,7 @@ Schwester-Muster). Jedes Ticket liefert seine Tests mit (DoR-Test-Designe stehen
   ändern frühere Gaps nicht — Lookahead-Wächter).
 - **Composite/Alarmlogik:** familieninterne Renormierung bei fehlenden Indikatoren (Beispiel § 5:
   DSR fehlt → Gap trägt 0,3428…, SDI 34,29), Abdeckungsausweis nominal, kein SDI-Wert und keine
-  Stufe bei komplett fehlender Schulden-Familie (FR-011, Yield bleibt Overlay),
+  Stufe bei komplett fehlender Schulden-Familie (FR-030, Yield bleibt Overlay),
   „nie still grün"-Regel, Stufenwechsel-Rückrechnung, Determinismus (byte-identisch).
 - **Backtest:** Mini-Historien → exakte Windows, Treffer, Lead Times, Fehlalarme,
   Precision/Recall; gelistete Krise ohne Qualifikation → Meldung; „nicht prüfbar"-Ausweis;
@@ -507,15 +509,16 @@ Schwester-Muster). Jedes Ticket liefert seine Tests mit (DoR-Test-Designe stehen
 
 Reihenfolge und Blockiervorderungen; jedes Ticket ein vertikaler Tracer-Bullet, für sich demoable
 und in ein Kontextfenster passend. Vorgeschlagene Issue-Titel `[<n>.<k>]` gemäß Hauskonvention
-(Nummerierung bei Anlage). Nachtrag #8 (2026-12-16): FR-020/FR-021 werden als Kind-Tickets
-[#8.1] Bankindex, [#8.2] SEC/FRED/Dealliste-Datenbeschaffung, [#8.3] KI-Indikatoren +
+(Nummerierung bei Anlage). Nachtrag #8 (2026-12-16): FR-028/FR-029 (KI-Schulden) und die Bankaktien-Beobachtung
+(heute Teil von FR-029) werden als Kind-Tickets [#8.1] Bankindex, [#8.2]
+SEC/FRED/Dealliste-Datenbeschaffung, [#8.3] KI-Indikatoren +
 Dashboard-Sektion umgesetzt (Body-Dateien zur Issue-Anlage; [#8.3] blockiert von [#8.2]).
 
 | # | Ticket | Liefert (Ende-zu-Ende) | FR/NFR/C | Blockiert von | Test-Design-Hinweise (DoR) |
 |---|---|---|---|---|---|
 | 1 | **Repo-Setup & Secrets-Wizard** | Öffentliches Repo `bobcat7849/bubble-crash-dashboard` mit Skelett (`core/`, `engines/`, `generators/`, `scripts/`, `tests/`, pyproject, CI), Offline-CLI-Stub über leeren Cache, README; Wizard-Schritte NUR für den Nutzer: Repo-Create, `FRED_API_KEY`-Secret aus market-signals kopieren (OQ-001-Antwort), Pages aktivieren | C-008, OQ-001-Antwort, NFR-002 (Infra) | — | Skelett-Suite grün; Offline-Stub über leeren Cache → vollständige Lückenliste, Exit 0 (FR-004-Form vorgezogen); CI läuft |
 | 2 | **Datenpipeline (FRED + Märkte + Cache + Lücken)** | Ein Lauf holt alle Serien (FRED keyed primär, keyless-Retry-Degrad) und die drei Indizes (Yahoo primär, Stooq best-effort), schreibt `cache/` (CSV + meta.json mit Quelle/Serie/Abrufzeitpunkt), dokumentiert Quellenwahl je Abruf, Lücken-Ausweis, Exit-Code-Regeln | FR-001, FR-002, FR-003, FR-004; NFR-002, NFR-004; C-001, C-005 | 1 | Fake-Transport-Familie (200 JSON/CSV, 403, Müll, Timeout); Ladder frisch/stale/fehlend; Retry-dann-Lücke keyless; meta.json-Form-Pins; keine Netzzugriffe in CI; Live-Verifikation bleibt Ticket 6 |
-| 3 | **Indikatoren-Engine + SDI** | Offline-Lauf über Fixture-Cache erzeugt je Land alle Indikatoren (Gap lokal nach BIS-Methodik, Quoten mit 3 J/5 J-Wachstum, DSR, Margin-Debt-Verhältnis, Bankausfälle, Yield), Signale nach § 5, SDI + Gefahrenstatus + Treiber + Stufenwechsel-Datum + Abdeckungsausweis | FR-005–FR-012, FR-017; OQ-003/004-Antworten; C-002, C-003, C-007 | 2 | Handgerechnete Mini-Serien; Schwellenkanten halboffen; einseitiger-HP-Canary; Renormierung + „nie still grün"; Determinismus-Pins; DSR/Margin-Schwellen-Endwerte hier verifizieren und pinnen |
+| 3 | **Indikatoren-Engine + SDI** | Offline-Lauf über Fixture-Cache erzeugt je Land alle Indikatoren (Gap lokal nach BIS-Methodik, Quoten mit 3 J/5 J-Wachstum, DSR, Margin-Debt-Verhältnis, Bankausfälle, Yield), Signale nach § 5, SDI + Gefahrenstatus + Treiber + Stufenwechsel-Datum + Abdeckungsausweis | FR-012, FR-017, FR-028–FR-030; OQ-003/004-Antworten; C-002, C-003, C-007 | 2 | Handgerechnete Mini-Serien; Schwellenkanten halboffen; einseitiger-HP-Canary; Renormierung + „nie still grün"; Determinismus-Pins; DSR/Margin-Schwellen-Endwerte hier verifizieren und pinnen |
 | 4 | **Backtest-Engine** | Offline-Lauf liefert je Referenzkrise das abgeleitete Crash-Window (mit Ankerabgleich/Meldung), je Indikator Treffer + Lead Time, Fehlalarm-Episoden, Precision/Recall (je Indikator + SDI), „nicht prüfbar"-Zeilen und den Falsifikationsbericht | FR-013–FR-016; OQ-002-Antwort; C-003, C-006 | 3 | Mini-Historien mit handgerechneten Windows/Signals/Kennzahlen; Nicht-Qualifikation → Meldung; 2022-Flag; Shift-Canary; Episoden-Kollaps-Pins |
 | 5 | **Dashboard-Render + Pages-Deploy** | `generators/render.py` erzeugt Single-File-`dashboard.html` (CSS inline, alle FR-018-Inhalte incl. Erzeugungszeitstempel) + byteidentisches `index.html` (Root-URL, Nutzerentscheidung 2026-12-13) + `dashboard_data.json` (monatliche Auflösung, ≤ 500 KB); Workflow mit Cron + Dispatch, Artifact-Deploy, monatlichem Snapshot-Commit, Deploy-Verifikation; lokaler `--publish`-Pfad | FR-018, FR-019; NFR-001, NFR-005, NFR-006; C-008 | 3, 4 | Render-Pins aus Fixture-Cache (JSON-Struktur, deutsche Strings, Methodik aus config); Seitengewicht; Artifact-Inhalts-Pin: nur `dashboard.html` + byteidentisches `index.html` + `data/` — keine Rohdaten; Snapshot-Commit in tmp-git (ersetzt + hängt an); Workflow-Statik-Pins; `--publish` meldet Push |
 | 6 | **Test-Härtung & Live-Verifikation** | Full-Suite + einmalige Full-Repo-Gates (pyright, ruff, ruff format --check, lint-imports); erster dispatchter Live-Lauf verifiziert FRED-keyed vom Runner, Yahoo-Spans je Symbol, antwortende Rungen, echte Lücken; FR-Abdeckungs-Matrix; Modus- und Rungen-Dokumentation | NFR-002, NFR-003, NFR-005 (Verifikation); alle FR (Abdeckung) | 2, 3, 4, 5 | Coverage-Matrix je FR aus der requirements-Tabelle; Live-Lauf-Protokoll als Nachweis; keine neuen Netzzugriffe in CI |
@@ -528,7 +531,6 @@ Dashboard-Sektion umgesetzt (Body-Dateien zur Issue-Anlage; [#8.3] blockiert von
 | FR-002 FRED | D-02, § 3 |
 | FR-003 Rohdaten-Cache | D-03, § 8 cache/ |
 | FR-004 Lücken | D-04, § 9 Ladder |
-| FR-005–FR-011 Indikatoren | D-07, § 3, § 5 |
 | FR-012 Composite | D-08, § 5 |
 | FR-013 Krisenliste/Window | D-06, § 6.1 |
 | FR-014 Signale/Lead Time | § 6.3–4 |
@@ -537,14 +539,12 @@ Dashboard-Sektion umgesetzt (Body-Dateien zur Issue-Anlage; [#8.3] blockiert von
 | FR-017 Gefahrenstatus | § 5 Alarmlogik |
 | FR-018 Dashboard | D-14 (Methodik-Anzeige entfällt — D-27), D-19 (Öffnungszustände ersetzt durch D-20/D-27; Summary-Hinweise entfallen — D-34; Stamp-Zeile entfällt — D-35), D-27, D-30, D-33, D-34, D-35, D-37, D-38, Ticket 5 |
 | FR-019 Deploy | D-12, § 7 |
-| FR-020 KI-Schulden | D-16, § 3, § 7a |
-| FR-021 Bankaktien beobachten | D-17, § 5, § 7a |
-| FR-022 Staatszinslast beobachten | D-18, § 5 |
-| FR-023 Kreditstress beobachten | D-18, § 5 |
-| FR-024 Kreditblasen-Board | D-18 (ergänzt durch D-23), D-23, D-27 (Anhang-Heimat), D-33 (Verweis-String) |
-| FR-025 Kapitelstruktur | D-20 (ersetzt durch D-27), D-21, D-27, D-28, D-29, D-30, D-33, D-34, D-35, D-37, D-38 |
+| FR-025 Kapitelstruktur | D-18, D-20 (ersetzt durch D-27), D-21, D-23, D-27, D-28, D-29, D-30, D-33, D-34, D-35, D-37, D-38 |
 | FR-026 Thesen (Kapitel 1) | D-21, D-27, D-33, D-37 |
 | FR-027 Thesen-Bewertung | D-22, D-25, D-31, D-35, D-36, D-37 |
+| FR-028 Indikatoren These 1 | D-07, D-16 (KI-Beobachtungen), D-18 (Staatszinslast), D-21, § 3, § 5 |
+| FR-029 Indikatoren These 2 | D-10, D-16 (Kreditspreads), D-17, D-18, D-21, § 3, § 5, § 7a |
+| FR-030 Indikatoren These 3 | D-08, D-18 (Staatszinslast), D-21, § 3, § 5 |
 | NFR-001–NFR-006 | D-15; § 2 Budget; § 9 Canary; § 7; D-12/D-03 |
 | C-001–C-008 | D-02 (C-001, Re-Pin 2026-12-13), D-16 (C-001, SEC-Neuaufnahme 2026-12-16); § 3/D-07 (C-002); § 3/§ 6 (C-003); D-10/§ 3 (C-004); D-05 (C-005); § 6.7 (C-006); § 3 (C-007); D-12/§ 7 (C-008) |
 
@@ -585,7 +585,7 @@ Dashboard-Sektion umgesetzt (Body-Dateien zur Issue-Anlage; [#8.3] blockiert von
   gemeldet, nicht gerettet. NVDA-Beobachtung: Nvidias 2026er-Emissionen (~+25 Mrd. USD im
   Quartal bis 2026-07-26) gehören in die Dealliste, nicht in den Korb (D-16-Review-Trigger).
 - **Urteilsbasis These 3 (D-22):** „Einmal platzt die Blase" ist eine Zukunftsbehauptung;
-  Ist-Werte können sie nicht urteilen (FR-011: Yield nie allein). Das Urteil stützt sich auf
+  Ist-Werte können sie nicht urteilen (FR-030: Yield nie allein). Das Urteil stützt sich auf
   den historischen Beleg aus den Werten der Referenzindizes (Crash-Fenster-Bilanz) und trägt
   den Zusatz „historisch belegt"; „widerlegt" ist über das fixe Krisensample strukturell nicht
   erreichbar — beides wird ausgewiesen, nichts geschönt.
@@ -631,7 +631,7 @@ Dashboard-Sektion umgesetzt (Body-Dateien zur Issue-Anlage; [#8.3] blockiert von
 
 Anforderungsänderung vom 2026-12-27 (Nutzerentscheidung): drei Thesen (FR-026), Kapitelverlauf
 (FR-025), Bewertung der Thesen aus Indikatorwerten (FR-027); FR-018 (Öffnungszustände) und
-FR-024 (Claims-Übersicht) angepasst. Prinzip: bestehendes Material wird recycelt — keine neuen
+FR-025 (Claims-Übersicht) angepasst. Prinzip: bestehendes Material wird recycelt — keine neuen
 Quellen (C-001), keine neuen Schwellen (OQ-003/OQ-004), keine Backtest-Kalibrierung, keine
 stillen Schätzungen; „nicht verfügbar" bleibt sichtbar (FR-004). Jede Anzeige (Tabelle,
 Diagramm, Liste) bleibt genau einmal vorhanden; kompakte Zuordnungs- und Belegzeilen (Titel +
@@ -692,7 +692,7 @@ Summary-Hinweistexte). Engine-Mechanik (§ 5, § 6) und Fetcher bleiben unberüh
 | credit_card_delinquency, business_delinquency, baa_spread | Beobachtung ohne Schwelle (D-18) | 2 (Kontext) |
 | KI-OAS-Spreads (3 Serien, angezeigt in der KI-Sektion) | Beobachtung ohne Schwelle (D-16) | 2 (Kontext) |
 | KI-Größen (Finanzierungslücke, Nettoverschuldung, Emissionen) + Dealliste | Beobachtungsgruppe ohne Schwelle (D-16) | 1 (Kontext) |
-| yield_curve | Bestätigung; ≤ 0 pp (§ 5, FR-011) | 3 (nur bestätigender Kontext, nie Urteilsbasis) |
+| yield_curve | Bestätigung; ≤ 0 pp (§ 5, FR-030) | 3 (nur bestätigender Kontext, nie Urteilsbasis) |
 | gov_interest (Staatszinslast) | Beobachtung ohne Schwelle (D-18) | thesenübergreifend/Anhang |
 | SDI/Gefahrenstatus | thesenfest gewichtet (D-08, § 5) | thesenübergreifend |
 
@@ -739,7 +739,7 @@ Summary-Hinweistexte). Engine-Mechanik (§ 5, § 6) und Fetcher bleiben unberüh
 
   These 3 „Einmal platzt die Blase." ist eine Zukunftsbehauptung: Ist-Werte der Schwellen-
   Indikatoren können sie nicht urteilen, und die Yield Curve darf nie allein urteilen
-  (FR-011). Urteilsbasis ist deshalb ausdrücklich die Crash-Fenster-Bilanz aus Kapitel 3 —
+  (FR-030). Urteilsbasis ist deshalb ausdrücklich die Crash-Fenster-Bilanz aus Kapitel 3 —
   abgeleitet aus den Werten der Referenzindex-Serien (`^GSPC`, `^IXIC`), also aus Werten
   geladener Datenreihen, und damit im Sinn von FR-027 („aufgrund der Werte der Indikatoren")
   die einzige urteilsfähige Basis:
@@ -789,7 +789,7 @@ Summary-Hinweistexte). Engine-Mechanik (§ 5, § 6) und Fetcher bleiben unberüh
   (Nachschärfung 2026-12-27: Urteilslogik und beide QA-Pins unverändert; Anzeige-Heimat der
   Regeltexte und Label-only-Kapiteltitel nach D-31.)
 
-- **D-23 Board-Claims → „Übersicht der Lage zu den drei Thesen" (FR-024):**
+- **D-23 Board-Claims → „Übersicht der Lage zu den drei Thesen" (FR-025):**
   `BUBBLE_BOARD_CLAIMS_TITLE_DE` wird umgepinnt auf „Übersicht der Lage zu den drei Thesen"
   (Spaltenkopf „These / Lage" statt „Teilbehauptung"). Die drei bestehenden D-18-Zeilen —
   „Schulden wachsen übermäßig", „Schulden nicht mehr bedienbar", „Banken gehen bankrott" —
@@ -875,7 +875,7 @@ Summary-Hinweistexte). Engine-Mechanik (§ 5, § 6) und Fetcher bleiben unberüh
   (Nachschärfung 2026-12-27: fortgeschrieben durch D-32 — Struktur-Pins ändern sich erneut,
   und die Methodik-Muster-Prüfung entfällt mit der Sektion.)
 
-Nachschärfung 2026-12-27 (Issue #13, Nutzerentscheidungen — FR-018/FR-024/FR-025 fortgeschrieben,
+Nachschärfung 2026-12-27 (Issue #13, Nutzerentscheidungen — FR-018/FR-025 fortgeschrieben,
 Vision-Entscheidung): Kapitel 2 nur Zuordnung, Kapitel 3 Backtesting pro These, übrige Blöcke im
 Anhang, keine Methodik-Sektion, jede Information genau einmal. D-27–D-32; sie ersetzen/ergänzen
 D-20–D-26 wie oben markiert. Das Genau-einmal-Prinzip gilt verschärft auch für den Datenvertrag
@@ -951,7 +951,7 @@ D-20–D-26 wie oben markiert. Das Genau-einmal-Prinzip gilt verschärft auch f�
   Dashboard; Begründung: sie ist das Backtest-Ergebnis der These 3 (Qualifikationsbilanz
   nach D-06), während der Falsifikationsbericht im Anhang die Fehlalarm-/Auslassungslisten
   trägt und die Tabelle nicht braucht —, die Yield-Zeile (als Bestätigung markiert,
-  FR-011) und die SDI-Composite-Zeile (key „sdi", `theses = ["these_3"]` als
+  FR-030) und die SDI-Composite-Zeile (key „sdi", `theses = ["these_3"]` als
   Anzeige-Gruppierung; Begründung: das dokumentierte Composite-Signal SDI ≥ 50, D-11, misst
   als einzige Reihe, ob der Druckindex dem Platzen vorausging — die naheliegendste
   Backtest-Frage zu These 3; die D-21-Klassifikation des SDI als thesenübergreifend bleibt
@@ -984,7 +984,7 @@ D-20–D-26 wie oben markiert. Das Genau-einmal-Prinzip gilt verschärft auch f�
   Limitationen nicht mehr separat zurück — der einzige Consumer war die Methodik-Sektion.
   Grenze des Genau-einmal-Prinzips: komponierte Anzeige-Strings (Board-Kacheln, Lage-Satz,
   Urteils-Belegzeilen, Summary-Hints) sind Zusammenfassungen, keine zweiten Datensätze; die
-  beiden nutzerförmig verschiedenen Ausweise — Board-Lage (FR-024) und Indikatoren-Tabelle
+  beiden nutzerförmig verschiedenen Ausweise — Board-Lage (FR-025) und Indikatoren-Tabelle
   (FR-018) — bleiben beide gefordert. Backtest-Engine unberührt (Dedupe nur in der
   render-Sicht); keine Shipped-Data-Assertions.
 
@@ -1162,7 +1162,7 @@ D-20–D-26 wie oben markiert. Das Genau-einmal-Prinzip gilt verschärft auch f�
 
 | id | Titel | Load | Inhalt |
 |---|---|---|---|
-| kapitel-1 | 1: Die Thesen und ihre Indikatoren | offen | h3 „Die drei Thesen" (`THESES_HEADING_DE`); je These eine Karte (h4 = These-Label) mit wörtlicher Aussage (genau einmal auf der Seite, `THESIS_STATEMENTS_DE`) und Liste der zugeordneten Indikatoren (Titel, Rolle, Schwelle — bestehende Zuordnungsblöcke, `margin_debt` in These 1 und 2); danach Block „thesenübergreifend" (Staatszinslast, SDI); keine Werte, keine Sparklines |
+| kapitel-1 | 1: Die Thesen und ihre Indikatoren | offen | h3 „Die drei Thesen" (`THESES_HEADING_DE`); je These eine Karte (h4 = These-Label) mit wörtlicher Aussage (genau einmal auf der Seite, `THESIS_STATEMENTS_DE`) und Liste der zugeordneten Indikatoren (Titel, Rolle, Schwelle — bestehende Zuordnungsblöcke, `margin_debt` in These 1 und 2) sowie den thesenübergreifenden Größen (Staatszinslast, SDI) in jedem der drei These-Blöcke — ein eigener Block „thesenübergreifend" entfällt (Nutzerentscheidung 2026-12-28, FR-025); keine Werte, keine Sparklines |
 | kapitel-2 | 2: Backtesting und Bewertung von These 1 | zu | h3 „Backtest" (JS `these-1-backtest`; Kennzahlen-Tabelle mit Sparklines, KI-Verweiszeile `BACKTEST_KI_REFERENCE_DE`) · h3 „Bewertung" (Jinja, Slot-Folge s. u.) |
 | kapitel-3 | 3: Backtesting und Bewertung von These 2 | zu | entsprechend These 2 (JS `these-2-backtest`; margin_debt-Querverweis „Signalreihe bei These 1" ohne zweite Sparkline, OAS-Verweiszeile `BACKTEST_OAS_REFERENCE_DE`) |
 | kapitel-4 | 4: Backtesting und Bewertung von These 3 | zu | h3 „Backtest": zuerst Crash-Fenster-Tabelle aus `backtest.crises` (genau einmal im Dashboard, unverändert), dann Kennzahlen-Tabelle (Yield-Zeile bestätigend; SDI-Composite-Zeile ohne Sparkline, Verweis auf den SDI-Verlauf im Anhang; JS `these-3-backtest`) · h3 „Bewertung" (Kontext als Mini-Tabelle Zinskurve + SDI) |
@@ -1194,7 +1194,7 @@ D-20–D-26 wie oben markiert. Das Genau-einmal-Prinzip gilt verschärft auch f�
   Primär-These, also steht jede Sparkline genau einmal (Invariante; `margin_debt` nur bei
   These 1, Composite ohne Sparkline). `gov_interest` ist thesenübergreifend (`theses = []`),
   hat keine Primär-These — sein Signalverlauf entfällt mit der Sparkline-Wanderung
-  bewusst (FR-022 verlangt nur die Werte, die im Anhang sichtbar bleiben). (Fortschreibung
+  bewusst (FR-028–FR-030 verlangen nur die Werte, die im Anhang sichtbar bleiben). (Fortschreibung
   2026-12-28 — Ticket #17, D-38: die vollständige Liste je These ersetzt die
   Einmaligkeits-Invariante für die Backtest-Tabellen; `gov_interest` zeigt seinen Verlauf
   in allen drei Tabellen.) Die

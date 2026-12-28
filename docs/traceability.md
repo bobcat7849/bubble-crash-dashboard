@@ -11,13 +11,6 @@ Push, Secret `FRED_API_KEY` und aktivierten Pages nachweisbar (Ticket [#1.6], TC
 | FR-002 | #1.2 | TC-5.1, TC-5.2, TC-5.7 | TC-7.4 |
 | FR-003 | #1.2 | TC-5.6, TC-2.5 | — |
 | FR-004 | #1.2 | TC-5.3, TC-5.4, TC-5.5, TC-5.11 | TC-7.4 |
-| FR-005 | #1.3 | TC-4.1, TC-4.5 | — |
-| FR-006 | #1.3 | TC-4.1, TC-4.8 | — |
-| FR-007 | #1.3 | TC-4.1, TC-4.8 | — |
-| FR-008 | #1.3 | TC-4.1, TC-4.10 | — |
-| FR-009 | #1.3 | TC-4.1, TC-4.10 | — |
-| FR-010 | #1.3 | TC-4.7 | — |
-| FR-011 | #1.3 | TC-4.3, TC-4.6 | — |
 | FR-012 | #1.3 | TC-4.2, TC-4.3, TC-4.4 | — |
 | FR-013 | #1.4 | TC-6.1, TC-6.2, TC-6.10 | — |
 | FR-014 | #1.4 | TC-6.3, TC-6.7 | — |
@@ -26,14 +19,12 @@ Push, Secret `FRED_API_KEY` und aktivierten Pages nachweisbar (Ticket [#1.6], TC
 | FR-017 | #1.3 | TC-4.4, TC-4.9 | — |
 | FR-018 | #1.5, #14, #15, #16 | TC-3.1, TC-3.4, TC-3.5, TC-3.7, TC-3.10, TC-13.1, TC-13.2, TC-13.3, TC-13.12, TC-13.14 | TC-3.11 |
 | FR-019 | #1.5 | TC-3.6, TC-3.8, TC-3.9 | TC-3.11 |
-| FR-020 | #8.2, #8.3 | TC-10.1, TC-10.2, TC-10.3, TC-10.4, TC-10.6, TC-10.11 | live (TC-10.14: Kaltlauf 6 SEC + 3 OAS, hängt am Push+Secret) |
-| FR-021 | #8.1 | TC-9.1, TC-9.2, TC-9.3, TC-9.6 | live (TC-9.7: ^BKX-Dichte, einmalig dokumentiert) |
-| FR-022 | #8 | TC-12.1, TC-12.2 | — |
-| FR-023 | #8 | TC-12.3 | — |
-| FR-024 | #8, #14, #15, #16 | TC-12.4, TC-12.5, TC-12.6, TC-13.8, TC-13.12 | — |
-| FR-025 | #13, #14, #15, #16, #17 | TC-13.1, TC-13.4, TC-13.7, TC-13.10, TC-13.11, TC-13.12, TC-13.15 | — |
+| FR-025 | #8, #13, #14, #15, #16, #17 | TC-12.4, TC-12.5, TC-12.6, TC-13.1, TC-13.4, TC-13.7, TC-13.8, TC-13.10, TC-13.11, TC-13.12, TC-13.15 | — |
 | FR-026 | #13, #14 | TC-13.3, TC-13.8 | — |
 | FR-027 | #13, #14, #15, #16 | TC-13.5, TC-13.6, TC-13.9, TC-13.13 | — |
+| FR-028 | #1.3, #8, #8.2, #8.3, #13, #14, #15, #16, #17 | TC-4.1, TC-4.5, TC-4.8, TC-4.10, TC-10.1, TC-10.2, TC-10.3, TC-10.4, TC-10.6, TC-10.11, TC-12.1, TC-12.2, TC-13.1, TC-13.15 | live (TC-10.14: Kaltlauf 6 SEC + 3 OAS, hängt am Push+Secret) |
+| FR-029 | #1.3, #8, #8.1, #8.2, #8.3, #13, #17 | TC-4.1, TC-4.7, TC-4.10, TC-9.1, TC-9.2, TC-9.3, TC-9.6, TC-10.1, TC-10.2, TC-10.3, TC-10.4, TC-10.6, TC-10.9, TC-10.11, TC-12.1, TC-12.2, TC-12.3, TC-13.1, TC-13.15 | live (TC-9.7: ^BKX-Dichte, einmalig dokumentiert; TC-10.14: Kaltlauf 6 SEC + 3 OAS, hängt am Push+Secret) |
+| FR-030 | #1.3, #8, #13, #17 | TC-4.3, TC-4.6, TC-12.1, TC-12.2, TC-13.1, TC-13.15 | — |
 | NFR-001 | #1.2, #1.5 | TC-5.6, TC-3.1 | TC-7.7 |
 | NFR-002 | #1.2 | TC-5.9 | TC-7.6 |
 | NFR-003 | #1.3, #1.4, #1.5 | TC-4.9, TC-3.7 | — |
@@ -43,7 +34,7 @@ Push, Secret `FRED_API_KEY` und aktivierten Pages nachweisbar (Ticket [#1.6], TC
 
 Anmerkungen:
 
-- FR-018/FR-024 wurden am 2026-12-27 an die Kapitelstruktur angepasst, FR-025–FR-027 hinzugefügt und nachgeschärft (Kapitel 2 nur Zuordnung, Kapitel 3 nur Backtesting pro These, Anhang am Seitenende, keine Methodik-Sektion; #13, #14); die Tests stehen in TC-13.1–TC-13.14. Die Nutzerentscheidungen vom 2026-12-28 (#15: Kapitel 1 nur die drei Thesen, Titel/Navigation/Verweise ohne das Wort „Kapitel" und mit vollen Titeln in der Navigation, keine Hinweistexte neben Titelzeilen, kein sichtbarer Lauf-Stempel, Backtesting und Bewertung je These in einem Kapitel — Kapitel 3–5 anstelle der bisherigen Kapitel 3–6) passen FR-018/FR-025/FR-027 an; die bestehenden TC-13.x-Tests werden dafür in #15 angepasst. Die abgenommene Struktur von #16 (Kapitel 1 und 2 zu „1: Die Thesen und ihre Indikatoren" zusammengeführt — fünf Top-Level-Abschnitte; einheitlicher Aufbau der These-Kapitel 2–4, Backtest vor Bewertung; Sparklines aus der Anhang-Indikatoren-Tabelle in die Backtest-Tabellen der These-Kapitel gezogen, jede Sparkline genau einmal) passt FR-018/FR-024/FR-025/FR-027 an; die bestehenden TC-13.x-Tests werden dafür in #16 angepasst. Die Nutzerentscheidung vom 2026-12-28 (#17: jede Backtest-Tabelle führt vollständig alle Indikatoren aus Kapitel 1 auf — auch ohne Signalreihe —, jede Zeile mit einer kurzen Erklärung in einfachen Worten zu Kontext und Zusammenhang mit der These; diese bewusste Wiederholung ist vom Einmaligkeits-Prinzip ausgenommen) passt FR-025 an (FR-018, FR-024 und FR-027 unberührt).
+- FR-018 wurde am 2026-12-27 an die Kapitelstruktur angepasst, FR-025–FR-027 hinzugefügt und nachgeschärft (Kapitel 2 nur Zuordnung, Kapitel 3 nur Backtesting pro These, Anhang am Seitenende, keine Methodik-Sektion; #13, #14); die Tests stehen in TC-13.1–TC-13.14. Die Nutzerentscheidungen vom 2026-12-28 (#15: Kapitel 1 nur die drei Thesen, Titel/Navigation/Verweise ohne das Wort „Kapitel" und mit vollen Titeln in der Navigation, keine Hinweistexte neben Titelzeilen, kein sichtbarer Lauf-Stempel, Backtesting und Bewertung je These in einem Kapitel — Kapitel 3–5 anstelle der bisherigen Kapitel 3–6) passen FR-018/FR-025/FR-027 an; die bestehenden TC-13.x-Tests werden dafür in #15 angepasst. Die abgenommene Struktur von #16 (Kapitel 1 und 2 zu „1: Die Thesen und ihre Indikatoren" zusammengeführt — fünf Top-Level-Abschnitte; einheitlicher Aufbau der These-Kapitel 2–4, Backtest vor Bewertung; Sparklines aus der Anhang-Indikatoren-Tabelle in die Backtest-Tabellen der These-Kapitel gezogen, jede Sparkline genau einmal) passt FR-018/FR-025/FR-025/FR-027 an; die bestehenden TC-13.x-Tests werden dafür in #16 angepasst. Die Nutzerentscheidung vom 2026-12-28 (#17: jede Backtest-Tabelle führt vollständig alle Indikatoren aus Kapitel 1 auf — auch ohne Signalreihe —, jede Zeile mit einer kurzen Erklärung in einfachen Worten zu Kontext und Zusammenhang mit der These; diese bewusste Wiederholung ist vom Einmaligkeits-Prinzip ausgenommen) passt FR-025 an (FR-018, FR-025 und FR-027 unberührt). Die früheren Indikator-, Staatszinslast-, KI- und Board-FRs sind in FR-025 und FR-028–FR-030 zusammengeführt (Nutzerentscheidung 2026-12-28).
 - FR-013–FR-016 sind laut Ticketumfang über den Backtest-Ausweis abgedeckt (Crash-Windows,
   Treffer, Kennzahlen, Falsifikationsbericht).
 - TC-7.8 (Reproduzierbarkeit über identischen Cache) ist durch TC-4.9 und TC-3.7

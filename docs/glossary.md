@@ -16,23 +16,23 @@
 | HP-Filter | Glättungsverfahren zur Trendschätzung einer Zeitreihe; Parameter werden zentral dokumentiert. | |
 | Haushaltsschuldenquote | Schuldenstand der Haushalte in % des BIP; Wachstumsraten (3 und 5 Jahre) messen die Kreditausweitung. | |
 | Unternehmensschuldenquote | Schuldenstand der nichtfinanziellen Unternehmen in % des BIP; Wachstumsraten (3 und 5 Jahre) messen die Kreditausweitung. | |
-| KI-Schulden | Schuldenfinanzierung der KI-Infrastruktur (Hyperscaler, Rechenzentrumsbetreiber, Zweckgesellschaften), über Anleihen oder Private Credit; eigener Indikator (FR-020, OQ-010). | |
-| Staatszinslast | Zinsausgaben der US-Bundesregierung der letzten 12 Monate (Mrd. USD) samt Anteil am BIP und effektivem Zins; reine Beobachtung (FR-022, D-18). | |
-| Delinquenzrate | Anteil notleidender Kredite an allen Krediten einer Bankkategorie (%, Fed); reine Beobachtung (FR-023, D-18). | |
-| Perzentil der Historie | Rang des aktuellen Werts innerhalb seiner eigenen Monatshistorie in Prozent — reine Einordnung, kein Signal, nicht kalibriert (FR-024, D-18). | |
-| Finanzierungslücke | Investitionen (Capex) minus operativer Cashflow je Periode; dauerhaft negative Lücken erfordern externe Finanzierung (FR-020). | |
+| KI-Schulden | Schuldenfinanzierung der KI-Infrastruktur (Hyperscaler, Rechenzentrumsbetreiber, Zweckgesellschaften), über Anleihen oder Private Credit; eigener Indikator (FR-028, FR-029, OQ-010). | |
+| Staatszinslast | Zinsausgaben der US-Bundesregierung der letzten 12 Monate (Mrd. USD) samt Anteil am BIP und effektivem Zins; reine Beobachtung (FR-028–FR-030, D-18). | |
+| Delinquenzrate | Anteil notleidender Kredite an allen Krediten einer Bankkategorie (%, Fed); reine Beobachtung (FR-029, D-18). | |
+| Perzentil der Historie | Rang des aktuellen Werts innerhalb seiner eigenen Monatshistorie in Prozent — reine Einordnung, kein Signal, nicht kalibriert (FR-025, D-18). | |
+| Finanzierungslücke | Investitionen (Capex) minus operativer Cashflow je Periode; dauerhaft negative Lücken erfordern externe Finanzierung (FR-028). | |
 | Debt-Service-Ratio | Zins- und Tilgungszahlungen eines Sektors in % seines Einkommens. | Schuldendienstquote |
 | Margin Debt | Kredite, die Wertpapierkunden bei Brokern gegen Depotwerte aufnehmen. | |
-| Marktkapitalisierung | Börsenwert aller notierten Aktien eines Marktes; Referenzgröße für Margin Debt (FR-009). | |
+| Marktkapitalisierung | Börsenwert aller notierten Aktien eines Marktes; Referenzgröße für Margin Debt (FR-028). | |
 | Bankausfall | Schließung oder regulatorische Übernahme einer Bank; hier: jährliche Anzahl, USA (FDIC via FRED, C-004). | |
-| Yield Curve | Zinsstrukturkurve; Inversion (langfristiger Satz unter dem kurzfristigen, z. B. 10y−3m ≤ 0) wirkt im System nur bestätigend (FR-011). | Zinskurve |
+| Yield Curve | Zinsstrukturkurve; Inversion (langfristiger Satz unter dem kurzfristigen, z. B. 10y−3m ≤ 0) wirkt im System nur bestätigend (FR-030). | Zinskurve |
 | Drawdown | Rückgang eines Referenzindex von seinem bisherigen Höchststand, in Prozent. | |
 | Crash-Window | Zeitraum um den Ausbruch einer Referenzkrise; operationalisiert als Drawdown ≥ X % innerhalb von Y Monaten (X, Y: OQ-002). | Crash-Zeitraum |
 | Referenzkrise | Dokumentierte Krise des Backtests: 1987, Dotcom 2000, 2008, COVID 2020; 2022 offen (OQ-007); 1929 ausgenommen. | Testkrise |
 | Referenzindex | Für Drawdown und Crash-Window herangezogener Aktienindex (S&P 500, NASDAQ Composite). | |
 | Signal | Ein Indikator überschreitet seine dokumentierte Schwelle (OQ-004). | |
 | Composite-Score | Gewichtete Zusammenfassung der verfügbaren Indikatoren je Land (Gewichte: OQ-003); unvollständige Indikatorbasis wird gekennzeichnet, nie still grün bewertet — mindestens ein Schulden-/Kreditindikator erforderlich, sonst kein Wert (FR-012). | Gefahrenscore |
-| Schuldendruck-Index (SDI) | Produktname des Composite-Score im System (FR-012, OQ-003, design.md § 5): thesenfest gewichtete Schuldendruck-Messzahl je Land; mindestens ein Schulden-/Kreditindikator erforderlich, sonst „nicht verfügbar", die Yield Curve wirkt nie allein (FR-011). | |
+| Schuldendruck-Index (SDI) | Produktname des Composite-Score im System (FR-012, OQ-003, design.md § 5): thesenfest gewichtete Schuldendruck-Messzahl je Land; mindestens ein Schulden-/Kreditindikator erforderlich, sonst „nicht verfügbar", die Yield Curve wirkt nie allein (FR-030). | |
 | Gefahrenstatus | Stufe des Landes aus grün, gelb, orange, rot, abgeleitet aus Composite-Score und dokumentierten Schwellen (FR-017). | Ampel |
 | Alarmlogik | Die Regeln, die aus Indikator-Schwellen den Gefahrenstatus je Land ableiten. | |
 | Lead Time | Monate zwischen erstem Signal und Beginn des zugehörigen Crash-Window. | Vorlauf |

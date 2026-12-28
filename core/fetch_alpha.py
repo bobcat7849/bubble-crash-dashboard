@@ -1,4 +1,4 @@
-"""Alpha-Vantage-Fundamentals-Fallback für den KI-Korb (FR-020, D-16, C-001).
+"""Alpha-Vantage-Fundamentals-Fallback für den KI-Korb (FR-028, D-16, C-001).
 
 Keyed mit kostenlosem ``ALPHA_VANTAGE_API_KEY``; genau zwei GETs je Firma
 (``CASH_FLOW`` und ``BALANCE_SHEET``). Der Key steht ausschließlich im

@@ -1,4 +1,4 @@
-"""KI-Schulden: kuratierte Dealliste und Korb-Ableitungen (design.md D-16, FR-020).
+"""KI-Schulden: kuratierte Dealliste und Korb-Ableitungen (design.md D-16, FR-028).
 
 Reine Funktionen über der Cache-Grenze und der operator-gepflegten Dealliste — nie
 Netz, nie Shipped-Data-Assertions. Die Dealliste wird validiert, nicht gerettet:

@@ -1,4 +1,4 @@
-"""SEC-EDGAR-companyfacts-Abruf für den KI-Korb (design.md D-16, FR-020).
+"""SEC-EDGAR-companyfacts-Abruf für den KI-Korb (design.md D-16, FR-028).
 
 Keyless mit deklariertem User-Agent (SEC Fair-Access), genau ein GET je Firma und
 Kaltlauf; die Tag-Auflösung passiert lokal in diesem einen Dokument (keine

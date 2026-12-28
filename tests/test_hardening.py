@@ -23,7 +23,7 @@ REQUIREMENT_ROW = re.compile(r"^\| ((?:N?FR)-\d{3}) \|", re.MULTILINE)
 TC_REFERENCE = re.compile(r"TC-(\d+)\.(\d+)")
 TEST_ID = re.compile(r"def test_tc_(\d+)_(\d+)_")
 
-EXPECTED_FR_COUNT = 27
+EXPECTED_FR_COUNT = 18
 REPO_SIZE_LIMIT_KIB = 1024 * 1024  # NFR-006: Repo-Größe < 1 GB
 
 
@@ -57,7 +57,7 @@ def _test_ids_in_suite() -> set[str]:
 
 
 def test_tc_7_3_fr_matrix_lists_every_requirement_with_ticket_and_test() -> None:
-    """Jede FR-001–FR-021 steht mit Ticket und Test in der Matrix."""
+    """Jede FR steht mit Ticket und Test in der Matrix."""
 
     functional = _requirement_ids(re.compile(r"FR-\d{3}"))
     rows = _matrix_rows()

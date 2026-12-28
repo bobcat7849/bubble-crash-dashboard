@@ -285,7 +285,7 @@ def test_tc_4_5_later_values_never_change_earlier_gaps() -> None:
     assert indicators.one_sided_hp_gap(extended)[: len(base)] == indicators.one_sided_hp_gap(base)
 
 
-# --- TC-4.6: Yield Curve nur bestätigend (FR-011) ---------------------------
+# --- TC-4.6: Yield Curve nur bestätigend (FR-030) ---------------------------
 
 
 def test_tc_4_6_yield_curve_is_confirmation_only(tmp_path: Path) -> None:

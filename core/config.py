@@ -95,7 +95,7 @@ SERIES: tuple[Series, ...] = (
         date(1971, 2, 5),
         stooq_symbol="^ndq",
     ),
-    # FR-021/D-17: Bankindex als reine Beobachtung; Yahoo primär, Stooq bewusst nicht
+    # FR-029/D-17: Bankindex als reine Beobachtung; Yahoo primär, Stooq bewusst nicht
     # konfiguriert (ehrlicher „kein Symbol"-Ausweis statt schlechtem Fallback).
     # Live-Alternative: KBE (SPDR S&P Bank ETF, ETF-Proxy) ab 2005-11-15 verifiziert.
     Series(
@@ -106,7 +106,7 @@ SERIES: tuple[Series, ...] = (
     ),
 )
 
-# FR-020: ICE-BofA-OAS-Kreditspreads über die bestehende FRED-Ladder (D-16).
+# FR-029: ICE-BofA-OAS-Kreditspreads über die bestehende FRED-Ladder (D-16).
 # ICE liefert FRED seit 2026-04 nur noch rollierend ~3 Jahre — Start-Pin 2023-12-01.
 SERIES += (
     Series(
@@ -129,7 +129,7 @@ SERIES += (
     ),
 )
 
-# FR-022/FR-023 (design.md D-18): Kreditstress und Staatszinslast als reine
+# FR-028–FR-030/FR-029 (design.md D-18): Kreditstress und Staatszinslast als reine
 # Beobachtungsreihen — FB-004: keyless über FRED bzw. Treasury Fiscal Data API.
 TREASURY_INTEREST_SERIES_ID = "TREASURY_INTEREST"
 TREASURY_DEBT_SERIES_ID = "TREASURY_DEBT"
@@ -190,7 +190,7 @@ DEBT_GROWTH_3Y_THRESHOLD_PP = 10.0  # Boom-Screen-Größenordnung der BIS-Gap-Sk
 DEBT_GROWTH_5Y_THRESHOLD_PP = 15.0  # Boom-Screen-Größenordnung der BIS-Gap-Skala
 DSR_SIGNAL_THRESHOLD_PERCENT = 14.0  # Niveau vor 2008 (Fed-DSR-Release)
 MARGIN_SIGNAL_THRESHOLD_PERCENT = 2.0  # Boom-Bereiche 2000/2007 (Z.1-Serie)
-YIELD_INVERSION_THRESHOLD_PP = 0.0  # Konvention; nur bestätigend (FR-011)
+YIELD_INVERSION_THRESHOLD_PP = 0.0  # Konvention; nur bestätigend (FR-030)
 BANK_FAILURE_EVENT_THRESHOLD_PER_YEAR = 10  # > 10/Jahr = „Umverteilung im Gang" (D-10)
 
 # Thesenfeste SDI-Gewichte (OQ-003, D-08). Die Schulden-/Kreditfamilie trägt immer 0,80;
@@ -287,7 +287,7 @@ INDICATOR_SPECS: tuple[IndicatorSpec, ...] = (
         FAMILY_CONFIRMATION,
         0.20,
         "≤ 0 pp (Inversion)",
-        "Konvention; nur bestätigend (design.md § 5, FR-011)",
+        "Konvention; nur bestätigend (design.md § 5, FR-030)",
         unit_de="pp",
         value_decimals=2,
     ),
@@ -307,7 +307,7 @@ INDICATOR_SPECS: tuple[IndicatorSpec, ...] = (
         FAMILY_OBSERVATION,
         0.00,
         "—",
-        "Yahoo Finance Chart API; KBW Bank Index, reine Beobachtung (design.md D-17, FR-021)",
+        "Yahoo Finance Chart API; KBW Bank Index, reine Beobachtung (design.md D-17, FR-029)",
         unit_de="Punkte",
         value_decimals=2,
         has_signal_threshold=False,
@@ -318,7 +318,7 @@ INDICATOR_SPECS: tuple[IndicatorSpec, ...] = (
         FAMILY_OBSERVATION,
         0.00,
         "—",
-        "FRED (Fed, DRCCLACBS); reine Beobachtung, keine Schwelle (design.md D-18, FR-023)",
+        "FRED (Fed, DRCCLACBS); reine Beobachtung, keine Schwelle (design.md D-18, FR-029)",
         unit_de="%",
         value_decimals=2,
         has_signal_threshold=False,
@@ -329,7 +329,7 @@ INDICATOR_SPECS: tuple[IndicatorSpec, ...] = (
         FAMILY_OBSERVATION,
         0.00,
         "—",
-        "FRED (Fed, DRBLACBS); reine Beobachtung, keine Schwelle (design.md D-18, FR-023)",
+        "FRED (Fed, DRBLACBS); reine Beobachtung, keine Schwelle (design.md D-18, FR-029)",
         unit_de="%",
         value_decimals=2,
         has_signal_threshold=False,
@@ -341,7 +341,7 @@ INDICATOR_SPECS: tuple[IndicatorSpec, ...] = (
         0.00,
         "—",
         "FRED (Moody's Baa minus 10-Jahres-Treasury, BAA10Y); reine Beobachtung "
-        "(design.md D-18, FR-023)",
+        "(design.md D-18, FR-029)",
         unit_de="pp",
         value_decimals=2,
         has_signal_threshold=False,
@@ -353,7 +353,7 @@ INDICATOR_SPECS: tuple[IndicatorSpec, ...] = (
         0.00,
         "—",
         "U.S. Treasury Fiscal Data (keyless); Zinsausgaben 12M, Anteil BIP und "
-        "effektiver Zins in der Notiz (design.md D-18, FR-022)",
+        "effektiver Zins in der Notiz (design.md D-18, FR-028–FR-030)",
         unit_de="Mrd. USD",
         value_decimals=1,
         has_signal_threshold=False,
@@ -510,7 +510,7 @@ SEC_COMPANYFACTS_BASE = "https://data.sec.gov/api/xbrl/companyfacts"
 SEC_USER_AGENT = "bubble-crash-dashboard/0.1 (contact: bobcat7849@users.noreply.github.com)"
 SEC_TIMEOUT_SECONDS = 30.0
 
-# Alpha Vantage Fundamentals API (FR-020, D-16, C-001): kostenloser API-Key als
+# Alpha Vantage Fundamentals API (FR-028, D-16, C-001): kostenloser API-Key als
 # Fallback für die KI-Korb-Firmendaten, wenn SEC EDGAR den Abruf abweist (z. B.
 # HTTP 403). Free-Tarif: 25 Abrufe/Tag; 12 Abrufe je Lauf (6 Firmen × 2 Statements).
 ALPHA_VANTAGE_API_BASE = "https://www.alphavantage.co/query"
@@ -565,7 +565,7 @@ SOURCE_SEC = "SEC EDGAR (XBRL companyfacts)"
 SOURCE_ALPHA_VANTAGE = "Alpha Vantage"
 SOURCE_TREASURY = "U.S. Treasury Fiscal Data API"
 
-# Treasury Fiscal Data API (FR-022, D-18): keyless, offizielle JSON-API; der Abruf
+# Treasury Fiscal Data API (FR-028–FR-030, D-18): keyless, offizielle JSON-API; der Abruf
 # holt nur das rollierende Fenster bis as_of (API-Fensterabfragen über > 1 Jahr
 # sind langsam/timeout-gefährdet). Einheiten werden auf Mrd. USD normalisiert.
 TREASURY_API_BASE = "https://api.fiscaldata.treasury.gov/services/api/fiscal_service"
@@ -582,7 +582,7 @@ TREASURY_EXCLUDED_INTEREST_TYPES = ("Total",)
 MODE_KEYED = "keyed"
 MODE_KEYLESS = "keyless"
 
-# --- KI-Schulden: fester Korb, Tag-Kandidaten, Dealliste (D-16, FR-020) -----
+# --- KI-Schulden: fester Korb, Tag-Kandidaten, Dealliste (D-16, FR-028/FR-029) -----
 
 METRIC_CAPEX = "capex"
 METRIC_OCF = "ocf"
@@ -735,7 +735,7 @@ def ai_series_id(firm: BasketFirm, metric: str) -> str:
 
 CURATED_DEALS_PATH = Path(__file__).resolve().parents[1] / "curated" / "ki_deals.json"
 
-# --- KI-Schulden: deutsche Titel, Definitionen, Notes (D-14, D-16, FR-020) ---
+# --- KI-Schulden: deutsche Titel, Definitionen, Notes (D-14, D-16, FR-028/FR-029) ---
 # Die Dashboard-Sektion rendert alle Methodik-/Notiz-Strings aus diesen Konstanten;
 # ein config-Patch ändert die angezeigte Sektion (Methodik folgt dem Code).
 
@@ -829,7 +829,7 @@ AI_DEBT_DEALS_TOTAL_TITLE_DE = "Summe nach Emittent"
 AI_DEBT_DEALS_TIMELINE_TITLE_DE = "Zeitachse der angekündigten Emissionen (kumuliert)"
 AI_DEBT_GAP_BRIDGE_TITLE_DE = "Brücke Capex − operativer Cashflow (letztes Quartal)"
 
-# --- Kreditblasen-Board und These-Prüfung (design.md D-18, FR-024) ----------
+# --- Kreditblasen-Board und These-Prüfung (design.md D-18, FR-025) ----------
 # Alle Anzeige-Strings des Boards leben hier (D-14); Perzentile und
 # Schwellenabstände sind reine Einordnung und ändern nie ein Signal.
 
@@ -956,7 +956,6 @@ THESIS_3_COUNT_LABEL_DE = "Crash-Fenster mit Kursdaten"
 THESIS_3_TABLE_REFERENCE_DE = "siehe Crash-Fenster-Tabelle im Backtest"
 THESIS_3_NOT_QUALIFYING_LABEL_DE = "Nicht qualifiziert"
 THESIS_3_WITHOUT_PRICE_LABEL_DE = "Ohne Kursdaten"
-THESIS_CROSS_CUTTING_LABEL_DE = "thesenübergreifend"
 
 THESIS_THRESHOLDED_INDICATORS: dict[str, tuple[str, ...]] = {
     "these_1": (

@@ -3,7 +3,7 @@
 Thesenfeste Gewichte, familieninterne Renormierung: die Schulden-/Kreditfamilie trägt
 immer genau 0,80, solange ein Mitglied verfügbar ist; die Yield Curve bleibt Overlay
 mit 0,20 und wird nie hochskaliert. Fehlt die Familie komplett, gibt es keinen Score
-und keine Gefahrenstufe („keine Schulden-/Kredit-Basis", FR-011). Unvollständige
+und keine Gefahrenstufe („keine Schulden-/Kredit-Basis", FR-030). Unvollständige
 Datenbasen erzwingen den Zusatz „eingeschränkte Datenbasis" und die Stufe gelb — nie
 still grün (FR-004, NFR-004).
 """

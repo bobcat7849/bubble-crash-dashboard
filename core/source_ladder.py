@@ -304,7 +304,7 @@ def refresh_cache(
     Der SEC-Korb läuft nur beim vollen Kaltlauf (oder explizit über ``basket``) —
     Aufrufer mit eigener Serienliste berühren SEC nicht (Anfrage-Budget, TC-10.2).
     Ist SEC EDGAR nicht verfügbar und ``ALPHA_VANTAGE_API_KEY`` gesetzt, versucht
-    die Ladder Alpha Vantage als Fallback für die vier Korb-Größen (D-16, FR-020).
+    die Ladder Alpha Vantage als Fallback für die vier Korb-Größen (D-16, FR-028).
     """
 
     configured = config.SERIES if series is None else series

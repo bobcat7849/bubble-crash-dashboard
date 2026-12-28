@@ -416,7 +416,7 @@ def _readings_at(data: _CountryData, country: str, as_of: date) -> tuple[Indicat
                     _reading(spec.key, available=False, signal=False, note_de="nicht verfügbar")
                 )
             else:
-                # Reine Beobachtung (D-17/FR-021): nie ein Signal, nie SDI-Treiber.
+                # Reine Beobachtung (D-17/FR-029): nie ein Signal, nie SDI-Treiber.
                 readings.append(
                     _reading(
                         spec.key,
@@ -438,7 +438,7 @@ def _readings_at(data: _CountryData, country: str, as_of: date) -> tuple[Indicat
                     _reading(spec.key, available=False, signal=False, note_de="nicht verfügbar")
                 )
             else:
-                # Reine Beobachtung (D-18/FR-023): keine Schwelle, kein Signal.
+                # Reine Beobachtung (D-18/FR-029): keine Schwelle, kein Signal.
                 readings.append(
                     _reading(spec.key, available=True, signal=False, value=latest.value)
                 )
