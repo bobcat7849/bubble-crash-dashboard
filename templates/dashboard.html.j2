@@ -140,43 +140,18 @@
       <p class="muted">{{ board_text.DASHBOARD_DATA_STAND_LABEL_DE }}: {{ data_stand_de or "–" }}</p>
       <div class="card">
         <p><span class="badge {{ thesis.badge_class }}">{{ thesis.verdict_de }}</span></p>
-        {% if thesis_key == "these_3" and thesis.historical_suffix_de %}<p><strong>{{ thesis.historical_suffix_de }}</strong></p>{% endif %}
-        {% if thesis_key != "these_3" %}
         <p>{{ thesis.basis_de }}</p>
         {% if thesis.missing_note_de %}<p class="muted">{{ thesis.missing_note_de }}</p>{% endif %}
-        {% endif %}
       </div>
-      {% if thesis_key == "these_3" %}
-      <div class="card">
-        <p>{{ board_text.THESIS_3_BASIS_DE }}: {{ thesis.qualified_count }}/{{ thesis.priced_count }} {{ board_text.THESIS_3_COUNT_LABEL_DE }} · {{ board_text.THESIS_3_TABLE_REFERENCE_DE }}</p>
-        {% if thesis.non_qualifying %}<p>{{ board_text.THESIS_3_NOT_QUALIFYING_LABEL_DE }}: {{ thesis.non_qualifying|join(", ") }}.</p>{% endif %}
-        {% if thesis.without_price_data %}<p>{{ board_text.THESIS_3_WITHOUT_PRICE_LABEL_DE }}: {{ thesis.without_price_data|join(", ") }}.</p>{% endif %}
-      </div>
-      <h3>Kontext (Beobachtung, kein Urteil)</h3>
-      <table>
-        <thead><tr><th>Beobachtung</th><th>Wert</th><th>Status</th><th>Hinweis</th></tr></thead>
-        <tbody>
-          {% for row in thesis3_context %}
-          <tr{% if not row.available %} class="missing"{% endif %}>
-            <td>{{ row.title_de }} <span class="muted">{{ row.role_de }}</span></td>
-            <td>{{ row.value_display_de }}{% if indicator_stands.get(row.key) %}<div class="muted">{{ board_text.DASHBOARD_DATA_STAND_LABEL_DE }}: {{ indicator_stands.get(row.key) }}</div>{% endif %}</td>
-            <td>{{ row.signal_de }}</td>
-            <td class="muted">{{ row.threshold_distance_de }}{% if row.note_de %} · {{ row.note_de }}{% endif %}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-      <p class="muted">{{ board_text.THESIS_3_CONTEXT_REFERENCE_DE }}</p>
-      {% else %}
-      <h3>Belegzeilen</h3>
+      <h3>{{ board_text.THESIS_INDICATORS_HEADING_DE }}</h3>
       <table>
         <thead>
-          <tr><th>Beleg</th><th>Wert</th><th>Signal</th><th>Schwellenabstand</th></tr>
+          <tr><th>Indikator</th><th>Wert</th><th>Signal</th><th>Schwellenabstand</th></tr>
         </thead>
         <tbody>
           {% for row in thesis.evidence %}
-          <tr>
-            <td>{{ row.title_de }}{% if row.role_de %} <span class="muted">{{ row.role_de }}</span>{% endif %}</td>
+          <tr{% if not row.available %} class="missing"{% endif %}>
+            <td>{{ row.title_de }}</td>
             <td>{{ row.value_display_de }}{% if indicator_stands.get(row.key) %}<div class="muted">{{ board_text.DASHBOARD_DATA_STAND_LABEL_DE }}: {{ indicator_stands.get(row.key) }}</div>{% endif %}</td>
             <td>{{ row.signal_de }}</td>
             <td class="muted">{{ row.threshold_distance_de }}{% if row.note_de and row.note_de != row.threshold_distance_de %} · {{ row.note_de }}{% endif %}</td>
@@ -184,23 +159,6 @@
           {% endfor %}
         </tbody>
       </table>
-      {% if thesis.context %}
-      <h3>Kontext (Beobachtung, kein Urteil)</h3>
-      <table>
-        <thead><tr><th>Beobachtung</th><th>Wert</th><th>Status</th><th>Hinweis</th></tr></thead>
-        <tbody>
-          {% for row in thesis.context %}
-          <tr{% if not row.available %} class="missing"{% endif %}>
-            <td>{{ row.title_de }} <span class="muted">{{ row.role_de }}</span></td>
-            <td>{{ row.value_display_de }}{% if indicator_stands.get(row.key) %}<div class="muted">{{ board_text.DASHBOARD_DATA_STAND_LABEL_DE }}: {{ indicator_stands.get(row.key) }}</div>{% endif %}</td>
-            <td>{{ row.signal_de }}</td>
-            <td class="muted">{{ row.threshold_distance_de }}{% if row.note_de %} · {{ row.note_de }}{% endif %}</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-      {% endif %}
-      {% endif %}
       <p class="muted"><strong>Regel:</strong> {{ thesis.rule_de }}</p>
       <p class="muted">{{ thesis.note_de }}</p>
       {% endif %}

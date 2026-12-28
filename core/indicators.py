@@ -15,7 +15,7 @@ import math
 from bisect import bisect_right
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 from core import cache, config
@@ -104,6 +104,28 @@ def is_bank_failure_event(count_per_year: float) -> bool:
     """> 10 Ausfälle/Jahr = „Umverteilung im Gang" (D-10); nie Teil des SDI."""
 
     return count_per_year > config.BANK_FAILURE_EVENT_THRESHOLD_PER_YEAR
+
+
+def is_bank_index_signal(drawdown_percent: float) -> bool:
+    """Bankindex: Rückgang ≥ 20 % vom 12-Monats-Höchststand."""
+
+    return drawdown_percent >= config.BANK_INDEX_DRAWDOWN_THRESHOLD_PERCENT
+
+
+def is_credit_card_delinquency_signal(value_percent: float) -> bool:
+    return value_percent > config.CREDIT_CARD_DELINQUENCY_THRESHOLD_PERCENT
+
+
+def is_business_delinquency_signal(value_percent: float) -> bool:
+    return value_percent > config.BUSINESS_DELINQUENCY_THRESHOLD_PERCENT
+
+
+def is_baa_spread_signal(value_pp: float) -> bool:
+    return value_pp > config.BAA_SPREAD_THRESHOLD_PP
+
+
+def is_gov_interest_gdp_signal(share_percent: float) -> bool:
+    return share_percent > config.GOV_INTEREST_GDP_THRESHOLD_PERCENT
 
 
 # --- Einseitiger HP-Filter (TC-4.5, D-07) ----------------------------------
@@ -410,19 +432,28 @@ def _readings_at(data: _CountryData, country: str, as_of: date) -> tuple[Indicat
                     )
                 )
         elif spec.key == config.KEY_BANK_INDEX:
-            latest = data.series[spec.key].at_or_before(as_of)
+            series = data.series[spec.key]
+            latest = series.at_or_before(as_of)
             if latest is None:
                 readings.append(
                     _reading(spec.key, available=False, signal=False, note_de="nicht verfügbar")
                 )
             else:
-                # Reine Beobachtung (D-17/FR-029): nie ein Signal, nie SDI-Treiber.
+                window_start = as_of - timedelta(days=365)
+                window_values = [
+                    observation.value
+                    for observation in series.observations
+                    if window_start <= observation.date <= as_of
+                ]
+                peak = max(window_values) if window_values else latest.value
+                drawdown = (peak - latest.value) / peak * 100.0 if peak > 0.0 else 0.0
                 readings.append(
                     _reading(
                         spec.key,
                         available=True,
-                        signal=False,
+                        signal=is_bank_index_signal(drawdown),
                         value=latest.value,
+                        detail_de=f"Rückgang {_format_de(drawdown, 1)} % vom 12-Monats-Hoch",
                     )
                 )
         elif spec.key == config.KEY_GOV_INTEREST:
@@ -438,9 +469,14 @@ def _readings_at(data: _CountryData, country: str, as_of: date) -> tuple[Indicat
                     _reading(spec.key, available=False, signal=False, note_de="nicht verfügbar")
                 )
             else:
-                # Reine Beobachtung (D-18/FR-029): keine Schwelle, kein Signal.
+                if spec.key == config.KEY_CREDIT_CARD_DELINQUENCY:
+                    signal = is_credit_card_delinquency_signal(latest.value)
+                elif spec.key == config.KEY_BUSINESS_DELINQUENCY:
+                    signal = is_business_delinquency_signal(latest.value)
+                else:
+                    signal = is_baa_spread_signal(latest.value)
                 readings.append(
-                    _reading(spec.key, available=True, signal=False, value=latest.value)
+                    _reading(spec.key, available=True, signal=signal, value=latest.value)
                 )
         else:  # pragma: no cover - config und Ausweis sind absichtlich deckungsgleich
             raise AssertionError(f"unbekannter Indikator {spec.key}")
@@ -483,6 +519,7 @@ def _read_gov_interest(data: _CountryData, as_of: date) -> IndicatorReading:
         observation.value for observation in observations[-config.GOV_INTEREST_TRAILING_MONTHS :]
     )
     details: list[str] = []
+    gdp_share: float | None = None
     debt = data.aux.get(config.TREASURY_DEBT_PUBLIC_SERIES_ID)
     latest_debt = debt.at_or_before(as_of) if debt is not None else None
     if latest_debt is not None and latest_debt.value > 0.0:
@@ -490,11 +527,14 @@ def _read_gov_interest(data: _CountryData, as_of: date) -> IndicatorReading:
     gdp = data.aux.get("GDP")
     latest_gdp = gdp.at_or_before(as_of) if gdp is not None else None
     if latest_gdp is not None and latest_gdp.value > 0.0:
-        details.append(f"{_format_de(total / latest_gdp.value * 100.0, 1)} % des BIP")
+        gdp_share = total / latest_gdp.value * 100.0
+        details.append(f"{_format_de(gdp_share, 1)} % des BIP")
+    if gdp_share is None:
+        details.append("Anteil am BIP nicht verfügbar")
     return _reading(
         config.KEY_GOV_INTEREST,
         available=True,
-        signal=False,
+        signal=is_gov_interest_gdp_signal(gdp_share) if gdp_share is not None else False,
         value=round(total, 6),
         detail_de=" · ".join(details) if details else None,
     )

@@ -190,8 +190,20 @@ DEBT_GROWTH_3Y_THRESHOLD_PP = 10.0  # Boom-Screen-Größenordnung der BIS-Gap-Sk
 DEBT_GROWTH_5Y_THRESHOLD_PP = 15.0  # Boom-Screen-Größenordnung der BIS-Gap-Skala
 DSR_SIGNAL_THRESHOLD_PERCENT = 14.0  # Niveau vor 2008 (Fed-DSR-Release)
 MARGIN_SIGNAL_THRESHOLD_PERCENT = 2.0  # Boom-Bereiche 2000/2007 (Z.1-Serie)
-YIELD_INVERSION_THRESHOLD_PP = 0.0  # Konvention; nur bestätigend (FR-030)
+YIELD_INVERSION_THRESHOLD_PP = 0.0
 BANK_FAILURE_EVENT_THRESHOLD_PER_YEAR = 10  # > 10/Jahr = „Umverteilung im Gang" (D-10)
+BANK_INDEX_DRAWDOWN_THRESHOLD_PERCENT = 20.0
+CREDIT_CARD_DELINQUENCY_THRESHOLD_PERCENT = 3.0
+BUSINESS_DELINQUENCY_THRESHOLD_PERCENT = 2.0
+BAA_SPREAD_THRESHOLD_PP = 2.0
+OAS_TOTAL_THRESHOLD_PP = 1.5
+OAS_BBB_THRESHOLD_PP = 2.0
+OAS_HIGH_YIELD_THRESHOLD_PP = 5.0
+AI_GAP_THRESHOLD_USD = 0.0
+AI_NET_DEBT_GROWTH_THRESHOLD_PERCENT = 10.0
+AI_EMISSIONS_THRESHOLD_USD = 0.0
+AI_DEALS_RECENT_MONTHS = 12
+GOV_INTEREST_GDP_THRESHOLD_PERCENT = 3.0
 
 # Thesenfeste SDI-Gewichte (OQ-003, D-08). Die Schulden-/Kreditfamilie trägt immer 0,80;
 # die Yield Curve ist reines Bestätigungs-Overlay mit 0,20 und wird nie hochskaliert.
@@ -306,57 +318,51 @@ INDICATOR_SPECS: tuple[IndicatorSpec, ...] = (
         "Bankindex (^BKX)",
         FAMILY_OBSERVATION,
         0.00,
-        "—",
-        "Yahoo Finance Chart API; KBW Bank Index, reine Beobachtung (design.md D-17, FR-029)",
+        "Rückgang ≥ 20 % vom 12-Monats-Höchststand",
+        "Yahoo Finance Chart API; KBW Bank Index (design.md D-17, FR-029)",
         unit_de="Punkte",
         value_decimals=2,
-        has_signal_threshold=False,
     ),
     IndicatorSpec(
         KEY_CREDIT_CARD_DELINQUENCY,
         "Kreditkarten-Delinquenzrate (Beobachtung)",
         FAMILY_OBSERVATION,
         0.00,
-        "—",
-        "FRED (Fed, DRCCLACBS); reine Beobachtung, keine Schwelle (design.md D-18, FR-029)",
+        "> 3,0 %",
+        "FRED (Fed, DRCCLACBS); Beobachtung (design.md D-18, FR-029)",
         unit_de="%",
         value_decimals=2,
-        has_signal_threshold=False,
     ),
     IndicatorSpec(
         KEY_BUSINESS_DELINQUENCY,
         "Unternehmenskredit-Delinquenzrate (Beobachtung)",
         FAMILY_OBSERVATION,
         0.00,
-        "—",
-        "FRED (Fed, DRBLACBS); reine Beobachtung, keine Schwelle (design.md D-18, FR-029)",
+        "> 2,0 %",
+        "FRED (Fed, DRBLACBS); Beobachtung (design.md D-18, FR-029)",
         unit_de="%",
         value_decimals=2,
-        has_signal_threshold=False,
     ),
     IndicatorSpec(
         KEY_BAA_SPREAD,
         "Kreditspread Baa (Langzeitserie, Beobachtung)",
         FAMILY_OBSERVATION,
         0.00,
-        "—",
-        "FRED (Moody's Baa minus 10-Jahres-Treasury, BAA10Y); reine Beobachtung "
-        "(design.md D-18, FR-029)",
+        "> 2,0 pp",
+        "FRED (Moody's Baa minus 10-Jahres-Treasury, BAA10Y); Beobachtung (design.md D-18, FR-029)",
         unit_de="pp",
         value_decimals=2,
-        has_signal_threshold=False,
     ),
     IndicatorSpec(
         KEY_GOV_INTEREST,
         "Staatszinslast 12 Monate (Beobachtung)",
         FAMILY_OBSERVATION,
         0.00,
-        "—",
+        "> 3,0 % des BIP",
         "U.S. Treasury Fiscal Data (keyless); Zinsausgaben 12M, Anteil BIP und "
         "effektiver Zins in der Notiz (design.md D-18, FR-028–FR-030)",
         unit_de="Mrd. USD",
         value_decimals=1,
-        has_signal_threshold=False,
     ),
 )
 
@@ -924,6 +930,7 @@ CHAPTER_TITLES_DE: dict[str, str] = {
 THESES_HEADING_DE = "Die drei Thesen"
 THESIS_BACKTEST_TITLE_DE = "Backtest"
 THESIS_RATING_TITLE_DE = "Bewertung"
+THESIS_INDICATORS_HEADING_DE = "Indikatoren"
 BACKTEST_TABLE_HEADER_ROLE_DE = "Rolle"
 BACKTEST_TABLE_HEADER_PRECISION_RECALL_DE = "Precision / Recall"
 BACKTEST_TABLE_HEADER_EPISODES_DE = "Episoden-Bilanz"
@@ -999,37 +1006,80 @@ THESIS_CROSS_CUTTING_SDI_KEY = "sdi"
 THESIS_CROSS_CUTTING_SDI_TITLE_DE = "SDI/Gefahrenstatus"
 THESIS_CROSS_CUTTING_SDI_NOTE_DE = "thesenfest gewichtet · Composite-Signal ≥ 50 (D-08, § 5)"
 
-THESIS_ROLE_BASIS_DE = "Urteilsbasis (Schwellen-Indikator)"
-THESIS_ROLE_OBSERVATION_DE = "Beobachtung (Kontext)"
-THESIS_ROLE_CONFIRMING_DE = "Bestätigender Kontext (nie Urteilsbasis)"
-THESIS_ROLE_KI_OBSERVATION_DE = "Beobachtung (Kontext, KI-Schulden)"
+THESIS_GROUP_THRESHOLD_DE: dict[str, str] = {
+    AI_DEBT_GAP_KEY: "> 0 Mrd. USD",
+    AI_DEBT_NET_DEBT_KEY: "Anstieg > 10 % gegenüber Vorjahresquartal",
+    AI_DEBT_EMISSIONS_KEY: "> 0 Mrd. USD",
+    "deals": "mindestens eine gelistete Emission in den letzten 12 Monaten",
+    "oas_spreads": "gesamt > 1,5 pp, BBB > 2,0 pp oder High Yield > 5,0 pp",
+}
+
+
+def thesis_indicator_keys(thesis_key: str) -> tuple[str, ...]:
+    """Alle Indikatoren einer These in Anzeigereihenfolge (FR-028–FR-030)."""
+
+    keys: list[str] = list(THESIS_THRESHOLDED_INDICATORS.get(thesis_key, ()))
+    for key in THESIS_OBSERVATION_INDICATORS.get(thesis_key, ()):
+        if key not in keys:
+            keys.append(key)
+    for group_key, _title in THESIS_OBSERVATION_GROUPS.get(thesis_key, ()):
+        if group_key not in keys:
+            keys.append(group_key)
+    for key in THESIS_CROSS_CUTTING_INDICATORS:
+        if key not in keys:
+            keys.append(key)
+    if THESIS_CROSS_CUTTING_SDI_KEY not in keys:
+        keys.append(THESIS_CROSS_CUTTING_SDI_KEY)
+    return tuple(keys)
+
+
+def thesis_indicator_title_de(key: str) -> str:
+    """Titel eines Thesis-Indikators inkl. Gruppen und SDI (FR-028–FR-030)."""
+
+    spec = INDICATOR_BY_KEY.get(key)
+    if spec is not None:
+        return spec.title_de
+    for groups in THESIS_OBSERVATION_GROUPS.values():
+        for group_key, group_title in groups:
+            if group_key == key:
+                return group_title
+    if key == THESIS_CROSS_CUTTING_SDI_KEY:
+        return THESIS_CROSS_CUTTING_SDI_TITLE_DE
+    return key
+
+
+THESIS_ROLE_BASIS_DE = "Schwellen-Indikator"
+THESIS_ROLE_OBSERVATION_DE = "Schwellen-Indikator"
+THESIS_ROLE_CONFIRMING_DE = "Schwellen-Indikator"
+THESIS_ROLE_KI_OBSERVATION_DE = "Schwellen-Indikator"
 THESIS_ROLE_CROSS_CUTTING_DE = "Thesenübergreifend"
-THESIS_OBSERVATION_NOTE_DE = "keine Schwelle"
 
 THESIS_RULES_DE: dict[str, str] = {
     "these_1": (
-        "Urteilsbasis sind Credit-to-GDP-Gap, Haushaltsschuldenquote, "
-        "Unternehmensschuldenquote und Margin Debt. Gestärkt, wenn alle verfügbar sind "
-        "und alle signalisieren; widerlegt, wenn alle verfügbar sind und keines signalisiert; "
-        "abgeschwächt bei Mischung oder unvollständiger Basis mit mindestens einem "
-        "verfügbaren Indikator; nicht beurteilbar, wenn kein Basis-Indikator verfügbar ist. "
-        "Das Urteil gilt zum heutigen Datenstand."
+        "Urteilsbasis sind alle Indikatoren der These: Credit-to-GDP-Gap, "
+        "Haushaltsschuldenquote, Unternehmensschuldenquote, Margin Debt, "
+        "Finanzierungslücke, Nettoverschuldung, Anleiheemissionen, Kuratierte KI-Dealliste, "
+        "Staatszinslast und SDI. Gestärkt, wenn alle verfügbar sind und alle signalisieren; "
+        "widerlegt, wenn alle verfügbar sind und keines signalisiert; abgeschwächt bei "
+        "Mischung oder unvollständiger Basis mit mindestens einem verfügbaren Indikator; "
+        "nicht beurteilbar, wenn kein Indikator verfügbar ist. Das Urteil gilt zum heutigen "
+        "Datenstand."
     ),
     "these_2": (
-        "Urteilsbasis sind Debt-Service-Ratio, Margin Debt und Bankausfälle "
-        "(D-10-Kennzahl > 10/Jahr; Bankausfälle bleibt im SDI Gewicht 0). Gestärkt, wenn "
+        "Urteilsbasis sind alle Indikatoren der These: Debt-Service-Ratio, Margin Debt, "
+        "Bankausfälle, Bankenindex, Kreditkarten- und Unternehmenskredit-Delinquenzrate, "
+        "Baa-Spread, Kreditspreads (ICE BofA OAS), Staatszinslast und SDI. Gestärkt, wenn "
         "alle verfügbar sind und alle signalisieren; widerlegt, wenn alle verfügbar sind "
         "und keines signalisiert; abgeschwächt bei Mischung oder unvollständiger Basis mit "
-        "mindestens einem verfügbaren Indikator; nicht beurteilbar, wenn kein "
-        "Basis-Indikator verfügbar ist. Das Urteil gilt zum heutigen Datenstand."
+        "mindestens einem verfügbaren Indikator; nicht beurteilbar, wenn kein Indikator "
+        "verfügbar ist. Das Urteil gilt zum heutigen Datenstand."
     ),
     "these_3": (
-        "Urteilsbasis ist die Crash-Fenster-Bilanz der aktiven Referenzkrisen mit Kursdaten "
-        "(Backtest): gestärkt, wenn alle qualifizieren — der Urteilssatz trägt den Zusatz "
-        "„historisch belegt“; abgeschwächt, wenn mindestens eine nicht qualifiziert; nicht "
-        "beurteilbar, wenn keine Kursdaten vorliegen (N = 0); widerlegt ist über das fixe "
-        "Krisensample strukturell nicht erreichbar. Die Yield Curve ist nur bestätigender "
-        "Kontext, nie Urteilsbasis."
+        "Urteilsbasis sind alle Indikatoren der These: Yield Curve, Staatszinslast und SDI. "
+        "Gestärkt, wenn alle verfügbar sind und alle signalisieren; widerlegt, wenn alle "
+        "verfügbar sind und keines signalisiert; abgeschwächt bei Mischung oder "
+        "unvollständiger Basis mit mindestens einem verfügbaren Indikator; nicht beurteilbar, "
+        "wenn kein Indikator verfügbar ist. Das Urteil gilt zum heutigen Datenstand."
     ),
 }
 THESIS_NOTES_DE: dict[str, str] = {
@@ -1042,10 +1092,9 @@ THESIS_NOTES_DE: dict[str, str] = {
         "keine Prognose."
     ),
     "these_3": (
-        "Zukunftsbehauptung: Die Bewertung stützt sich auf die historische "
-        "Crash-Fenster-Bilanz; die Zukunft bleibt außerhalb der Daten. „widerlegt“ ist "
-        "über das fixe Krisensample strukturell nicht erreichbar — eine Widerlegung "
-        "bräuchte eine beobachtete Blase, die nie platzte."
+        "Urteil zum heutigen Datenstand (USA) — die These behauptet, dass die Blase einmal "
+        "platzt; das Urteil stützt sich auf die Indikatoren der These, die "
+        "Crash-Fenster-Bilanz steht im Backtest."
     ),
 }
 

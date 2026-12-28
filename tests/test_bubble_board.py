@@ -213,13 +213,13 @@ def test_tc_12_1_government_interest_reading_sums_12_months_and_details(
     reading = report.country("USA").reading(config.KEY_GOV_INTEREST)
     assert reading.available is True
     assert reading.value == pytest.approx(1200.0)
-    assert reading.signal is False
+    assert reading.signal is True
     assert reading.detail_de == "effektiver Zins 3,64 % · 6,0 % des BIP"
     spec = config.INDICATOR_BY_KEY[config.KEY_GOV_INTEREST]
     assert spec.family == config.FAMILY_OBSERVATION
     assert spec.weight == 0.0
-    assert spec.threshold_de == "—"
-    assert spec.has_signal_threshold is False
+    assert spec.threshold_de == "> 3,0 % des BIP"
+    assert spec.has_signal_threshold is True
 
     incomplete = tmp_path / "incomplete"
     shutil.copytree(cache_dir, incomplete / "cache")
@@ -253,12 +253,12 @@ def test_tc_12_2_new_observations_do_not_change_sdi_or_weighted_readings(
     weighted_with = {
         reading.key: asdict(reading)
         for reading in report_with.indicators
-        if config.INDICATOR_BY_KEY[reading.key].has_signal_threshold
+        if config.INDICATOR_BY_KEY[reading.key].weight > 0.0
     }
     weighted_without = {
         reading.key: asdict(reading)
         for reading in report_without.indicators
-        if config.INDICATOR_BY_KEY[reading.key].has_signal_threshold
+        if config.INDICATOR_BY_KEY[reading.key].weight > 0.0
     }
     assert weighted_with == weighted_without
     for key in (
@@ -270,14 +270,14 @@ def test_tc_12_2_new_observations_do_not_change_sdi_or_weighted_readings(
         spec = config.INDICATOR_BY_KEY[key]
         assert spec.family == config.FAMILY_OBSERVATION
         assert spec.weight == 0.0
-        assert spec.has_signal_threshold is False
+        assert spec.has_signal_threshold is True
         assert config.COUNTRY_SERIES["USA"][key]
 
 
 # --- TC-12.3: Kreditstress-Reihen und Backtest-Ausschluss -------------------
 
 
-def test_tc_12_3_credit_stress_observations_are_read_and_never_signal_rows(
+def test_tc_12_3_credit_stress_observations_are_read_and_signal_rows(
     tmp_path: Path,
 ) -> None:
     credit_card = config.SERIES_BY_ID["DRCCLACBS"]
@@ -303,20 +303,24 @@ def test_tc_12_3_credit_stress_observations_are_read_and_never_signal_rows(
     signal_keys = [
         row["key"] for row in country_backtest["indicator_ratings"] if row["kind"] == "signalreihe"
     ]
-    assert config.KEY_CREDIT_CARD_DELINQUENCY not in signal_keys
-    assert config.KEY_BUSINESS_DELINQUENCY not in signal_keys
-    assert config.KEY_BAA_SPREAD not in signal_keys
-    assert config.KEY_GOV_INTEREST not in signal_keys
-    views = {view["key"]: view for view in document["countries"][0]["indicators"]}
     for key in (
         config.KEY_CREDIT_CARD_DELINQUENCY,
         config.KEY_BUSINESS_DELINQUENCY,
         config.KEY_BAA_SPREAD,
         config.KEY_GOV_INTEREST,
     ):
+        assert key in signal_keys
+    views = {view["key"]: view for view in document["countries"][0]["indicators"]}
+    for key in (
+        config.KEY_CREDIT_CARD_DELINQUENCY,
+        config.KEY_BUSINESS_DELINQUENCY,
+        config.KEY_BAA_SPREAD,
+    ):
         assert views[key]["signal"] is False
-        assert views[key]["threshold_value"] is None
-        assert views[key]["threshold_distance_de"] == "keine Schwelle"
+        assert views[key]["threshold_value"] is not None
+        assert views[key]["threshold_distance_de"].startswith("noch ")
+    assert views[config.KEY_GOV_INTEREST]["signal"] is True
+    assert views[config.KEY_GOV_INTEREST]["threshold_distance_de"] == "über Schwelle (Signal)"
     assert views[config.KEY_BAA_SPREAD]["value_display_de"] == "1,60 pp"
     assert views[config.KEY_GOV_INTEREST]["value_display_de"] == "1200,0 Mrd. USD"
 
@@ -362,7 +366,9 @@ def test_tc_12_4_bubble_board_has_layers_claims_percentile_summary_and_html(
         config.BUBBLE_BOARD_CLAIM_THESIS_3_DE,
     ]
     assert len(board["claims"]) == 4
-    assert config.THESIS_3_HISTORICAL_SUFFIX_DE in board["claims"][3]["status_de"]
+    thesis3 = result.document["theses"]["these_3"]
+    assert board["claims"][3]["status_de"] == thesis3["verdict_de"]
+    assert board["claims"][3]["badge_class"] == thesis3["badge_class"]
     assert config.BUBBLE_BOARD_CLAIM_CONFIRMING_DE in board["claims"][3]["detail_de"]
     assert config.BUBBLE_BOARD_CLAIM_BURST_REFERENCE_DE in board["claims"][3]["detail_de"]
     tiles = {item["key"]: item for layer in board["layers"] for item in layer["items"]}
@@ -373,9 +379,7 @@ def test_tc_12_4_bubble_board_has_layers_claims_percentile_summary_and_html(
     assert gap_tile["threshold_distance_de"].endswith("pp bis Schwelle")
     assert tiles[config.KEY_GOV_INTEREST]["detail_de"] == "effektiver Zins 3,64 % · 6,0 % des BIP"
     assert tiles["TREASURY_DEBT"]["value_display_de"] == "40,00 Bio. USD"
-    assert tiles[config.KEY_CREDIT_CARD_DELINQUENCY]["status_de"] == (
-        config.BUBBLE_BOARD_OBSERVATION_LABEL_DE
-    )
+    assert tiles[config.KEY_CREDIT_CARD_DELINQUENCY]["status_de"] == "kein Signal"
     assert "SDI" in board["summary_de"]
     assert "Perzentil der Historie" in board["summary_de"]
     assert "KI-Schulden" in board["summary_de"]

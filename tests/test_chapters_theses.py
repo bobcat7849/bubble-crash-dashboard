@@ -245,32 +245,23 @@ def test_tc_13_3_theses_contract_in_html_and_json(tmp_path: Path) -> None:
         assert entry["rule_de"] == config.THESIS_RULES_DE[key]
         assert entry["note_de"] == config.THESIS_NOTES_DE[key]
         assert removed_fields.isdisjoint(entry)
-        if key == config.THESIS_KEY_3:
-            assert set(entry) == common_fields | {
-                "historical_suffix_de",
-                "priced_count",
-                "qualified_count",
-                "non_qualifying",
-                "without_price_data",
-            }
-            assert {"basis_de", "missing_note_de", "evidence", "context"}.isdisjoint(entry)
-        else:
-            assert set(entry) == common_fields | {
-                "basis_de",
-                "missing_note_de",
-                "evidence",
-                "context",
-            }
-            assert {
-                "historical_suffix_de",
-                "priced_count",
-                "qualified_count",
-                "non_qualifying",
-                "without_price_data",
-            }.isdisjoint(entry)
-            assert entry["evidence"]
-            for row in entry["evidence"]:
-                assert {"title_de", "value_display_de", "signal_de"} <= set(row)
+        assert set(entry) == common_fields | {
+            "basis_de",
+            "missing_note_de",
+            "evidence",
+        }
+        assert {
+            "historical_suffix_de",
+            "priced_count",
+            "qualified_count",
+            "non_qualifying",
+            "without_price_data",
+            "context",
+        }.isdisjoint(entry)
+        assert entry["evidence"]
+        assert [row["key"] for row in entry["evidence"]] == list(config.thesis_indicator_keys(key))
+        for row in entry["evidence"]:
+            assert {"title_de", "value_display_de", "signal_de"} <= set(row)
 
 
 # --- TC-13.4: Config-Invariante der Zuordnung -------------------------------
@@ -347,115 +338,101 @@ def _reading(
     )
 
 
-def _basis_readings(
+def _all_readings(
     thesis_key: str,
     signals: dict[str, bool],
     missing: set[str] | frozenset[str] = frozenset(),
-) -> list[indicators.IndicatorReading]:
-    readings = []
-    for key in config.THESIS_THRESHOLDED_INDICATORS[thesis_key]:
-        if key in missing:
-            readings.append(_reading(key, available=False, signal=False))
-        else:
-            readings.append(_reading(key, available=True, signal=signals.get(key, False)))
-    return readings
+) -> list[theses.ThesisIndicator]:
+    outcomes = []
+    for key in config.thesis_indicator_keys(thesis_key):
+        outcomes.append(
+            theses.ThesisIndicator(
+                key=key,
+                title_de=config.thesis_indicator_title_de(key),
+                available=key not in missing,
+                signal=signals.get(key, False),
+            )
+        )
+    return outcomes
 
 
 def test_tc_13_5_thesis_1_and_2_judgement_rule() -> None:
-    thesis1_keys = config.THESIS_THRESHOLDED_INDICATORS["these_1"]
-    thesis2_keys = config.THESIS_THRESHOLDED_INDICATORS["these_2"]
-
-    strengthened_1 = theses.evaluate_thesis_1(
-        _basis_readings("these_1", {key: True for key in thesis1_keys})
-    )
-    assert strengthened_1.verdict_de == config.VERDICT_GESTAERKT_DE
-
-    refuted_1 = theses.evaluate_thesis_1(
-        _basis_readings("these_1", {key: False for key in thesis1_keys})
-    )
-    assert refuted_1.verdict_de == config.VERDICT_WIDERLEGT_DE
-
-    mixed = {key: False for key in thesis1_keys}
-    mixed[config.KEY_CREDIT_GAP] = True
-    assert (
-        theses.evaluate_thesis_1(_basis_readings("these_1", mixed)).verdict_de
-        == config.VERDICT_ABGESCHWAECHT_DE
-    )
-
-    incomplete_no_signal = theses.evaluate_thesis_1(
-        _basis_readings(
-            "these_1",
-            {key: False for key in thesis1_keys},
-            missing={config.KEY_CREDIT_GAP},
+    for thesis_key in ("these_1", "these_2"):
+        keys = config.thesis_indicator_keys(thesis_key)
+        strengthened = theses.evaluate_thesis(
+            thesis_key, _all_readings(thesis_key, {key: True for key in keys})
         )
-    )
-    assert incomplete_no_signal.verdict_de == config.VERDICT_ABGESCHWAECHT_DE
-    assert config.INDICATOR_BY_KEY[config.KEY_CREDIT_GAP].title_de in incomplete_no_signal.missing
+        assert strengthened.verdict_de == config.VERDICT_GESTAERKT_DE
 
-    incomplete_with_signal = theses.evaluate_thesis_1(
-        _basis_readings(
-            "these_1",
-            {key: True for key in thesis1_keys},
-            missing={config.KEY_CREDIT_GAP},
+        refuted = theses.evaluate_thesis(
+            thesis_key, _all_readings(thesis_key, {key: False for key in keys})
         )
-    )
-    assert incomplete_with_signal.verdict_de == config.VERDICT_ABGESCHWAECHT_DE
+        assert refuted.verdict_de == config.VERDICT_WIDERLEGT_DE
 
-    none_available = theses.evaluate_thesis_1(
-        _basis_readings("these_1", {}, missing=set(thesis1_keys))
-    )
-    assert none_available.verdict_de == config.VERDICT_NICHT_BEURTEILBAR_DE
-    assert none_available.missing_note_de is not None
-    assert "Datenbasis und Lücken" in none_available.missing_note_de
-    for key in thesis1_keys:
-        title = config.INDICATOR_BY_KEY[key].title_de
-        assert title in none_available.missing
-        assert title in none_available.missing_note_de
-        assert title in none_available.summary_de
+        mixed = {key: False for key in keys}
+        mixed[keys[0]] = True
+        assert (
+            theses.evaluate_thesis(thesis_key, _all_readings(thesis_key, mixed)).verdict_de
+            == config.VERDICT_ABGESCHWAECHT_DE
+        )
 
-    # MARGIN-DEBT-Flip ändert beide Thesen (These 1 und These 2).
-    flip_1_on = theses.evaluate_thesis_1(
-        _basis_readings("these_1", {key: True for key in thesis1_keys})
+        incomplete = theses.evaluate_thesis(
+            thesis_key,
+            _all_readings(thesis_key, {key: False for key in keys}, missing={keys[0]}),
+        )
+        assert incomplete.verdict_de == config.VERDICT_ABGESCHWAECHT_DE
+        assert config.thesis_indicator_title_de(keys[0]) in incomplete.missing
+
+        none_available = theses.evaluate_thesis(
+            thesis_key, _all_readings(thesis_key, {}, missing=set(keys))
+        )
+        assert none_available.verdict_de == config.VERDICT_NICHT_BEURTEILBAR_DE
+        assert none_available.missing_note_de is not None
+        assert "Datenbasis und Lücken" in none_available.missing_note_de
+        for key in keys:
+            title = config.thesis_indicator_title_de(key)
+            assert title in none_available.missing
+            assert title in none_available.missing_note_de
+            assert title in none_available.summary_de
+
+    # Margin-Debt-Flip ändert These 1 und These 2.
+    thesis1_keys = config.thesis_indicator_keys("these_1")
+    flip_1_on = theses.evaluate_thesis(
+        "these_1", _all_readings("these_1", {key: True for key in thesis1_keys})
     )
     flipped_1 = {key: True for key in thesis1_keys}
     flipped_1[config.KEY_MARGIN_DEBT] = False
-    flip_1_off = theses.evaluate_thesis_1(_basis_readings("these_1", flipped_1))
+    flip_1_off = theses.evaluate_thesis("these_1", _all_readings("these_1", flipped_1))
     assert flip_1_on.verdict_de != flip_1_off.verdict_de
     assert flip_1_off.verdict_de == config.VERDICT_ABGESCHWAECHT_DE
 
-    # bank_failures über die D-10-Kennzahl (> 10/Jahr), Gewicht 0 im SDI.
     assert indicators.is_bank_failure_event(config.BANK_FAILURE_EVENT_THRESHOLD_PER_YEAR) is False
     assert (
         indicators.is_bank_failure_event(config.BANK_FAILURE_EVENT_THRESHOLD_PER_YEAR + 1) is True
     )
-    bank_signal = indicators.is_bank_failure_event(config.BANK_FAILURE_EVENT_THRESHOLD_PER_YEAR + 1)
-    thesis2_all_signal = {
-        config.KEY_DEBT_SERVICE: True,
-        config.KEY_MARGIN_DEBT: True,
-        config.KEY_BANK_FAILURES: bank_signal,
-    }
-    flip_2_on = theses.evaluate_thesis_2(_basis_readings("these_2", thesis2_all_signal))
-    assert flip_2_on.verdict_de == config.VERDICT_GESTAERKT_DE
-    flipped_2 = dict(thesis2_all_signal)
+    assert indicators.is_bank_index_signal(19.9) is False
+    assert indicators.is_bank_index_signal(20.0) is True
+    assert indicators.is_credit_card_delinquency_signal(3.0) is False
+    assert indicators.is_credit_card_delinquency_signal(3.01) is True
+    assert indicators.is_business_delinquency_signal(2.0) is False
+    assert indicators.is_business_delinquency_signal(2.01) is True
+    assert indicators.is_baa_spread_signal(2.0) is False
+    assert indicators.is_baa_spread_signal(2.01) is True
+    assert indicators.is_gov_interest_gdp_signal(3.0) is False
+    assert indicators.is_gov_interest_gdp_signal(3.01) is True
+
+    thesis2_keys = config.thesis_indicator_keys("these_2")
+    flip_2_on = theses.evaluate_thesis(
+        "these_2", _all_readings("these_2", {key: True for key in thesis2_keys})
+    )
+    flipped_2 = {key: True for key in thesis2_keys}
     flipped_2[config.KEY_MARGIN_DEBT] = False
-    flip_2_off = theses.evaluate_thesis_2(_basis_readings("these_2", flipped_2))
+    flip_2_off = theses.evaluate_thesis("these_2", _all_readings("these_2", flipped_2))
     assert flip_2_on.verdict_de != flip_2_off.verdict_de
     assert flip_2_off.verdict_de == config.VERDICT_ABGESCHWAECHT_DE
 
-    assert (
-        theses.evaluate_thesis_2(
-            _basis_readings("these_2", {key: False for key in thesis2_keys})
-        ).verdict_de
-        == config.VERDICT_WIDERLEGT_DE
-    )
-    mixed_2 = {key: False for key in thesis2_keys}
-    mixed_2[config.KEY_BANK_FAILURES] = True
-    assert (
-        theses.evaluate_thesis_2(_basis_readings("these_2", mixed_2)).verdict_de
-        == config.VERDICT_ABGESCHWAECHT_DE
-    )
-    unavailable_2 = theses.evaluate_thesis_2(
-        _basis_readings("these_2", {}, missing=set(thesis2_keys))
+    unavailable_2 = theses.evaluate_thesis(
+        "these_2", _all_readings("these_2", {}, missing=set(thesis2_keys))
     )
     assert unavailable_2.verdict_de == config.VERDICT_NICHT_BEURTEILBAR_DE
     assert "nicht bewertbar" not in unavailable_2.verdict_de
@@ -480,7 +457,7 @@ def test_tc_13_5_thesis_row_status_uses_threshold_and_board_stays_unchanged() ->
     }
     row = render._thesis_row(bank_view, config.THESIS_ROLE_BASIS_DE)
     assert row["signal_de"] == "kein Signal"
-    assert render._board_tile(bank_view)["status_de"] == (config.BUBBLE_BOARD_OBSERVATION_LABEL_DE)
+    assert render._board_tile(bank_view)["status_de"] == "kein Signal"
 
     observation_spec = config.INDICATOR_BY_KEY[config.KEY_BANK_INDEX]
     observation_view = {
@@ -490,11 +467,11 @@ def test_tc_13_5_thesis_row_status_uses_threshold_and_board_stays_unchanged() ->
         "signal": False,
         "family": observation_spec.family,
         "value_display_de": "100,00 Punkte",
-        "threshold_distance_de": "keine Schwelle",
+        "threshold_distance_de": "Rückgang 5,0 % vom 12-Monats-Hoch",
         "note_de": None,
     }
     observation_row = render._thesis_row(observation_view, config.THESIS_ROLE_OBSERVATION_DE)
-    assert observation_row["signal_de"] == config.BUBBLE_BOARD_OBSERVATION_LABEL_DE
+    assert observation_row["signal_de"] == "kein Signal"
 
 
 def test_tc_13_5_thesis_verdict_badge_classes_are_not_inverted(tmp_path: Path) -> None:
@@ -512,128 +489,72 @@ def test_tc_13_5_thesis_verdict_badge_classes_are_not_inverted(tmp_path: Path) -
         assert f'<span class="badge {entry["badge_class"]}">{entry["verdict_de"]}</span>' in html
 
 
-# --- TC-13.6: These 3 aus der Crash-Fenster-Bilanz ---------------------------
+# --- TC-13.6: These 3 aus ihren Indikatoren ---------------------------------
 
 
-def _window(
-    crisis_key: str,
-    title_de: str,
-    *,
-    qualifies: bool,
-    kursdaten: bool,
-    note_de: str | None = None,
-) -> theses.ThesisWindow:
-    return theses.ThesisWindow(
-        crisis_key=crisis_key,
-        title_de=title_de,
-        qualifies=qualifies,
-        kursdaten=kursdaten,
-        note_de=note_de,
+def test_tc_13_6_thesis_3_judgement_from_indicators_and_vocabulary() -> None:
+    keys = config.thesis_indicator_keys(config.THESIS_KEY_3)
+    assert keys == (
+        config.KEY_YIELD_CURVE,
+        config.KEY_GOV_INTEREST,
+        config.THESIS_CROSS_CUTTING_SDI_KEY,
     )
-
-
-def test_tc_13_6_thesis_3_window_balance_and_vocabulary() -> None:
-    all_qualify = [
-        _window("1987", "Oktoberkrach 1987", qualifies=True, kursdaten=True),
-        _window("2008", "Finanzkrise 2008", qualifies=True, kursdaten=True),
-        _window(
-            "dotcom_2000",
-            "Dotcom-Blase 2000",
-            qualifies=False,
-            kursdaten=False,
-            note_de="keine Kursdaten für ^IXIC im Anker-Zeitraum",
-        ),
-    ]
-    stressed = theses.evaluate_thesis_3(all_qualify)
-    assert stressed.verdict_de == config.VERDICT_GESTAERKT_DE
-    assert stressed.historical_suffix_de == config.THESIS_3_HISTORICAL_SUFFIX_DE
-    assert config.THESIS_3_HISTORICAL_SUFFIX_DE in stressed.summary_de
-    assert stressed.priced_count == 2
-    assert stressed.qualified_count == 2
-    assert stressed.without_price_data == ("Dotcom-Blase 2000",)
-    assert stressed.missing_note_de is not None
-    assert "Dotcom-Blase 2000" in stressed.missing_note_de
-    assert "2/2" in stressed.summary_de
-    assert "Dotcom-Blase 2000" in stressed.summary_de
-
-    one_fails = [
-        _window("1987", "Oktoberkrach 1987", qualifies=True, kursdaten=True),
-        _window("2008", "Finanzkrise 2008", qualifies=False, kursdaten=True),
-    ]
-    weakened = theses.evaluate_thesis_3(one_fails)
-    assert weakened.verdict_de == config.VERDICT_ABGESCHWAECHT_DE
-    assert weakened.historical_suffix_de is None
-    assert "Finanzkrise 2008" in weakened.summary_de
-    assert "Finanzkrise 2008" in weakened.non_qualifying
-
-    for no_prices in (
-        [],
-        [_window("1987", "Oktoberkrach 1987", qualifies=False, kursdaten=False)],
-    ):
-        unjudgeable = theses.evaluate_thesis_3(no_prices)
-        assert unjudgeable.verdict_de == config.VERDICT_NICHT_BEURTEILBAR_DE
-        assert unjudgeable.verdict_de != config.VERDICT_GESTAERKT_DE
-        assert "N = 0" in unjudgeable.summary_de
-        assert unjudgeable.historical_suffix_de is None
-
-    # „widerlegt" ist strukturell nicht erreichbar und wird ausgewiesen.
-    assert "widerlegt" in stressed.rule_de
-    assert "nicht erreichbar" in stressed.rule_de
-    assert "widerlegt" in stressed.note_de
-    assert "nicht erreichbar" in stressed.note_de
-    assert stressed.verdict_de != config.VERDICT_WIDERLEGT_DE
-    assert weakened.verdict_de != config.VERDICT_WIDERLEGT_DE
-
-    # Vokabular getrennt vom Backtest-„nicht bewertbar".
+    strengthened = theses.evaluate_thesis(
+        config.THESIS_KEY_3, _all_readings(config.THESIS_KEY_3, {key: True for key in keys})
+    )
+    assert strengthened.verdict_de == config.VERDICT_GESTAERKT_DE
+    refuted = theses.evaluate_thesis(
+        config.THESIS_KEY_3, _all_readings(config.THESIS_KEY_3, {key: False for key in keys})
+    )
+    assert refuted.verdict_de == config.VERDICT_WIDERLEGT_DE
+    mixed = {key: False for key in keys}
+    mixed[config.KEY_YIELD_CURVE] = True
+    assert (
+        theses.evaluate_thesis(
+            config.THESIS_KEY_3, _all_readings(config.THESIS_KEY_3, mixed)
+        ).verdict_de
+        == config.VERDICT_ABGESCHWAECHT_DE
+    )
+    unjudgeable = theses.evaluate_thesis(
+        config.THESIS_KEY_3, _all_readings(config.THESIS_KEY_3, {}, missing=set(keys))
+    )
+    assert unjudgeable.verdict_de == config.VERDICT_NICHT_BEURTEILBAR_DE
     assert config.VERDICT_NICHT_BEURTEILBAR_DE == "nicht beurteilbar"
     assert "nicht bewertbar" not in unjudgeable.summary_de
+    assert "Crash-Fenster" not in config.THESIS_RULES_DE[config.THESIS_KEY_3]
 
 
-def test_tc_13_6_thesis_3_in_document_uses_windows_and_yield_sdi_as_context(
-    tmp_path: Path,
-) -> None:
+def test_tc_13_6_thesis_3_in_document_uses_all_indicators(tmp_path: Path) -> None:
     result = _render(tmp_path)
     document = result.document
     thesis3 = document["theses"]["these_3"]
-
-    crisis_windows = document["backtest"]["crises"]
-    priced = [window for window in crisis_windows if window["peak_date"] is not None]
-    qualified = [window for window in priced if window["qualifies"]]
-    assert thesis3["priced_count"] == len(priced)
-    assert thesis3["qualified_count"] == len(qualified)
-    if priced and len(qualified) == len(priced):
-        assert thesis3["verdict_de"] == config.VERDICT_GESTAERKT_DE
-        assert thesis3["historical_suffix_de"] == config.THESIS_3_HISTORICAL_SUFFIX_DE
-    else:
-        assert thesis3["verdict_de"] in (
-            config.VERDICT_ABGESCHWAECHT_DE,
-            config.VERDICT_NICHT_BEURTEILBAR_DE,
-        )
-        assert thesis3["historical_suffix_de"] is None
-
-    assert "evidence" not in thesis3
+    keys = config.thesis_indicator_keys(config.THESIS_KEY_3)
+    assert [row["key"] for row in thesis3["evidence"]] == list(keys)
+    assert thesis3["verdict_de"] in (
+        config.VERDICT_GESTAERKT_DE,
+        config.VERDICT_ABGESCHWAECHT_DE,
+        config.VERDICT_WIDERLEGT_DE,
+        config.VERDICT_NICHT_BEURTEILBAR_DE,
+    )
+    assert "historical_suffix_de" not in thesis3
     assert "context" not in thesis3
-    assert config.KEY_YIELD_CURVE not in config.THESIS_THRESHOLDED_INDICATORS["these_3"]
     assert thesis3["badge_class"] == config.THESIS_VERDICT_BADGE_CLASSES[thesis3["verdict_de"]]
 
     html = result.html_path.read_text(encoding="utf-8")
     chapter4 = _section_html(html, "kapitel-4")
     rating_part = chapter4.split(f"<h3>{config.THESIS_RATING_TITLE_DE}</h3>", 1)[1]
-    assert config.THESIS_3_CONTEXT_REFERENCE_DE in rating_part
-    suffix_markup = f"<p><strong>{config.THESIS_3_HISTORICAL_SUFFIX_DE}</strong></p>"
-    if thesis3["historical_suffix_de"] is not None:
-        assert suffix_markup in rating_part
-    else:
-        assert suffix_markup not in rating_part
+    assert "Belegzeilen" not in rating_part
+    assert "Kontext (Beobachtung, kein Urteil)" not in rating_part
+    assert f"<h3>{config.THESIS_INDICATORS_HEADING_DE}</h3>" in rating_part
+    assert config.THESIS_3_HISTORICAL_SUFFIX_DE not in rating_part
+    for key in keys:
+        assert config.thesis_indicator_title_de(key) in rating_part
 
     no_index_dir = tmp_path / "no_index"
     no_index_result = _render(no_index_dir, include_index=False)
     no_index_thesis3 = no_index_result.document["theses"][config.THESIS_KEY_3]
-    assert no_index_thesis3["historical_suffix_de"] is None
-    no_index_html = no_index_result.html_path.read_text(encoding="utf-8")
-    no_index_chapter4 = _section_html(no_index_html, "kapitel-4")
-    no_index_rating = no_index_chapter4.split(f"<h3>{config.THESIS_RATING_TITLE_DE}</h3>", 1)[1]
-    assert suffix_markup not in no_index_rating
+    assert [row["key"] for row in no_index_thesis3["evidence"]] == list(keys)
+    assert "historical_suffix_de" not in no_index_thesis3
 
 
 # --- TC-13.7: Kapitel 3 Bewertungstabelle -----------------------------------
@@ -717,6 +638,58 @@ def test_tc_13_7_indicator_ratings_rows_order_and_observations(tmp_path: Path) -
     assert second_ratings == ratings
 
 
+def test_tc_13_17_group_thresholds_and_sdi_signal() -> None:
+    as_of = date(2026, 12, 1)
+    ki = {
+        "sizes": {
+            config.AI_DEBT_GAP_KEY: {
+                "available": True,
+                "unit_de": "USD",
+                "aggregate": [{"quarter": "2026-Q3", "value": 5.0, "value_display_de": "5"}],
+            },
+            config.AI_DEBT_NET_DEBT_KEY: {
+                "available": True,
+                "unit_de": "USD",
+                "aggregate": [
+                    {"quarter": "2025-Q3", "value": 100.0, "value_display_de": "100"},
+                    {"quarter": "2026-Q3", "value": 111.0, "value_display_de": "111"},
+                ],
+            },
+        },
+        "deals": {
+            "available": True,
+            "total_display_de": "10,0 Mrd. USD",
+            "entries": [{"datum": "2026-11-05"}],
+        },
+        "spreads": {
+            "series": {
+                config.AI_DEBT_SPREADS_IDS[0]: {"available": True, "value": 1.0},
+                config.AI_DEBT_SPREADS_IDS[1]: {"available": True, "value": 2.1},
+                config.AI_DEBT_SPREADS_IDS[2]: {"available": True, "value": 3.0},
+            }
+        },
+    }
+    gap = render._ki_context_row(config.AI_DEBT_GAP_KEY, "Finanzierungslücke", ki, as_of)
+    assert gap["signal"] is True and gap["signal_de"] == "Signal"
+    debt = render._ki_context_row(config.AI_DEBT_NET_DEBT_KEY, "Nettoverschuldung", ki, as_of)
+    assert debt["signal"] is True and debt["signal_de"] == "Signal"
+    deals = render._ki_context_row("deals", "Kuratierte KI-Dealliste", ki, as_of)
+    assert deals["signal"] is True
+    oas = render._ki_context_row("oas_spreads", "Kreditspreads (ICE BofA OAS)", ki, as_of)
+    assert oas["signal"] is True
+    old_deals = {
+        **ki,
+        "deals": {**ki["deals"], "entries": [{"datum": "2020-01-01"}]},
+    }
+    assert (
+        render._ki_context_row("deals", "Kuratierte KI-Dealliste", old_deals, as_of)["signal"]
+        is False
+    )
+    assert render._sdi_context_row({"score": 50.0, "stage": "orange"})["signal"] is True
+    assert render._sdi_context_row({"score": 49.9, "stage": "gelb"})["signal"] is False
+    assert render._sdi_context_row({"score": None, "stage": "nicht verfügbar"})["signal"] is False
+
+
 def test_tc_13_7_ki_context_row_never_appends_unit_to_unavailable_value() -> None:
     unavailable_ki = {
         "sizes": {
@@ -786,14 +759,10 @@ def test_tc_13_8_board_claims_title_rows_and_burst_row(tmp_path: Path) -> None:
     ]
 
     windows = document["backtest"]["crises"]
-    priced = [window for window in windows if window["peak_date"] is not None]
-    qualified = [window for window in priced if window["qualifies"]]
     burst = board["claims"][3]
-    expected_status = (
-        f"{config.THESIS_3_HISTORICAL_SUFFIX_DE} ({len(qualified)}/{len(priced)} Crash-Fenster)"
-    )
-    assert burst["status_de"] == expected_status
-    assert burst["badge_class"] == "red"
+    thesis3 = document["theses"]["these_3"]
+    assert burst["status_de"] == thesis3["verdict_de"]
+    assert burst["badge_class"] == thesis3["badge_class"]
     assert config.BUBBLE_BOARD_CLAIM_BURST_REFERENCE_DE == (
         "siehe Backtest und Bewertung von These 3"
     )
@@ -802,9 +771,9 @@ def test_tc_13_8_board_claims_title_rows_and_burst_row(tmp_path: Path) -> None:
 
     for claim in board["claims"]:
         status = claim["status_de"]
-        if status in ("Signal", "Ereignis") or status.startswith(
-            config.THESIS_3_HISTORICAL_SUFFIX_DE
-        ):
+        if status in config.THESIS_VERDICT_BADGE_CLASSES:
+            expected_badge = config.THESIS_VERDICT_BADGE_CLASSES[status]
+        elif status in ("Signal", "Ereignis"):
             expected_badge = "red"
         elif status in ("kein Signal", "kein Ereignis"):
             expected_badge = "green"
@@ -831,8 +800,8 @@ def test_tc_13_8_board_claims_title_rows_and_burst_row(tmp_path: Path) -> None:
         partial_windows,
     )
     partial_claim = partial_board["claims"][3]
-    assert partial_claim["badge_class"] == "orange"
-    assert partial_claim["status_de"].endswith("Crash-Fenster")
+    assert partial_claim["status_de"] == config.VERDICT_NICHT_BEURTEILBAR_DE
+    assert partial_claim["badge_class"] == "unknown"
 
     assert "SDI" in board["summary_de"]
     assert "Perzentil der Historie" in board["summary_de"]
@@ -849,16 +818,14 @@ def test_tc_13_8_board_claims_title_rows_and_burst_row(tmp_path: Path) -> None:
     assert 'id="anhang"' in html
 
 
-def test_tc_13_8_board_burst_row_without_price_data(tmp_path: Path) -> None:
+def test_tc_13_8_board_burst_row_follows_thesis3_verdict(tmp_path: Path) -> None:
     result = _render(tmp_path, "site_no_index", include_index=False)
     board = result.document["bubble_board"]
     burst = board["claims"][3]
-    assert burst["status_de"] == config.THESIS_3_NO_COURSE_DATA_DE
-    assert burst["status_de"] == "keine Kursdaten"
-    assert burst["badge_class"] == "unknown"
     thesis3 = result.document["theses"]["these_3"]
-    assert thesis3["verdict_de"] == config.VERDICT_NICHT_BEURTEILBAR_DE
-    assert thesis3["badge_class"] == "unknown"
+    assert burst["status_de"] == thesis3["verdict_de"]
+    assert burst["badge_class"] == thesis3["badge_class"]
+    assert config.THESIS_3_HISTORICAL_SUFFIX_DE not in burst["status_de"]
 
 
 # --- TC-13.9: JSON-Vertrag und Determinismus --------------------------------
@@ -1036,7 +1003,7 @@ def test_tc_13_11_thesis_chapters_combine_backtest_then_rating(tmp_path: Path) -
     assert by_key[config.KEY_MARGIN_DEBT]["theses"] == ["these_1", "these_2"]
     assert by_key[config.KEY_GOV_INTEREST]["theses"] == []
     assert by_key[config.KEY_YIELD_CURVE]["theses"] == ["these_3"]
-    assert "Bestätig" in (by_key[config.KEY_YIELD_CURVE].get("role_de") or "")
+    assert by_key[config.KEY_YIELD_CURVE].get("role_de") == config.THESIS_ROLE_CONFIRMING_DE
     assert by_key["sdi"]["theses"] == ["these_3"]
     assert "cross_reference_de" in by_key[config.KEY_MARGIN_DEBT]
     assert by_key[config.KEY_MARGIN_DEBT]["cross_reference_de"] == (
@@ -1150,7 +1117,7 @@ def test_tc_13_12_data_basis_gaps_are_carried_parametrically(
 # --- TC-13.13: These-Kapitel Bewertung genau einmal -------------------------
 
 
-def test_tc_13_13_thesis_chapters_have_badge_evidence_rule_once(
+def test_tc_13_13_thesis_chapters_have_badge_indicators_rule_once(
     tmp_path: Path,
 ) -> None:
     result = _render(tmp_path)
@@ -1176,10 +1143,14 @@ def test_tc_13_13_thesis_chapters_have_badge_evidence_rule_once(
         assert config.THESIS_RULES_DE[thesis_key] in chapter_text
         assert html_lib.unescape(html).count(config.THESIS_RULES_DE[thesis_key]) == 1
         assert thesis["rule_de"] in chapter_text
-
-    for chapter_key in ("kapitel-2", "kapitel-3"):
-        chapter = _section_html(html, chapter_key)
-        assert chapter.count("<h3>Belegzeilen</h3>") == 1
+        assert f"<h3>{config.THESIS_INDICATORS_HEADING_DE}</h3>" in chapter
+        assert "Belegzeilen" not in chapter
+        assert "Kontext (Beobachtung, kein Urteil)" not in chapter
+        rating_part = chapter.split(f"<h3>{config.THESIS_RATING_TITLE_DE}</h3>", 1)[1]
+        assert rating_part.count("<table") == 1
+        assert rating_part.count("<tr") == len(thesis["evidence"]) + 1
+        for row in thesis["evidence"]:
+            assert row["title_de"] in rating_part
 
     indicator_stands = {
         view["key"]: view.get("data_stand") for view in document["countries"][0]["indicators"]
@@ -1193,35 +1164,6 @@ def test_tc_13_13_thesis_chapters_have_badge_evidence_rule_once(
     assert stands
     for stand in stands:
         assert f"{config.DASHBOARD_DATA_STAND_LABEL_DE}: {stand}" in chapter2
-
-    chapter4 = _section_html(html, "kapitel-4")
-    thesis3 = document["theses"]["these_3"]
-    rating_part = chapter4.split(f"<h3>{config.THESIS_RATING_TITLE_DE}</h3>", 1)[1]
-    assert "<h3>Belegzeilen</h3>" not in rating_part
-    assert "Belegzeilen" not in rating_part
-    assert "crisisTable" not in rating_part
-    assert f"{thesis3['qualified_count']}/{thesis3['priced_count']}" in rating_part
-    assert config.THESIS_3_BASIS_DE in html_lib.unescape(rating_part)
-    assert config.THESIS_3_COUNT_LABEL_DE in rating_part
-    assert config.THESIS_3_TABLE_REFERENCE_DE in rating_part
-    assert config.THESIS_3_CONTEXT_REFERENCE_DE in rating_part
-    suffix_markup = f"<p><strong>{config.THESIS_3_HISTORICAL_SUFFIX_DE}</strong></p>"
-    if thesis3["historical_suffix_de"] is not None:
-        assert suffix_markup in rating_part
-    else:
-        assert suffix_markup not in rating_part
-    assert config.THESIS_3_NOT_QUALIFYING_LABEL_DE in rating_part or not thesis3["non_qualifying"]
-    assert (
-        config.THESIS_3_WITHOUT_PRICE_LABEL_DE in rating_part or not thesis3["without_price_data"]
-    )
-    for name in thesis3["non_qualifying"]:
-        assert name in rating_part
-    for name in thesis3["without_price_data"]:
-        assert name in rating_part
-    assert config.INDICATOR_BY_KEY[config.KEY_YIELD_CURVE].title_de in rating_part
-    assert config.THESIS_CROSS_CUTTING_SDI_TITLE_DE in rating_part
-    assert rating_part.count("<table") == 1
-    assert "Krise</th>" not in rating_part
 
 
 # --- TC-13.14: Datenvertrag-Dedupe ------------------------------------------
@@ -1467,5 +1409,6 @@ def test_tc_13_16_appendix_has_no_sparklines_and_thesis3_context_mini_table(
     rating_part = chapter4.split(f"<h3>{config.THESIS_RATING_TITLE_DE}</h3>", 1)[1]
     assert config.INDICATOR_BY_KEY[config.KEY_YIELD_CURVE].title_de in rating_part
     assert config.THESIS_CROSS_CUTTING_SDI_TITLE_DE in rating_part
+    assert config.INDICATOR_BY_KEY[config.KEY_GOV_INTEREST].title_de in rating_part
     assert rating_part.count("<table") == 1
-    assert rating_part.count("<tr") == 3
+    assert rating_part.count("<tr") == 4

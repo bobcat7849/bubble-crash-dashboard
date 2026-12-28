@@ -180,7 +180,7 @@ def test_tc_9_1_bank_index_row_has_value_source_weight_and_dash_threshold(
     rows = re.findall(r"<li>.*?</li>", chapter1.group(0), flags=re.DOTALL)
     bank_row = next(row for row in rows if "Bankindex (^BKX)" in row)
     assert config.THESIS_ROLE_OBSERVATION_DE in bank_row
-    assert "—" in bank_row
+    assert "Rückgang ≥ 20 % vom 12-Monats-Höchststand" in bank_row
     assert "> 10/Jahr" not in bank_row
 
 
@@ -227,7 +227,7 @@ def test_tc_9_2_sdi_is_byte_identical_with_and_without_bank_index(tmp_path: Path
 # --- TC-9.3 -----------------------------------------------------------------
 
 
-def test_tc_9_3_backtest_has_no_bank_index_signal_but_keeps_bank_failures(
+def test_tc_9_3_backtest_has_bank_index_signal_and_keeps_bank_failures(
     tmp_path: Path,
 ) -> None:
     cache_dir = _seed_full_cache(tmp_path)
@@ -235,7 +235,7 @@ def test_tc_9_3_backtest_has_no_bank_index_signal_but_keeps_bank_failures(
     signals = render._signals_for("USA", history)
     signal_keys = [signal.key for signal in signals]
     assert "USA.bank_failures" in signal_keys
-    assert not any(key.endswith("bank_index") for key in signal_keys)
+    assert "USA.bank_index" in signal_keys
     assert not any(".ki_" in key for key in signal_keys)
 
     document = render.build_document(cache_dir, AS_OF)
@@ -246,9 +246,7 @@ def test_tc_9_3_backtest_has_no_bank_index_signal_but_keeps_bank_failures(
         row["key"] for row in country_backtest["indicator_ratings"] if row["kind"] == "signalreihe"
     ]
     assert config.KEY_BANK_FAILURES in keys
-    assert config.KEY_BANK_INDEX not in keys
-    omissions = document["backtest"]["falsification"]["omissions"]
-    assert not any("bank_index" in omission["indicator_key"] for omission in omissions)
+    assert config.KEY_BANK_INDEX in keys
 
 
 # --- TC-9.4 -----------------------------------------------------------------
@@ -373,7 +371,8 @@ def test_tc_9_6_bank_index_config_and_spec_pins() -> None:
     spec = config.INDICATOR_BY_KEY[config.KEY_BANK_INDEX]
     assert spec.family == config.FAMILY_OBSERVATION
     assert spec.weight == 0.0
-    assert spec.threshold_de == "—"
+    assert spec.threshold_de == "Rückgang ≥ 20 % vom 12-Monats-Höchststand"
+    assert spec.has_signal_threshold is True
     assert "Bankindex" in spec.title_de
 
     new_observation_keys = {

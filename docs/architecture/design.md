@@ -1369,3 +1369,37 @@ unverändert. 5. Tests nach D-32/D-35/D-36/D-37. Unberührt:
   und Kapitel 1 unberührt. 4. Tests nach der D-32-Fortschreibung oben. Unberührt:
   `engines/`, `core/theses.py` (Urteilslogik D-22), Fetcher, `scripts/`, Workflow,
   `curated/`.
+
+- **D-39 Alle Indikatoren einer These tragen Schwellen und bilden das Urteil (Ticket #18,
+  Nutzerentscheidung 2026-12-28; ersetzt die D-22-Urteilsregel, die D-37/D-38-Slots
+  Beleg/Kontext sowie die §-5/D-17/D-18-Aussagen „keine Schwelle"):** Jede These wird
+  ausschließlich aus allen ihr zugeordneten Indikatoren bewertet (`config.thesis_indicator_keys`):
+  These 1 = Credit-to-GDP-Gap, Haushalts-/Unternehmensschuldenquote, Margin Debt,
+  Finanzierungslücke, Nettoverschuldung, Anleiheemissionen, Kuratierte KI-Dealliste,
+  Staatszinslast, SDI; These 2 = Debt-Service-Ratio, Margin Debt, Bankausfälle, Bankenindex,
+  Kreditkarten-/Unternehmenskredit-Delinquenz, Baa-Spread, Kreditspreads (ICE BofA OAS),
+  Staatszinslast, SDI; These 3 = Yield Curve, Staatszinslast, SDI. Die Crash-Fenster-Bilanz
+  bleibt ausschließlich Backtest-Inhalt (FR-025), kein Beleg/Kontext-Slot und kein
+  „historisch belegt"-Zusatz mehr in der Bewertung; Belegzeilen/Kontext-Trennung entfällt
+  vollständig.
+
+  **Schwellen (dokumentiert, nicht backtest-kalibriert):** Bankenindex Rückgang ≥ 20 % vom
+  12-Monats-Höchststand; Kreditkarten-Delinquenz > 3,0 %; Unternehmenskredit-Delinquenz
+  > 2,0 %; Baa-Spread > 2,0 pp; OAS gesamt > 1,5 pp, BBB > 2,0 pp oder High Yield > 5,0 pp;
+  KI-Finanzierungslücke > 0 Mrd. USD; KI-Nettoverschuldung Anstieg > 10 % gegenüber
+  Vorjahresquartal; KI-Anleiheemissionen > 0 Mrd. USD; Kuratierte KI-Dealliste mindestens
+  eine gelistete Emission in den letzten 12 Monaten; Staatszinslast > 3,0 % des BIP; Yield
+  Curve ≤ 0 pp; SDI ≥ 50. Bankindex, Delinquenzen, Baa-Spread und Staatszinslast werden
+  dadurch Signalreihen im Backtest (`has_signal_threshold`), KI-Gruppen/OAS bleiben
+  Referenzzeilen ohne eigene Monatsreihe und werden für die Bewertung aus dem
+  `ki_schulden`-Dokument abgeleitet.
+
+  **Urteilsregel (einheitlich für alle drei Thesen):** gestärkt, wenn alle Indikatoren
+  verfügbar sind und alle signalisieren; widerlegt, wenn alle verfügbar sind und keines
+  signalisiert; abgeschwächt bei Mischung oder unvollständiger Basis mit mindestens einem
+  verfügbaren Indikator; nicht beurteilbar, wenn kein Indikator verfügbar ist. Die
+  Bewertung zeigt eine einheitliche Indikatorenliste (Wert, Signal, Schwellenabstand,
+  Datenstand) für alle Indikatoren der These; Scores/Regel/Hinweis aus config.
+  Tests: Bewertung aus allen Indikatoren (These 1/2/3), Kanten der neuen Schwellen,
+  Gruppen-/SDI-Signale, einheitliche Indikatorenliste ohne Beleg/Kontext, These 3 ohne
+  Crash-Fenster-Urteil; Fixture-basiert, kein Shipped-Data-Assertion.
