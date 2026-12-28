@@ -158,8 +158,7 @@ def test_tc_3_1_render_from_fixture_cache_is_complete_and_offline(
     backtest = data["backtest"]
     assert backtest["crises"]
     assert "limitations" not in backtest
-    assert backtest["falsification"]["summary_de"]
-    assert backtest["falsification"]["limitations"]
+    assert "falsification" not in backtest
     assert {entry["country"] for entry in backtest["countries"]} == {"USA"}
     for country_backtest in backtest["countries"]:
         assert "overall_precision" in country_backtest
@@ -244,15 +243,11 @@ def test_tc_3_4_german_strings_and_limitations_are_visible(
     ):
         assert text in html
     data = json.loads((site_dir / "data" / "dashboard_data.json").read_text(encoding="utf-8"))
-    limitations = " ".join(data["backtest"]["falsification"]["limitations"])
-    assert "C-006" in limitations
-    assert "revidiert" in limitations
-    assert "C-007" in limitations
-    assert "grob" in limitations
+    assert "falsification" not in data["backtest"]
     assert "Gefahrenstatus USA" not in html
     assert "Gefahrenstatus je Land" not in html
-    # Die Fehlalarm-Liste steht nur im Falsifikationsbericht, nicht zusätzlich im Backtest.
-    assert html.count("<h3>Fehlalarme</h3>") == 1
+    assert "function falsificationSection" not in html
+    assert "<h3>Fehlalarme</h3>" not in html
     assert '<a href="#falsifikation">' not in html
     assert "Falsifikationsbericht weiter unten in diesem Kapitel" not in html
     assert "Lauf vom" not in html
@@ -262,7 +257,7 @@ def test_tc_3_4_german_strings_and_limitations_are_visible(
     assert data["generated_at"] == AS_OF.isoformat()
     assert data["mode"] == "keyless"
     assert "function stageLegend" not in html
-    assert "Fehlalarm = Signal-Episode" in html
+    assert "Fehlalarm = Signal-Episode" not in html
     assert "kein Signal" in html
 
 

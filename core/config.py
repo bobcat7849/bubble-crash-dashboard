@@ -926,7 +926,6 @@ BACKTEST_TABLE_HEADER_SPARKLINE_DE = "Signalverlauf"
 BACKTEST_HITS_PREFIX_DE = "Treffer: "
 BACKTEST_HIT_LEAD_TEMPLATE_DE = "{title_de} (Lead {months} M.)"
 DASHBOARD_DATA_STAND_LABEL_DE = "Datenstand"
-FALSIFICATION_TITLE_DE = "Falsifikationsbericht"
 DATA_BASIS_TITLE_DE = "Datenbasis und Lücken"
 
 VERDICT_GESTAERKT_DE = "gestärkt"

@@ -794,56 +794,16 @@ def _backtest_document(
     prices = _prices(cache_dir, as_of)
     country_views: list[dict[str, Any]] = []
     crises: list[dict[str, Any]] = []
-    limitations: tuple[str, ...] = ()
-    summary_de = "Keine Bewertung."
-    false_alarms: list[dict[str, Any]] = []
-    omissions: list[dict[str, Any]] = []
-    non_checkable: list[dict[str, Any]] = []
     first = True
     for country, history in histories.items():
         report = backtest.run_backtest(prices, _signals_for(country, history), as_of=as_of)
         if first:
             crises = [_window_view(window) for window in report.windows]
-            limitations = report.limitations
-            summary_de = report.summary_de
             first = False
-        false_alarms.extend(
-            {
-                "indicator_key": alarm.indicator_key,
-                "indicator_title_de": alarm.indicator_title_de,
-                "episode": _episode_view(alarm.episode),
-            }
-            for alarm in report.false_alarms
-        )
-        omissions.extend(
-            {
-                "indicator_key": omission.indicator_key,
-                "indicator_title_de": omission.indicator_title_de,
-                "crisis_key": omission.crisis_key,
-            }
-            for omission in report.omissions
-        )
-        non_checkable.extend(
-            {
-                "crisis_key": item.crisis_key,
-                "title_de": item.crisis_title_de,
-                "window_start": item.window_start.isoformat(),
-                "available_indicators": list(item.available_indicators),
-                "note_de": item.note_de,
-            }
-            for item in report.non_checkable
-        )
         country_views.append(_country_backtest_view(country, report))
     return {
         "as_of": as_of.isoformat(),
         "crises": crises,
-        "falsification": {
-            "summary_de": summary_de,
-            "limitations": list(limitations),
-            "false_alarms": false_alarms,
-            "omissions": omissions,
-            "non_checkable": non_checkable,
-        },
         "countries": country_views,
     }
 

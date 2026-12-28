@@ -50,11 +50,12 @@ Dashboard auf GitHub Pages veröffentlicht — ohne Server, ohne Kosten, ohne Bl
 
 ## 2. Lösungsübersicht und Datenfluss
 
-Ein GitHub-Actions-Workflow (monatlicher Cron + manueller Dispatch) läuft eine Python-Pipeline; der
-Betreiber kann dieselbe Pipeline lokal über `scripts/` starten (NFR-001: ein Lauf genügt).
+Ein GitHub-Actions-Workflow (Push auf `main`, monatlicher Cron + manueller Dispatch) läuft eine
+Python-Pipeline; der Betreiber kann dieselbe Pipeline lokal über `scripts/` starten (NFR-001: ein
+Lauf genügt).
 
 ```
-cron "23 5 1 * *" + workflow_dispatch (run_date-Override)
+push main (ohne dashboard.html/data/**) + cron "23 5 1 * *" + workflow_dispatch (run_date-Override)
   → Actions-Job (ubuntu, Python 3.12):
       core/fetch_fred.py    REST-API mit FRED_API_KEY (primär)
                             → ohne Key: fredgraph.csv keyless + Retry (D-02)
@@ -401,7 +402,8 @@ unverändert.)
 
 ## 7. Deployment (FR-019, NFR-005, NFR-006, C-008)
 
-Workflow `update.yml` (Schwester-`monthly.yml`-Form): Cron `23 5 1 * *` + `workflow_dispatch`
+Workflow `update.yml` (Schwester-`monthly.yml`-Form): Push auf `main` (ohne
+`dashboard.html`/`data/**`) + Cron `23 5 1 * *` + `workflow_dispatch`
 (`run_date`-Override); `permissions: contents: write, pages: write, id-token: write`;
 `concurrency: group: pipeline`. Schritte: Checkout → Python 3.12 (pip-Cache) → install →
 `python -m bubble_crash_update`-Einstieg via `scripts/` (env `FRED_API_KEY`) →
@@ -442,7 +444,7 @@ top-level `ki_schulden`-Objekt, Seitengewicht-Pin — gelten unverändert weiter
 
 ```
 bubble-crash-dashboard/
-├── .github/workflows/update.yml   # Cron + Dispatch → Pipeline → Artifact-Deploy → Snapshot-Commit
+├── .github/workflows/update.yml   # Push/Cron/Dispatch → Pipeline → Artifact-Deploy → Snapshot-Commit
 ├── scripts/update_dashboard.py    # CLI-Einstiegspunkt/Orchestrierungs-Shim (keine Businesslogik)
 ├── core/                           # Kernlogik (reine Funktionen + Fetch-Schicht)
 │   ├── config.py                   # Serien, Lags, Schwellen, Gewichte, Krisenliste, Alarmlogik-Konstanten
@@ -1448,3 +1450,14 @@ unverändert. 5. Tests nach D-32/D-35/D-36/D-37. Unberührt:
 - **D-45 KI-Dealliste als Karte (Nutzerentscheidung 2026-12-28):** Die Kuratierte
   KI-Dealliste steht in einem `<div class="card">` wie die Größen-Karten (Anleiheemissionen,
   Nettoverschuldung, Finanzierungslücke); Inhalt, Tabellen und JSON bleiben unverändert.
+
+- **D-46 Deploy auch bei Push auf `main` (Nutzerentscheidung 2026-12-28):** `update.yml`
+  bekommt zusätzlich `on.push.branches: [main]` mit `paths-ignore` für `dashboard.html` und
+  `data/**` (der monatliche Snapshot-Commit löst keinen zweiten Lauf aus); Cron und
+  `workflow_dispatch` bleiben unverändert.
+
+- **D-47 Falsifikationsbericht-Block entfernt (Nutzerentscheidung 2026-12-28):** In
+  Kapitel 4 entfallen `falsifikation-inhalt`, die JS-Funktion `falsificationSection` und
+  die Konstante `FALSIFICATION_TITLE_DE`; „Datenbasis und Lücken" bleibt. `backtest.falsification`
+  entfällt im Render-JSON, die Engine-Auswertung bleibt für FR-015 unverändert (Schema 4).
+  FR-016 ist aus den Anforderungen gestrichen.

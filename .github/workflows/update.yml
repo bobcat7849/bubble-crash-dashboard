@@ -1,6 +1,11 @@
 name: Dashboard update
 
 on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "dashboard.html"
+      - "data/**"
   schedule:
     - cron: "23 5 1 * *"
   workflow_dispatch:

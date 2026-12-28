@@ -314,9 +314,6 @@
       </div>
       {% endfor %}
       {% elif thesis_key == "these_3" %}
-      <h3>{{ board_text.FALSIFICATION_TITLE_DE }}</h3>
-      <div id="falsifikation-inhalt"></div>
-
       <h3>{{ board_text.DATA_BASIS_TITLE_DE }}</h3>
       <div id="datenbasis-inhalt"></div>
       {% endif %}
@@ -629,60 +626,6 @@
         return dataStand + thesisRatingGroup(thesisKey, ratings, backtest.crises, indicatorsByKey, windows);
       }
 
-      function falsificationSection(data) {
-        var report = data.backtest.falsification;
-        var html = '<p class="muted">' + esc(DATA_STAND_LABEL) + ": " +
-          esc(data.backtest.as_of || "–") + "</p>";
-        data.backtest.countries.forEach(function (countryBacktest) {
-          html += "<p><strong>" + esc(countryBacktest.country) + ":</strong> " +
-            "Gesamt: Precision " + percent(countryBacktest.overall_precision) +
-            " · Recall " + percent(countryBacktest.overall_recall) + "</p>";
-        });
-        html += '<p class="muted">Begriffe: Treffer = Signal-Episode, die eine Referenzkrise trifft; ' +
-          "Fehlalarm = Signal-Episode ohne folgenden Crash binnen 12 Monaten; " +
-          "Auslassung = prüfbare Krise ohne vorausgehendes Signal; " +
-          "Lead Time = Monate zwischen Signal-Beginn und Crash-Fenster-Beginn.</p>";
-        html += '<div class="card"><p>' + esc(report.summary_de) + "</p></div>";
-        html += "<h3>Fehlalarme</h3>";
-        if (report.false_alarms.length) {
-          html += "<ul>";
-          report.false_alarms.forEach(function (alarm) {
-            html += "<li>" + esc(alarm.indicator_title_de) + ": " + esc(alarm.episode.start) +
-              " bis " + esc(alarm.episode.end) + " (" + alarm.episode.months + " Monate)</li>";
-          });
-          html += "</ul>";
-        } else {
-          html += "<p>keine</p>";
-        }
-        html += "<h3>Auslassungen</h3>";
-        if (report.omissions.length) {
-          html += "<ul>";
-          report.omissions.forEach(function (omission) {
-            html += "<li>" + esc(omission.indicator_title_de) + ": " + esc(omission.crisis_key) + "</li>";
-          });
-          html += "</ul>";
-        } else {
-          html += "<p>keine</p>";
-        }
-        html += "<h3>Nicht prüfbare Krisen</h3>";
-        if (report.non_checkable.length) {
-          html += "<ul>";
-          report.non_checkable.forEach(function (item) {
-            html += "<li>" + esc(item.title_de) + " (Window-Beginn " + esc(item.window_start) +
-              "): " + esc(item.note_de) + "</li>";
-          });
-          html += "</ul>";
-        } else {
-          html += "<p>keine</p>";
-        }
-        html += "<h3>Limitationen</h3><ul>";
-        report.limitations.forEach(function (limitation) {
-          html += "<li>" + esc(limitation) + "</li>";
-        });
-        html += "</ul>";
-        return html;
-      }
-
       function bindSparkTips() {
         var charts = document.querySelectorAll("svg.sparkline[data-spark]");
         charts.forEach(function (chart) {
@@ -738,7 +681,6 @@
           document.getElementById("these-2-backtest").innerHTML = backtestSection(data, "these_2", crisisWindows);
           document.getElementById("these-3-backtest").innerHTML = backtestSection(data, "these_3", crisisWindows);
           bindSparkTips();
-          document.getElementById("falsifikation-inhalt").innerHTML = falsificationSection(data);
           document.getElementById("datenbasis-inhalt").innerHTML = dataBasisSection(data);
           document.getElementById("ladehinweis").textContent = "";
         })

@@ -154,8 +154,8 @@ def test_tc_13_1_chapter_structure_and_navigation(
         assert html.count(f'id="{container_id}"') == 1
         assert f'id="{container_id}"' in _section_html(html, chapter_key)
     assert 'id="laender-inhalt"' not in html
-    for container_id in ("falsifikation-inhalt", "datenbasis-inhalt"):
-        assert f'id="{container_id}"' in _section_html(html, "kapitel-4")
+    assert 'id="datenbasis-inhalt"' in _section_html(html, "kapitel-4")
+    assert 'id="falsifikation-inhalt"' not in html
 
     assert "Kapitel" not in html
     assert "Lesehilfe" not in html
@@ -993,11 +993,10 @@ def test_tc_13_11_thesis_chapters_combine_backtest_then_rating(tmp_path: Path) -
             < chapter.index(rating_heading)
         )
         assert 'id="backtest-inhalt"' not in chapter
+        assert "Falsifikationsbericht" not in chapter
         if chapter_key == "kapitel-4":
-            assert config.FALSIFICATION_TITLE_DE in chapter
             assert config.DATA_BASIS_TITLE_DE in chapter
         else:
-            assert config.FALSIFICATION_TITLE_DE not in chapter
             assert config.DATA_BASIS_TITLE_DE not in chapter
         assert "Fehlalarme" not in chapter
         assert "Limitationen" not in chapter
@@ -1018,11 +1017,10 @@ def test_tc_13_11_thesis_chapters_combine_backtest_then_rating(tmp_path: Path) -
     )
     assert sum(1 for row in ratings if row["key"] == config.KEY_MARGIN_DEBT) == 1
 
-    assert html.count("Gesamt: Precision ") == 1
-    falsification_start = html.index("function falsificationSection")
-    overall_start = html.index("Gesamt: Precision ")
-    terms_start = html.index("Begriffe: Treffer")
-    assert falsification_start < overall_start < terms_start
+    assert "function falsificationSection" not in html
+    assert "Gesamt: Precision " not in html
+    assert "Begriffe: Treffer" not in html
+    assert 'id="falsifikation-inhalt"' not in html
     assert "function backtestSection" in html
     assert 'backtestSection(data, "these_1", crisisWindows)' in html
     assert 'backtestSection(data, "these_2", crisisWindows)' in html
@@ -1041,7 +1039,7 @@ def test_tc_13_11_thesis_chapters_combine_backtest_then_rating(tmp_path: Path) -
     assert 'if (thesisKey === "these_3")' in html
     assert "crisisTable(crises)" in html
     assert html.count("+ crisisTable(crises)") == 1
-    assert "report.limitations" in html
+    assert "report.limitations" not in html
     assert "function metricsTable" not in html
     assert "function indicatorRatingsTable" not in html
     assert config.BACKTEST_KI_REFERENCE_DE in html
@@ -1049,7 +1047,7 @@ def test_tc_13_11_thesis_chapters_combine_backtest_then_rating(tmp_path: Path) -
     assert html.count(config.BACKTEST_KI_REFERENCE_DE) == 1
     assert html.count(config.BACKTEST_OAS_REFERENCE_DE) == 1
     assert "SDI-Verlauf im Anhang" not in html
-    assert html.count("<h3>Fehlalarme</h3>") == 1
+    assert "<h3>Fehlalarme</h3>" not in html
 
 
 # --- TC-13.12: Anhang-Inhalte in den Kapiteln, JS-Config --------------------
@@ -1086,24 +1084,20 @@ def test_tc_13_12_appendix_content_lives_in_thesis_chapters_and_js_config(
     headings4 = [
         " ".join(text.split()) for text in re.findall(r"<h3>(.*?)</h3>", chapter4, re.DOTALL)
     ]
-    assert config.FALSIFICATION_TITLE_DE in headings4
+    assert "Falsifikationsbericht" not in headings4
     assert config.DATA_BASIS_TITLE_DE in headings4
-    assert headings4.index(config.FALSIFICATION_TITLE_DE) < headings4.index(
-        config.DATA_BASIS_TITLE_DE
-    )
-    for container_id in ("falsifikation-inhalt", "datenbasis-inhalt"):
-        assert f'id="{container_id}"' in chapter4
+    assert 'id="datenbasis-inhalt"' in chapter4
+    assert 'id="falsifikation-inhalt"' not in html
 
     assert 'id="backtest-inhalt"' not in html
-    assert "Gesamt: Precision " in html
-    assert html.count("Gesamt: Precision ") == 1
+    assert "Gesamt: Precision " not in html
     for thesis_nr, chapter_key in ((1, "kapitel-2"), (2, "kapitel-3"), (3, "kapitel-4")):
         assert f'id="these-{thesis_nr}-backtest"' in _section_html(html, chapter_key)
 
     assert "Methodik" not in html
     assert "Gewichte und Signal-Schwellen" not in html
-    assert html.count("<h3>Limitationen</h3>") == 1
-    assert "report.limitations" in html
+    assert "<h3>Limitationen</h3>" not in html
+    assert "report.limitations" not in html
 
     js_config = render._js_config()
     assert set(js_config) == {"composite_threshold", "backtest_tables"}
@@ -1175,7 +1169,7 @@ def test_tc_13_13_thesis_chapters_have_badge_indicators_rule_once(
         else:
             next_heading = {
                 "kapitel-3": document["ki_schulden"]["spreads"]["title_de"],
-                "kapitel-4": config.FALSIFICATION_TITLE_DE,
+                "kapitel-4": config.DATA_BASIS_TITLE_DE,
             }[chapter_key]
             rating_part = rating_part.split(f"<h3>{next_heading}</h3>", 1)[0]
         assert rating_part.count("<table") == 1
@@ -1208,13 +1202,7 @@ def test_tc_13_14_json_contract_dedupes_and_keeps_canonical_fields(tmp_path: Pat
 
     assert document["schema"] == 4
     assert "limitations" not in backtest
-    assert set(backtest["falsification"]) == {
-        "summary_de",
-        "limitations",
-        "false_alarms",
-        "omissions",
-        "non_checkable",
-    }
+    assert "falsification" not in backtest
     assert backtest["crises"]
     for country in backtest["countries"]:
         assert set(country) == {
@@ -1377,7 +1365,7 @@ def test_tc_13_15_backtest_tables_list_all_entries_with_roles_sentences_and_spar
     assert "metricCells(rating, crises)" in html
     assert "DATA_STAND_LABEL" in html
     assert "backtest.as_of" in html
-    assert "data.backtest.as_of" in html
+    assert "data.backtest.as_of" not in html
 
     first_fill = html.index('document.getElementById("these-1-backtest").innerHTML')
     second_fill = html.index('document.getElementById("these-2-backtest").innerHTML')
@@ -1443,7 +1431,7 @@ def test_tc_13_16_no_gefahrenstatus_block_and_thesis3_context_mini_table(
     assert "context" not in document["theses"]["these_3"]
     chapter4 = _section_html(html, "kapitel-4")
     rating_part = chapter4.split(f"<h3>{config.THESIS_RATING_TITLE_DE}</h3>", 1)[1]
-    rating_part = rating_part.split(f"<h3>{config.FALSIFICATION_TITLE_DE}</h3>", 1)[0]
+    rating_part = rating_part.split(f"<h3>{config.DATA_BASIS_TITLE_DE}</h3>", 1)[0]
     assert config.INDICATOR_BY_KEY[config.KEY_YIELD_CURVE].title_de in rating_part
     assert config.THESIS_CROSS_CUTTING_SDI_TITLE_DE in rating_part
     assert config.INDICATOR_BY_KEY[config.KEY_GOV_INTEREST].title_de in rating_part
