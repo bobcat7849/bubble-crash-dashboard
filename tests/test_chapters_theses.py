@@ -869,7 +869,7 @@ def test_d26_methodik_follows_patched_thesis_constants(
     assert chapter1 is not None
     assert "<h3>Gepatchter-Thesen-Marker</h3>" in chapter1.group(0)
     assert chapter1.group(0).count("Gepatchter-Zuordnungs-Marker") == 3
-    assert html.count("Gepatchte-Regel-Marker") == 1
+    assert html.count("Gepatchte-Regel-Marker") == 0
     assert "Methodik" not in html
 
 
@@ -1140,9 +1140,10 @@ def test_tc_13_13_thesis_chapters_have_badge_indicators_rule_once(
             f'<span class="badge {thesis["badge_class"]}">{thesis["verdict_de"]}</span>' in chapter
         )
         chapter_text = html_lib.unescape(chapter)
-        assert config.THESIS_RULES_DE[thesis_key] in chapter_text
-        assert html_lib.unescape(html).count(config.THESIS_RULES_DE[thesis_key]) == 1
-        assert thesis["rule_de"] in chapter_text
+        assert config.THESIS_RULES_DE[thesis_key] not in chapter_text
+        assert thesis["rule_de"] not in chapter_text
+        assert config.THESIS_NOTES_DE[thesis_key] not in chapter_text
+        assert "Regel:" not in chapter_text
         assert f"<h3>{config.THESIS_INDICATORS_HEADING_DE}</h3>" in chapter
         assert "Belegzeilen" not in chapter
         assert "Kontext (Beobachtung, kein Urteil)" not in chapter
