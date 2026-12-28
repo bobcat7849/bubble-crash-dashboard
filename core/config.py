@@ -912,20 +912,23 @@ CHAPTER_KEYS: tuple[str, ...] = (
     "kapitel-2",
     "kapitel-3",
     "kapitel-4",
-    "kapitel-5",
     "anhang",
 )
 CHAPTER_TITLES_DE: dict[str, str] = {
-    "kapitel-1": "1: Die Thesen",
-    "kapitel-2": "2: Zuordnung der Indikatoren zu den Thesen",
-    "kapitel-3": "3: Backtesting und Bewertung von These 1",
-    "kapitel-4": "4: Backtesting und Bewertung von These 2",
-    "kapitel-5": "5: Backtesting und Bewertung von These 3",
+    "kapitel-1": "1: Die Thesen und ihre Indikatoren",
+    "kapitel-2": "2: Backtesting und Bewertung von These 1",
+    "kapitel-3": "3: Backtesting und Bewertung von These 2",
+    "kapitel-4": "4: Backtesting und Bewertung von These 3",
     "anhang": "Anhang",
 }
 THESES_HEADING_DE = "Die drei Thesen"
 THESIS_BACKTEST_TITLE_DE = "Backtest"
 THESIS_RATING_TITLE_DE = "Bewertung"
+BACKTEST_TABLE_HEADER_ROLE_DE = "Rolle"
+BACKTEST_TABLE_HEADER_PRECISION_RECALL_DE = "Precision / Recall"
+BACKTEST_TABLE_HEADER_EPISODES_DE = "Episoden-Bilanz"
+BACKTEST_TABLE_HEADER_SPARKLINE_DE = "Signalverlauf"
+BACKTEST_SDI_REFERENCE_DE = "siehe SDI-Verlauf im Anhang"
 ANHANG_STATUS_TITLE_DE = "Gefahrenstatus USA"
 ANHANG_FALSIFICATION_TITLE_DE = "Falsifikationsbericht"
 ANHANG_DATA_TITLE_DE = "Datenbasis und Lücken"

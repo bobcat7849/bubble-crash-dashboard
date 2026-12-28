@@ -54,7 +54,7 @@
     .badge.unknown, .badge.limited { background: var(--muted); }
     .score { font-size: 1.6rem; font-weight: 700; margin-right: 0.75rem; }
     table { width: 100%; border-collapse: collapse; margin: 0.5rem 0 0.75rem; font-size: 0.92rem; }
-    table.indicator-table th:last-child, table.indicator-table td:last-child { width: 340px; }
+    table.backtest-table th:last-child, table.backtest-table td:last-child { width: 340px; }
     th, td { text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); padding: 0.35rem 0.45rem; }
     th { font-weight: 600; }
     tr.missing td { color: var(--muted); }
@@ -108,18 +108,10 @@
     <details id="kapitel-1" open>
       <summary><h2>{{ board_text.CHAPTER_TITLES_DE["kapitel-1"] }}</h2></summary>
       <h3>{{ board_text.THESES_HEADING_DE }}</h3>
-      <ol>
-        {% for thesis_key in board_text.THESIS_KEYS %}
-        <li><strong>{{ board_text.THESIS_LABELS_DE[thesis_key] }}:</strong> „{{ board_text.THESIS_STATEMENTS_DE[thesis_key] }}"</li>
-        {% endfor %}
-      </ol>
-    </details>
-
-    <details id="kapitel-2">
-      <summary><h2>{{ board_text.CHAPTER_TITLES_DE["kapitel-2"] }}</h2></summary>
       {% for block in thesis_assignments.theses %}
       <div class="card">
         <h4>{{ block.label_de }}</h4>
+        <p><strong>„{{ board_text.THESIS_STATEMENTS_DE[block.key] }}"</strong></p>
         <ul>
           {% for row in block.basis %}
           <li><strong>{{ row.title_de }}</strong> <span class="muted">{{ row.role_de }}{% if row.note_de %}: {{ row.note_de }}{% endif %}</span></li>
@@ -140,7 +132,7 @@
       </div>
     </details>
 
-    {% set chapter_theses = [("kapitel-3", "these_1", 1), ("kapitel-4", "these_2", 2), ("kapitel-5", "these_3", 3)] %}
+    {% set chapter_theses = [("kapitel-2", "these_1", 1), ("kapitel-3", "these_2", 2), ("kapitel-4", "these_3", 3)] %}
     {% for chapter_key, thesis_key, thesis_nr in chapter_theses %}
     <details id="{{ chapter_key }}">
       <summary><h2>{{ board_text.CHAPTER_TITLES_DE[chapter_key] }}</h2></summary>
@@ -150,23 +142,36 @@
       {% if theses and thesis_key in theses %}
       {% set thesis = theses[thesis_key] %}
       <p class="muted">{{ board_text.THESIS_COUNTRY_LABEL_DE }}: {{ theses.country }}</p>
-      {% if thesis_key == "these_3" %}
       <div class="card">
         <p><span class="badge {{ thesis.badge_class }}">{{ thesis.verdict_de }}</span></p>
-        {% if thesis.historical_suffix_de %}<p><strong>{{ thesis.historical_suffix_de }}</strong></p>{% endif %}
+        {% if thesis_key == "these_3" and thesis.historical_suffix_de %}<p><strong>{{ thesis.historical_suffix_de }}</strong></p>{% endif %}
+        {% if thesis_key != "these_3" %}
+        <p>{{ thesis.basis_de }}</p>
+        {% if thesis.missing_note_de %}<p class="muted">{{ thesis.missing_note_de }}</p>{% endif %}
+        {% endif %}
+      </div>
+      {% if thesis_key == "these_3" %}
+      <div class="card">
         <p>{{ board_text.THESIS_3_BASIS_DE }}: {{ thesis.qualified_count }}/{{ thesis.priced_count }} {{ board_text.THESIS_3_COUNT_LABEL_DE }} · {{ board_text.THESIS_3_TABLE_REFERENCE_DE }}</p>
         {% if thesis.non_qualifying %}<p>{{ board_text.THESIS_3_NOT_QUALIFYING_LABEL_DE }}: {{ thesis.non_qualifying|join(", ") }}.</p>{% endif %}
         {% if thesis.without_price_data %}<p>{{ board_text.THESIS_3_WITHOUT_PRICE_LABEL_DE }}: {{ thesis.without_price_data|join(", ") }}.</p>{% endif %}
-        <p class="muted">{{ board_text.THESIS_3_CONTEXT_REFERENCE_DE }}</p>
       </div>
-      <p class="muted"><strong>Regel:</strong> {{ thesis.rule_de }}</p>
-      <p class="muted">{{ thesis.note_de }}</p>
+      <h3>Kontext (Beobachtung, kein Urteil)</h3>
+      <table>
+        <thead><tr><th>Beobachtung</th><th>Wert</th><th>Status</th><th>Hinweis</th></tr></thead>
+        <tbody>
+          {% for row in thesis3_context %}
+          <tr{% if not row.available %} class="missing"{% endif %}>
+            <td>{{ row.title_de }} <span class="muted">{{ row.role_de }}</span></td>
+            <td>{{ row.value_display_de }}</td>
+            <td>{{ row.signal_de }}</td>
+            <td class="muted">{{ row.threshold_distance_de }}{% if row.note_de %} · {{ row.note_de }}{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <p class="muted">{{ board_text.THESIS_3_CONTEXT_REFERENCE_DE }}</p>
       {% else %}
-      <div class="card">
-        <p><span class="badge {{ thesis.badge_class }}">{{ thesis.verdict_de }}</span></p>
-        <p>{{ thesis.basis_de }}</p>
-        {% if thesis.missing_note_de %}<p class="muted">{{ thesis.missing_note_de }}</p>{% endif %}
-      </div>
       <h3>Belegzeilen</h3>
       <table>
         <thead>
@@ -199,9 +204,9 @@
         </tbody>
       </table>
       {% endif %}
+      {% endif %}
       <p class="muted"><strong>Regel:</strong> {{ thesis.rule_de }}</p>
       <p class="muted">{{ thesis.note_de }}</p>
-      {% endif %}
       {% endif %}
     </details>
     {% endfor %}
@@ -484,6 +489,12 @@
       var KI_REFERENCE = "{{ board_text.BACKTEST_KI_REFERENCE_DE }}";
       var OAS_REFERENCE = "{{ board_text.BACKTEST_OAS_REFERENCE_DE }}";
       var CROSS_REFERENCE_TEMPLATE = "{{ board_text.BACKTEST_CROSS_REFERENCE_TEMPLATE_DE }}";
+      var TABLE_HEADER_ROLE = "{{ board_text.BACKTEST_TABLE_HEADER_ROLE_DE }}";
+      var TABLE_HEADER_PRECISION_RECALL = "{{ board_text.BACKTEST_TABLE_HEADER_PRECISION_RECALL_DE }}";
+      var TABLE_HEADER_EPISODES = "{{ board_text.BACKTEST_TABLE_HEADER_EPISODES_DE }}";
+      var TABLE_HEADER_SPARKLINE = "{{ board_text.BACKTEST_TABLE_HEADER_SPARKLINE_DE }}";
+      var SDI_REFERENCE = "{{ board_text.BACKTEST_SDI_REFERENCE_DE }}";
+      var SDI_KEY = "{{ board_text.THESIS_CROSS_CUTTING_SDI_KEY }}";
       var SPARK_SERIES = [];
 
       function stageLegend() {
@@ -687,7 +698,7 @@
           ' 15" role="img" aria-label="Zeitachse in Jahren">' + parts + "</svg>";
       }
 
-      function indicatorRow(indicator, windows, domain) {
+      function indicatorRow(indicator) {
         var value = indicator.available && indicator.value !== null
           ? (indicator.value_display_de || deNumber(indicator.value, 3))
           : "nicht verfügbar";
@@ -713,8 +724,6 @@
           "<td>" + esc(indicator.data_stand || "–") + "</td>" +
           "<td>" + esc(indicator.source || "unbekannt") + "</td>" +
           "<td>" + signal + distance + note + "</td>" +
-          '<td class="spark-cell">' + sparkline(indicator, windows, domain) +
-          '<div class="spark-tip muted"></div></td>' +
           "</tr>";
       }
 
@@ -768,12 +777,11 @@
           '<p class="muted">' + esc(country.sdi_history_note_de || "") + "</p>" +
           sdiChart(country, domain, windows) +
           "<h3>Indikatoren</h3>" +
-          '<table class="indicator-table"><thead><tr><th>Indikator</th><th>Wert</th><th>Datenstand</th><th>Quelle</th><th>Signal</th><th>Signalverlauf (Crash-Fenster markiert)</th></tr></thead><tbody>';
+          '<table class="indicator-table"><thead><tr><th>Indikator</th><th>Wert</th><th>Datenstand</th><th>Quelle</th><th>Signal</th></tr></thead><tbody>';
         country.indicators.forEach(function (indicator) {
-          heading += indicatorRow(indicator, windows, domain);
+          heading += indicatorRow(indicator);
         });
-        heading += "</tbody><tfoot><tr><td colspan=\"5\"></td><td>" + axisSvg(domain) +
-          '<div class="muted axis-label">Jahre</div></td></tr></tfoot></table>';
+        heading += "</tbody></table>";
         heading += crisisComparisonTable(country.crisis_comparison);
         return heading;
       }
@@ -792,7 +800,7 @@
         return html + "</tbody></table>";
       }
 
-      function thesisRatingGroup(thesisKey, ratings, crises) {
+      function thesisRatingGroup(thesisKey, ratings, crises, indicatorsByKey, windows) {
         var primaryRows = ratings.filter(function (row) {
           var keys = row.theses || [];
           return keys.length > 0 && keys[0] === thesisKey;
@@ -801,33 +809,51 @@
           var keys = row.theses || [];
           return keys.length > 1 && keys[0] !== thesisKey && keys.indexOf(thesisKey) >= 0;
         });
+        var chapterIndicators = primaryRows
+          .filter(function (row) { return row.key !== SDI_KEY && indicatorsByKey[row.key]; })
+          .map(function (row) { return indicatorsByKey[row.key]; });
+        var domain = sharedDomain(chapterIndicators, windows);
         var html = "";
         if (thesisKey === "these_3") {
           html += "<h4>Crash-Fenster je Referenzkrise</h4>" + crisisTable(crises);
         }
-        html += "<table><thead><tr><th>Indikator</th><th>Precision</th><th>Recall</th><th>Treffer</th><th>Fehlalarme</th><th>Auslassungen</th><th>Prüfbare Krisen</th></tr></thead><tbody>";
+        html += '<table class="backtest-table"><thead><tr><th>' + esc(TABLE_HEADER_ROLE) + "</th><th>" +
+          esc(TABLE_HEADER_PRECISION_RECALL) + "</th><th>" + esc(TABLE_HEADER_EPISODES) + "</th><th>" +
+          esc(TABLE_HEADER_SPARKLINE) + "</th></tr></thead><tbody>";
         primaryRows.forEach(function (row) {
           var role = row.role_de ? ' <span class="muted">' + esc(row.role_de) + "</span>" : "";
+          var title = "<strong>" + esc(row.title_de) + "</strong>" + role;
+          var indicator = indicatorsByKey[row.key];
+          var sparkCell = '<td class="spark-cell">';
           if (row.kind === "beobachtung") {
-            html += "<tr><td>" + esc(row.title_de) + role + '</td><td colspan="6">' +
-              esc(row.marker_de || NO_SIGNAL_ROW) + "</td></tr>";
+            sparkCell += (indicator ? sparkline(indicator, windows, domain) : "keine Daten") +
+              '<div class="spark-tip muted"></div></td>';
+            html += "<tr><td>" + title + '</td><td colspan="2">' +
+              esc(row.marker_de || NO_SIGNAL_ROW) + "</td>" + sparkCell + "</tr>";
           } else {
-            html += "<tr><td>" + esc(row.title_de) + role + "</td>" +
-              "<td>" + percent(row.precision) + "</td>" +
-              "<td>" + percent(row.recall) + "</td>" +
-              "<td>" + (row.hits ? row.hits.length : 0) + "</td>" +
-              "<td>" + (row.false_alarms ? row.false_alarms.length : 0) + "</td>" +
-              "<td>" + (row.omissions && row.omissions.length ? row.omissions.map(esc).join(", ") : "–") + "</td>" +
-              "<td>" + (row.checkable_crises ? row.checkable_crises.length : 0) + "</td></tr>";
+            var pr = "P " + percent(row.precision) + " · R " + percent(row.recall);
+            var episodes = "Treffer " + (row.hits ? row.hits.length : 0) +
+              " · Fehlalarme " + (row.false_alarms ? row.false_alarms.length : 0) +
+              " · Auslassungen " + (row.omissions ? row.omissions.length : 0) +
+              " · prüfbare Krisen " + (row.checkable_crises ? row.checkable_crises.length : 0);
+            if (row.key === SDI_KEY) {
+              sparkCell += '<span class="muted">' + esc(SDI_REFERENCE) + "</span></td>";
+            } else {
+              sparkCell += (indicator ? sparkline(indicator, windows, domain) : "keine Daten") +
+                '<div class="spark-tip muted"></div></td>';
+            }
+            html += "<tr><td>" + title + "</td><td>" + esc(pr) + "</td><td>" + esc(episodes) + "</td>" +
+              sparkCell + "</tr>";
           }
         });
         referenceRows.forEach(function (row) {
           var crossText = row.cross_reference_de || CROSS_REFERENCE_TEMPLATE
             .replace("{title_de}", row.title_de)
             .replace("{label_de}", (row.thesis_labels_de || [])[0] || "");
-          html += '<tr><td colspan="7" class="muted">' + esc(crossText) + "</td></tr>";
+          html += '<tr><td colspan="4" class="muted">' + esc(crossText) + "</td></tr>";
         });
-        html += "</tbody></table>";
+        html += "</tbody><tfoot><tr><td colspan=\"3\"></td><td>" + axisSvg(domain) +
+          '<div class="muted axis-label">Jahre</div></td></tr></tfoot></table>';
         if (thesisKey === "these_1") {
           html += '<p class="muted">' + esc(KI_REFERENCE) + "</p>";
         } else if (thesisKey === "these_2") {
@@ -836,13 +862,19 @@
         return html;
       }
 
-      function backtestSection(data, thesisKey) {
+      function backtestSection(data, thesisKey, windows) {
         var backtest = data.backtest;
         var ratings = [];
         backtest.countries.forEach(function (countryBacktest) {
           ratings = ratings.concat(countryBacktest.indicator_ratings || []);
         });
-        return thesisRatingGroup(thesisKey, ratings, backtest.crises);
+        var indicatorsByKey = {};
+        if (data.countries && data.countries.length) {
+          data.countries[0].indicators.forEach(function (indicator) {
+            indicatorsByKey[indicator.key] = indicator;
+          });
+        }
+        return thesisRatingGroup(thesisKey, ratings, backtest.crises, indicatorsByKey, windows);
       }
 
       function falsificationSection(data) {
@@ -959,10 +991,10 @@
               countrySection(country, domain, crisisWindows) + "</section>";
           });
           document.getElementById("laender-inhalt").innerHTML = countries;
+          document.getElementById("these-1-backtest").innerHTML = backtestSection(data, "these_1", crisisWindows);
+          document.getElementById("these-2-backtest").innerHTML = backtestSection(data, "these_2", crisisWindows);
+          document.getElementById("these-3-backtest").innerHTML = backtestSection(data, "these_3", crisisWindows);
           bindSparkTips();
-          document.getElementById("these-1-backtest").innerHTML = backtestSection(data, "these_1");
-          document.getElementById("these-2-backtest").innerHTML = backtestSection(data, "these_2");
-          document.getElementById("these-3-backtest").innerHTML = backtestSection(data, "these_3");
           document.getElementById("falsifikation-inhalt").innerHTML = falsificationSection(data);
           document.getElementById("datenbasis-inhalt").innerHTML = dataBasisSection(data);
           document.getElementById("ladehinweis").textContent = "";

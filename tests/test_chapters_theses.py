@@ -103,9 +103,10 @@ def test_tc_13_1_chapter_structure_and_navigation(
     html = result.html_path.read_text(encoding="utf-8")
     data = result.document
 
-    assert html.count("<details") == 6
-    assert html.count("</details>") == 6
+    assert html.count("<details") == 5
+    assert html.count("</details>") == 5
     assert config.CHAPTER_KEYS[-1] == "anhang"
+    assert "kapitel-5" not in config.CHAPTER_KEYS
     assert "kapitel-6" not in config.CHAPTER_KEYS
     for chapter_key in config.CHAPTER_KEYS:
         tag = re.search(rf'<details[^>]*\bid="{re.escape(chapter_key)}"[^>]*>', html)
@@ -138,6 +139,7 @@ def test_tc_13_1_chapter_structure_and_navigation(
         "ki-schulden",
         "datenbasis",
         "methodik",
+        "kapitel-5",
         "kapitel-6",
     ):
         assert f'id="{old_anchor}"' not in html
@@ -145,7 +147,7 @@ def test_tc_13_1_chapter_structure_and_navigation(
     assert "Falsifikationsbericht weiter unten in diesem Kapitel" not in html
 
     assert 'id="backtest-inhalt"' not in html
-    for thesis_nr, chapter_key in ((1, "kapitel-3"), (2, "kapitel-4"), (3, "kapitel-5")):
+    for thesis_nr, chapter_key in ((1, "kapitel-2"), (2, "kapitel-3"), (3, "kapitel-4")):
         container_id = f"these-{thesis_nr}-backtest"
         assert html.count(f'id="{container_id}"') == 1
         assert f'id="{container_id}"' in _section_html(html, chapter_key)
@@ -280,9 +282,10 @@ def test_tc_13_4_indicator_assignment_invariants() -> None:
         "kapitel-2",
         "kapitel-3",
         "kapitel-4",
-        "kapitel-5",
         "anhang",
     ]
+    assert "kapitel-5" not in config.CHAPTER_TITLES_DE
+    assert "kapitel-6" not in config.CHAPTER_TITLES_DE
     assert list(config.CHAPTER_TITLES_DE) == list(config.CHAPTER_KEYS)
     assert config.CHAPTER_TITLES_DE["anhang"] == "Anhang"
     spec_keys = {spec.key for spec in config.INDICATOR_SPECS}
@@ -614,8 +617,8 @@ def test_tc_13_6_thesis_3_in_document_uses_windows_and_yield_sdi_as_context(
     assert thesis3["badge_class"] == config.THESIS_VERDICT_BADGE_CLASSES[thesis3["verdict_de"]]
 
     html = result.html_path.read_text(encoding="utf-8")
-    chapter5 = _section_html(html, "kapitel-5")
-    rating_part = chapter5.split(f"<h3>{config.THESIS_RATING_TITLE_DE}</h3>", 1)[1]
+    chapter4 = _section_html(html, "kapitel-4")
+    rating_part = chapter4.split(f"<h3>{config.THESIS_RATING_TITLE_DE}</h3>", 1)[1]
     assert config.THESIS_3_CONTEXT_REFERENCE_DE in rating_part
     suffix_markup = f"<p><strong>{config.THESIS_3_HISTORICAL_SUFFIX_DE}</strong></p>"
     if thesis3["historical_suffix_de"] is not None:
@@ -628,8 +631,8 @@ def test_tc_13_6_thesis_3_in_document_uses_windows_and_yield_sdi_as_context(
     no_index_thesis3 = no_index_result.document["theses"][config.THESIS_KEY_3]
     assert no_index_thesis3["historical_suffix_de"] is None
     no_index_html = no_index_result.html_path.read_text(encoding="utf-8")
-    no_index_chapter5 = _section_html(no_index_html, "kapitel-5")
-    no_index_rating = no_index_chapter5.split(f"<h3>{config.THESIS_RATING_TITLE_DE}</h3>", 1)[1]
+    no_index_chapter4 = _section_html(no_index_html, "kapitel-4")
+    no_index_rating = no_index_chapter4.split(f"<h3>{config.THESIS_RATING_TITLE_DE}</h3>", 1)[1]
     assert suffix_markup not in no_index_rating
 
 
@@ -898,9 +901,7 @@ def test_d26_methodik_follows_patched_thesis_constants(
     chapter1 = re.search(r'<details[^>]*\bid="kapitel-1"[^>]*>.*?</details>', html, re.DOTALL)
     assert chapter1 is not None
     assert "<h3>Gepatchter-Thesen-Marker</h3>" in chapter1.group(0)
-    chapter2 = re.search(r'<details[^>]*\bid="kapitel-2"[^>]*>.*?</details>', html, re.DOTALL)
-    assert chapter2 is not None
-    assert "Gepatchter-Zuordnungs-Marker" in chapter2.group(0)
+    assert "Gepatchter-Zuordnungs-Marker" in chapter1.group(0)
     assert html.count("Gepatchte-Regel-Marker") == 1
     assert "Methodik" not in html
 
@@ -915,18 +916,28 @@ def _section_html(html: str, section_id: str) -> str:
     return block.group(0)
 
 
-# --- TC-13.10: Kapitel 2 nur Zuordnung --------------------------------------
+def _js_function(html: str, name: str) -> str:
+    start = html.index(f"function {name}(")
+    next_function = html.find("\n      function ", start + 1)
+    end = len(html) if next_function == -1 else next_function
+    return html[start:end]
 
 
-def test_tc_13_10_chapter_two_contains_only_assignment_blocks(tmp_path: Path) -> None:
+# --- TC-13.10: Kapitel 1 verschmilzt Thesen und Zuordnung -------------------
+
+
+def test_tc_13_10_chapter_one_contains_theses_and_assignment_blocks(tmp_path: Path) -> None:
     result = _render(tmp_path)
     html = result.html_path.read_text(encoding="utf-8")
-    chapter2 = _section_html(html, "kapitel-2")
+    chapter1 = _section_html(html, "kapitel-1")
 
+    assert f"<h3>{config.THESES_HEADING_DE}</h3>" in chapter1
+    assert "Zuordnung der Indikatoren zu den Thesen" not in html
     for thesis_key in config.THESIS_KEYS:
-        assert f"<h4>{config.THESIS_LABELS_DE[thesis_key]}</h4>" in chapter2
-        assert config.THESIS_STATEMENTS_DE[thesis_key] not in chapter2
-    assert f"<h4>{config.THESIS_CROSS_CUTTING_LABEL_DE}</h4>" in chapter2
+        assert f"<h4>{config.THESIS_LABELS_DE[thesis_key]}</h4>" in chapter1
+        assert chapter1.count(config.THESIS_STATEMENTS_DE[thesis_key]) == 1
+        assert config.THESIS_STATEMENTS_DE[thesis_key] in chapter1
+    assert f"<h4>{config.THESIS_CROSS_CUTTING_LABEL_DE}</h4>" in chapter1
 
     for key in (
         config.KEY_CREDIT_GAP,
@@ -941,30 +952,30 @@ def test_tc_13_10_chapter_two_contains_only_assignment_blocks(tmp_path: Path) ->
         config.KEY_YIELD_CURVE,
         config.KEY_GOV_INTEREST,
     ):
-        assert config.INDICATOR_BY_KEY[key].title_de in chapter2
+        assert config.INDICATOR_BY_KEY[key].title_de in chapter1
     margin_title = config.INDICATOR_BY_KEY[config.KEY_MARGIN_DEBT].title_de
-    assert chapter2.count(margin_title) == 2
+    assert chapter1.count(margin_title) == 2
     for _group_key, group_title in config.THESIS_OBSERVATION_GROUPS["these_1"]:
-        assert chapter2.count(group_title) == 1
+        assert chapter1.count(group_title) == 1
     for _group_key, group_title in config.THESIS_OBSERVATION_GROUPS["these_2"]:
-        assert chapter2.count(group_title) == 1
-    assert config.THESIS_CROSS_CUTTING_SDI_TITLE_DE in chapter2
-    chapter2_text = html_lib.unescape(chapter2)
-    assert "> 10 pp" in chapter2_text
-    assert "> 14 %" in chapter2_text
-    assert "≤ 0 pp (Inversion)" in chapter2_text
-    assert config.THESIS_ROLE_BASIS_DE in chapter2
-    assert config.THESIS_ROLE_OBSERVATION_DE in chapter2
-    assert config.THESIS_ROLE_CONFIRMING_DE in chapter2
+        assert chapter1.count(group_title) == 1
+    assert config.THESIS_CROSS_CUTTING_SDI_TITLE_DE in chapter1
+    chapter1_text = html_lib.unescape(chapter1)
+    assert "> 10 pp" in chapter1_text
+    assert "> 14 %" in chapter1_text
+    assert "≤ 0 pp (Inversion)" in chapter1_text
+    assert config.THESIS_ROLE_BASIS_DE in chapter1
+    assert config.THESIS_ROLE_OBSERVATION_DE in chapter1
+    assert config.THESIS_ROLE_CONFIRMING_DE in chapter1
 
-    assert "<svg" not in chapter2
-    assert "Perzentil" not in chapter2
-    assert config.BUBBLE_BOARD_TITLE_DE not in chapter2
-    assert config.ANHANG_STATUS_TITLE_DE not in chapter2
-    assert config.AI_DEBT_SECTION_TITLE_DE not in chapter2
-    assert config.AI_DEBT_GAP_DEFINITION_DE not in chapter2
-    assert "laender-inhalt" not in chapter2
-    assert "backtest-inhalt" not in chapter2
+    assert "<svg" not in chapter1
+    assert "Perzentil" not in chapter1
+    assert config.BUBBLE_BOARD_TITLE_DE not in chapter1
+    assert config.ANHANG_STATUS_TITLE_DE not in chapter1
+    assert config.AI_DEBT_SECTION_TITLE_DE not in chapter1
+    assert config.AI_DEBT_GAP_DEFINITION_DE not in chapter1
+    assert "laender-inhalt" not in chapter1
+    assert "these-1-backtest" not in chapter1
 
     assigned_count = (
         sum(
@@ -976,7 +987,7 @@ def test_tc_13_10_chapter_two_contains_only_assignment_blocks(tmp_path: Path) ->
         + len(config.THESIS_CROSS_CUTTING_INDICATORS)
         + 1
     )
-    assert chapter2.count("<li>") == assigned_count
+    assert chapter1.count("<li>") == assigned_count
 
 
 # --- TC-13.11: Kapitel 3 Backtesting pro These ------------------------------
@@ -993,9 +1004,9 @@ def test_tc_13_11_thesis_chapters_combine_backtest_then_rating(tmp_path: Path) -
     backtest_heading = f"<h3>{config.THESIS_BACKTEST_TITLE_DE}</h3>"
     rating_heading = f"<h3>{config.THESIS_RATING_TITLE_DE}</h3>"
     for chapter_key, thesis_nr in (
-        ("kapitel-3", 1),
-        ("kapitel-4", 2),
-        ("kapitel-5", 3),
+        ("kapitel-2", 1),
+        ("kapitel-3", 2),
+        ("kapitel-4", 3),
     ):
         chapter = _section_html(html, chapter_key)
         container = f'<div id="these-{thesis_nr}-backtest"></div>'
@@ -1034,9 +1045,9 @@ def test_tc_13_11_thesis_chapters_combine_backtest_then_rating(tmp_path: Path) -
     terms_start = html.index("Begriffe: Treffer")
     assert falsification_start < overall_start < terms_start
     assert "function backtestSection" in html
-    assert 'backtestSection(data, "these_1")' in html
-    assert 'backtestSection(data, "these_2")' in html
-    assert 'backtestSection(data, "these_3")' in html
+    assert 'backtestSection(data, "these_1", crisisWindows)' in html
+    assert 'backtestSection(data, "these_2", crisisWindows)' in html
+    assert 'backtestSection(data, "these_3", crisisWindows)' in html
     assert 'document.getElementById("these-1-backtest")' in html
     assert 'document.getElementById("these-2-backtest")' in html
     assert 'document.getElementById("these-3-backtest")' in html
@@ -1083,6 +1094,8 @@ def test_tc_13_12_appendix_order_containers_and_js_config(tmp_path: Path) -> Non
     assert 'id="backtest-inhalt"' not in html
     assert "Gesamt: Precision " in html
     assert html.count("Gesamt: Precision ") == 1
+    for thesis_nr, chapter_key in ((1, "kapitel-2"), (2, "kapitel-3"), (3, "kapitel-4")):
+        assert f'id="these-{thesis_nr}-backtest"' in _section_html(html, chapter_key)
 
     assert "Methodik" not in html
     assert "Gewichte und Signal-Schwellen" not in html
@@ -1131,9 +1144,9 @@ def test_tc_13_13_thesis_chapters_have_badge_evidence_rule_once(
     html = result.html_path.read_text(encoding="utf-8")
 
     for chapter_key, thesis_key in (
-        ("kapitel-3", "these_1"),
-        ("kapitel-4", "these_2"),
-        ("kapitel-5", "these_3"),
+        ("kapitel-2", "these_1"),
+        ("kapitel-3", "these_2"),
+        ("kapitel-4", "these_3"),
     ):
         chapter = _section_html(html, chapter_key)
         thesis = document["theses"][thesis_key]
@@ -1149,15 +1162,15 @@ def test_tc_13_13_thesis_chapters_have_badge_evidence_rule_once(
         assert html_lib.unescape(html).count(config.THESIS_RULES_DE[thesis_key]) == 1
         assert thesis["rule_de"] in chapter_text
 
-    for chapter_key in ("kapitel-3", "kapitel-4"):
+    for chapter_key in ("kapitel-2", "kapitel-3"):
         chapter = _section_html(html, chapter_key)
         assert chapter.count("<h3>Belegzeilen</h3>") == 1
 
-    chapter5 = _section_html(html, "kapitel-5")
+    chapter4 = _section_html(html, "kapitel-4")
     thesis3 = document["theses"]["these_3"]
-    rating_part = chapter5.split(f"<h3>{config.THESIS_RATING_TITLE_DE}</h3>", 1)[1]
+    rating_part = chapter4.split(f"<h3>{config.THESIS_RATING_TITLE_DE}</h3>", 1)[1]
     assert "<h3>Belegzeilen</h3>" not in rating_part
-    assert "<table" not in rating_part
+    assert "Belegzeilen" not in rating_part
     assert "crisisTable" not in rating_part
     assert f"{thesis3['qualified_count']}/{thesis3['priced_count']}" in rating_part
     assert config.THESIS_3_BASIS_DE in html_lib.unescape(rating_part)
@@ -1177,7 +1190,10 @@ def test_tc_13_13_thesis_chapters_have_badge_evidence_rule_once(
         assert name in rating_part
     for name in thesis3["without_price_data"]:
         assert name in rating_part
-    assert "Belegzeilen" not in rating_part
+    assert config.INDICATOR_BY_KEY[config.KEY_YIELD_CURVE].title_de in rating_part
+    assert config.THESIS_CROSS_CUTTING_SDI_TITLE_DE in rating_part
+    assert rating_part.count("<table") == 1
+    assert "Krise</th>" not in rating_part
 
 
 # --- TC-13.14: Datenvertrag-Dedupe ------------------------------------------
@@ -1250,4 +1266,107 @@ def test_tc_13_14_js_crash_window_bands_use_backtest_crises(tmp_path: Path) -> N
     assert "crisis.qualifies && crisis.start && crisis.end" in html
     assert "country.crash_windows" not in html
     assert "sdiChart(country, domain, windows)" in html
-    assert "indicatorRow(indicator, windows, domain)" in html
+    assert "function indicatorRow(indicator)" in html
+
+
+# --- TC-13.15: Backtest-Tabellen Variante A mit Sparklines ------------------
+
+
+def test_tc_13_15_backtest_tables_use_variant_a_and_sparklines(tmp_path: Path) -> None:
+    result = _render(tmp_path)
+    document = result.document
+    html = result.html_path.read_text(encoding="utf-8")
+
+    for marker in (
+        "TABLE_HEADER_ROLE",
+        "TABLE_HEADER_PRECISION_RECALL",
+        "TABLE_HEADER_EPISODES",
+        "TABLE_HEADER_SPARKLINE",
+        config.BACKTEST_TABLE_HEADER_ROLE_DE,
+        config.BACKTEST_TABLE_HEADER_PRECISION_RECALL_DE,
+        config.BACKTEST_TABLE_HEADER_EPISODES_DE,
+        config.BACKTEST_TABLE_HEADER_SPARKLINE_DE,
+        config.BACKTEST_SDI_REFERENCE_DE,
+    ):
+        assert marker in html
+    assert 'class="backtest-table"' in html
+    assert '"P " + percent(row.precision) + " · R " + percent(row.recall)' in html
+    assert '" · Fehlalarme "' in html
+    assert '" · Auslassungen "' in html
+    assert '" · prüfbare Krisen "' in html
+    assert "sparkline(indicator, windows, domain)" in html
+    assert "indicatorsByKey[row.key]" in html
+    assert "+ axisSvg(domain)" in html
+    assert html.count("+ axisSvg(domain)") == 1
+
+    first_fill = html.index('document.getElementById("these-1-backtest").innerHTML')
+    second_fill = html.index('document.getElementById("these-2-backtest").innerHTML')
+    third_fill = html.index('document.getElementById("these-3-backtest").innerHTML')
+    bind_call = html.index("bindSparkTips();")
+    assert first_fill < second_fill < third_fill < bind_call
+
+    row_fn = _js_function(html, "indicatorRow")
+    assert "sparkline(" not in row_fn
+    assert "spark-cell" not in row_fn
+    country_fn = _js_function(html, "countrySection")
+    assert "sparkline(" not in country_fn
+    assert "axisSvg(" not in country_fn
+    assert "Signalverlauf" not in country_fn
+
+    thesis_fn = _js_function(html, "thesisRatingGroup")
+    assert 'var SDI_KEY = "sdi";' in html
+    assert "row.key === SDI_KEY" in thesis_fn
+    assert "row.key !== SDI_KEY" in thesis_fn
+    assert "SDI_REFERENCE" in thesis_fn
+    assert 'row.kind === "beobachtung"' in thesis_fn
+    assert "esc(row.marker_de || NO_SIGNAL_ROW)" in thesis_fn
+    assert "sparkline(indicator, windows, domain)" in thesis_fn
+    reference_start = thesis_fn.index("referenceRows.forEach")
+    reference_end = thesis_fn.index('html += "</tbody>', reference_start)
+    reference_block = thesis_fn[reference_start:reference_end]
+    assert '<tr><td colspan="4" class="muted">' in reference_block
+    assert "sparkCell" not in reference_block
+    assert "sparkline(" not in reference_block
+    assert "spark-cell" not in reference_block
+
+    ratings = document["backtest"]["countries"][0]["indicator_ratings"]
+    primary = [row for row in ratings if row["theses"] and row["theses"][0] in config.THESIS_KEYS]
+    primary_keys = [row["key"] for row in primary]
+    assert len(primary_keys) == len(set(primary_keys))
+    assert next(row for row in primary if row["key"] == config.KEY_MARGIN_DEBT)["theses"][0] == (
+        "these_1"
+    )
+    assert all(row["key"] != config.KEY_GOV_INTEREST for row in primary)
+    assert next(row for row in ratings if row["key"] == "sdi")["theses"] == ["these_3"]
+    view_keys = {view["key"] for view in document["countries"][0]["indicators"]}
+    for row in primary:
+        if row["key"] != "sdi":
+            assert row["key"] in view_keys
+
+
+# --- TC-13.16: Anhang ohne Sparklines, These-3-Kontext-Minitabelle ----------
+
+
+def test_tc_13_16_appendix_has_no_sparklines_and_thesis3_context_mini_table(
+    tmp_path: Path,
+) -> None:
+    result = _render(tmp_path)
+    document = result.document
+    html = result.html_path.read_text(encoding="utf-8")
+
+    assert (
+        '<table class="indicator-table"><thead><tr><th>Indikator</th><th>Wert</th>'
+        "<th>Datenstand</th><th>Quelle</th><th>Signal</th></tr></thead>"
+    ) in html
+    country_fn = _js_function(html, "countrySection")
+    assert "spark-cell" not in country_fn
+    assert "axisSvg(" not in country_fn
+    assert "Signalverlauf" not in country_fn
+
+    assert "context" not in document["theses"]["these_3"]
+    chapter4 = _section_html(html, "kapitel-4")
+    rating_part = chapter4.split(f"<h3>{config.THESIS_RATING_TITLE_DE}</h3>", 1)[1]
+    assert config.INDICATOR_BY_KEY[config.KEY_YIELD_CURVE].title_de in rating_part
+    assert config.THESIS_CROSS_CUTTING_SDI_TITLE_DE in rating_part
+    assert rating_part.count("<table") == 1
+    assert rating_part.count("<tr") == 3

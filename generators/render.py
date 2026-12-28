@@ -1302,6 +1302,43 @@ def _ki_context_row(group_key: str, title_de: str, ki: Mapping[str, Any]) -> dic
     }
 
 
+def _sdi_context_row(sdi: Mapping[str, Any]) -> dict[str, Any]:
+    score = sdi.get("score")
+    if score is None:
+        value = config.BUBBLE_BOARD_NO_DATA_DE
+        status = config.BUBBLE_BOARD_NO_DATA_DE
+    else:
+        value = f"{_de_number(float(score), 2)} ({sdi.get('stage')})"
+        status = str(sdi.get("stage"))
+    return {
+        "key": config.THESIS_CROSS_CUTTING_SDI_KEY,
+        "title_de": config.THESIS_CROSS_CUTTING_SDI_TITLE_DE,
+        "role_de": config.THESIS_ROLE_CROSS_CUTTING_DE,
+        "available": score is not None,
+        "signal": False,
+        "signal_de": status,
+        "value_display_de": value,
+        "threshold_distance_de": config.THESIS_CROSS_CUTTING_SDI_NOTE_DE,
+        "note_de": None,
+    }
+
+
+def _thesis3_context_rows(document: Mapping[str, Any]) -> tuple[dict[str, Any], ...]:
+    """Render-View der These-3-Kontext-Mini-Tabelle (Zinskurve + SDI, D-37)."""
+
+    countries = document.get("countries") or []
+    if not countries:
+        return ()
+    country = countries[0]
+    views = {view["key"]: view for view in country["indicators"]}
+    rows: list[dict[str, Any]] = []
+    yield_view = views.get(config.KEY_YIELD_CURVE)
+    if yield_view is not None:
+        rows.append(_thesis_row(yield_view, config.THESIS_ROLE_CONFIRMING_DE))
+    rows.append(_sdi_context_row(country["sdi"]))
+    return tuple(rows)
+
+
 def _theses_document(
     assessments: Sequence[theses.ThesisAssessment],
     country: str,
@@ -1519,6 +1556,7 @@ def _render_html(document: Mapping[str, Any]) -> str:
         bubble_board=document.get("bubble_board"),
         theses=document.get("theses"),
         thesis_assignments=assignments,
+        thesis3_context=_thesis3_context_rows(document),
         board_text=config,
     )
 

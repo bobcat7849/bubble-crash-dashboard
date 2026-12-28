@@ -175,9 +175,9 @@ def test_tc_9_1_bank_index_row_has_value_source_weight_and_dash_threshold(
     assert indicator["signal"] is False
 
     html = (site_dir / "dashboard.html").read_text(encoding="utf-8")
-    chapter2 = re.search(r'<details[^>]*\bid="kapitel-2"[^>]*>.*?</details>', html, flags=re.DOTALL)
-    assert chapter2 is not None
-    rows = re.findall(r"<li>.*?</li>", chapter2.group(0), flags=re.DOTALL)
+    chapter1 = re.search(r'<details[^>]*\bid="kapitel-1"[^>]*>.*?</details>', html, flags=re.DOTALL)
+    assert chapter1 is not None
+    rows = re.findall(r"<li>.*?</li>", chapter1.group(0), flags=re.DOTALL)
     bank_row = next(row for row in rows if "Bankindex (^BKX)" in row)
     assert config.THESIS_ROLE_OBSERVATION_DE in bank_row
     assert "—" in bank_row
