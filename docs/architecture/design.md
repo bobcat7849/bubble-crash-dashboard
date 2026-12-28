@@ -1461,3 +1461,8 @@ unverändert. 5. Tests nach D-32/D-35/D-36/D-37. Unberührt:
   die Konstante `FALSIFICATION_TITLE_DE`; „Datenbasis und Lücken" bleibt. `backtest.falsification`
   entfällt im Render-JSON, die Engine-Auswertung bleibt für FR-015 unverändert (Schema 4).
   FR-016 ist aus den Anforderungen gestrichen.
+
+- **D-48 Datenbasis-und-Lücken-Block entfernt (Nutzerentscheidung 2026-12-28):** In
+  Kapitel 4 entfallen `datenbasis-inhalt`, die JS-Funktion `dataBasisSection` und die
+  Konstante `DATA_BASIS_TITLE_DE`; `gaps`, `mode` und `fetched_at` bleiben im JSON
+  (FR-004/NFR-004), Schema 4 bleibt.

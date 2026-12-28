@@ -239,11 +239,12 @@ def test_tc_3_4_german_strings_and_limitations_are_visible(
         "Gefahrenstatus",
         "Fehlalarme",
         "Auslassungen",
-        "eingeschränkte Datenbasis",
     ):
         assert text in html
     data = json.loads((site_dir / "data" / "dashboard_data.json").read_text(encoding="utf-8"))
     assert "falsification" not in data["backtest"]
+    assert "Datenbasis und Lücken" not in html
+    assert "Keine Lücken ausgewiesen" not in html
     assert "Gefahrenstatus USA" not in html
     assert "Gefahrenstatus je Land" not in html
     assert "function falsificationSection" not in html

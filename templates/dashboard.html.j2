@@ -313,9 +313,6 @@
         {% endif %}
       </div>
       {% endfor %}
-      {% elif thesis_key == "these_3" %}
-      <h3>{{ board_text.DATA_BASIS_TITLE_DE }}</h3>
-      <div id="datenbasis-inhalt"></div>
       {% endif %}
     </details>
     {% endfor %}
@@ -649,23 +646,6 @@
         });
       }
 
-      function dataBasisSection(data) {
-        var html = "<p>Datenmodus: <strong>" + esc(data.mode) + "</strong> · Abrufzeitpunkt: " +
-          esc(data.fetched_at || "–") + "</p>";
-        if (!data.gaps.length) {
-          html += "<p>Keine Lücken ausgewiesen.</p>";
-        } else {
-          html += "<table><thead><tr><th>Serie</th><th>Zeitraum</th><th>Grund</th></tr></thead><tbody>";
-          data.gaps.forEach(function (gap) {
-            html += "<tr><td>" + esc(gap.series) + "</td><td>" + esc(gap.period_start) + " bis " +
-              esc(gap.period_end) + "</td><td>" + esc(gap.reason) + "</td></tr>";
-          });
-          html += "</tbody></table>";
-        }
-        html += '<p class="muted">Eine unvollständige Datenbasis bleibt als „eingeschränkte Datenbasis" sichtbar; sie kann nie still grün aussehen.</p>';
-        return html;
-      }
-
       fetch(DATA_URL, { cache: "no-store" })
         .then(function (response) {
           if (!response.ok) {
@@ -681,7 +661,6 @@
           document.getElementById("these-2-backtest").innerHTML = backtestSection(data, "these_2", crisisWindows);
           document.getElementById("these-3-backtest").innerHTML = backtestSection(data, "these_3", crisisWindows);
           bindSparkTips();
-          document.getElementById("datenbasis-inhalt").innerHTML = dataBasisSection(data);
           document.getElementById("ladehinweis").textContent = "";
         })
         .catch(function (error) {

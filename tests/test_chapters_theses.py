@@ -154,8 +154,9 @@ def test_tc_13_1_chapter_structure_and_navigation(
         assert html.count(f'id="{container_id}"') == 1
         assert f'id="{container_id}"' in _section_html(html, chapter_key)
     assert 'id="laender-inhalt"' not in html
-    assert 'id="datenbasis-inhalt"' in _section_html(html, "kapitel-4")
+    assert 'id="datenbasis-inhalt"' not in html
     assert 'id="falsifikation-inhalt"' not in html
+    assert "Datenbasis und Lücken" not in html
 
     assert "Kapitel" not in html
     assert "Lesehilfe" not in html
@@ -994,10 +995,7 @@ def test_tc_13_11_thesis_chapters_combine_backtest_then_rating(tmp_path: Path) -
         )
         assert 'id="backtest-inhalt"' not in chapter
         assert "Falsifikationsbericht" not in chapter
-        if chapter_key == "kapitel-4":
-            assert config.DATA_BASIS_TITLE_DE in chapter
-        else:
-            assert config.DATA_BASIS_TITLE_DE not in chapter
+        assert "Datenbasis und Lücken" not in chapter
         assert "Fehlalarme" not in chapter
         assert "Limitationen" not in chapter
         assert "Gesamt: Precision " not in chapter
@@ -1085,8 +1083,8 @@ def test_tc_13_12_appendix_content_lives_in_thesis_chapters_and_js_config(
         " ".join(text.split()) for text in re.findall(r"<h3>(.*?)</h3>", chapter4, re.DOTALL)
     ]
     assert "Falsifikationsbericht" not in headings4
-    assert config.DATA_BASIS_TITLE_DE in headings4
-    assert 'id="datenbasis-inhalt"' in chapter4
+    assert "Datenbasis und Lücken" not in headings4
+    assert 'id="datenbasis-inhalt"' not in html
     assert 'id="falsifikation-inhalt"' not in html
 
     assert 'id="backtest-inhalt"' not in html
@@ -1126,8 +1124,9 @@ def test_tc_13_12_data_basis_gaps_are_carried_parametrically(
     document = json.loads((site_dir / "data" / "dashboard_data.json").read_text(encoding="utf-8"))
     html = (site_dir / "dashboard.html").read_text(encoding="utf-8")
     assert len(document["gaps"]) == gap_count
-    assert "data.gaps" in html
-    assert "data.gaps.forEach" in html
+    assert "function dataBasisSection" not in html
+    assert "data.gaps" not in html
+    assert "Keine Lücken ausgewiesen" not in html
 
 
 # --- TC-13.13: These-Kapitel Bewertung genau einmal -------------------------
@@ -1164,13 +1163,10 @@ def test_tc_13_13_thesis_chapters_have_badge_indicators_rule_once(
         assert "Belegzeilen" not in chapter
         assert "Kontext (Beobachtung, kein Urteil)" not in chapter
         rating_part = chapter.split(f"<h3>{config.THESIS_RATING_TITLE_DE}</h3>", 1)[1]
-        if chapter_key == "kapitel-2":
+        if chapter_key in ("kapitel-2", "kapitel-4"):
             rating_part = rating_part.split("</table>", 1)[0] + "</table>"
         else:
-            next_heading = {
-                "kapitel-3": document["ki_schulden"]["spreads"]["title_de"],
-                "kapitel-4": config.DATA_BASIS_TITLE_DE,
-            }[chapter_key]
+            next_heading = document["ki_schulden"]["spreads"]["title_de"]
             rating_part = rating_part.split(f"<h3>{next_heading}</h3>", 1)[0]
         assert rating_part.count("<table") == 1
         assert rating_part.count("<tr") == len(thesis["evidence"]) + 1
@@ -1431,7 +1427,6 @@ def test_tc_13_16_no_gefahrenstatus_block_and_thesis3_context_mini_table(
     assert "context" not in document["theses"]["these_3"]
     chapter4 = _section_html(html, "kapitel-4")
     rating_part = chapter4.split(f"<h3>{config.THESIS_RATING_TITLE_DE}</h3>", 1)[1]
-    rating_part = rating_part.split(f"<h3>{config.DATA_BASIS_TITLE_DE}</h3>", 1)[0]
     assert config.INDICATOR_BY_KEY[config.KEY_YIELD_CURVE].title_de in rating_part
     assert config.THESIS_CROSS_CUTTING_SDI_TITLE_DE in rating_part
     assert config.INDICATOR_BY_KEY[config.KEY_GOV_INTEREST].title_de in rating_part
