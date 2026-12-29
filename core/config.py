@@ -949,38 +949,25 @@ THESIS_3_NOT_QUALIFYING_LABEL_DE = "Nicht qualifiziert"
 THESIS_3_WITHOUT_PRICE_LABEL_DE = "Ohne Kursdaten"
 
 THESIS_THRESHOLDED_INDICATORS: dict[str, tuple[str, ...]] = {
-    "these_1": (
-        KEY_CREDIT_GAP,
-        KEY_HOUSEHOLD_DEBT,
-        KEY_CORPORATE_DEBT,
-        KEY_MARGIN_DEBT,
-    ),
+    "these_1": (KEY_MARGIN_DEBT,),
     "these_2": (
-        KEY_DEBT_SERVICE,
         KEY_MARGIN_DEBT,
         KEY_BANK_FAILURES,
-    ),
-    "these_3": (),
-}
-THESIS_OBSERVATION_INDICATORS: dict[str, tuple[str, ...]] = {
-    "these_1": (),
-    "these_2": (
         KEY_BANK_INDEX,
-        KEY_CREDIT_CARD_DELINQUENCY,
         KEY_BUSINESS_DELINQUENCY,
         KEY_BAA_SPREAD,
     ),
     "these_3": (KEY_YIELD_CURVE,),
 }
-THESIS_CROSS_CUTTING_INDICATORS: tuple[str, ...] = (KEY_GOV_INTEREST,)
+THESIS_OBSERVATION_INDICATORS: dict[str, tuple[str, ...]] = {
+    "these_1": (),
+    "these_2": (),
+    "these_3": (),
+}
+THESIS_CROSS_CUTTING_INDICATORS: tuple[str, ...] = ()
 THESIS_OBSERVATION_GROUPS: dict[str, tuple[tuple[str, str], ...]] = {
-    "these_1": (
-        (AI_DEBT_GAP_KEY, AI_DEBT_GAP_TITLE_DE),
-        (AI_DEBT_NET_DEBT_KEY, AI_DEBT_NET_DEBT_TITLE_DE),
-        (AI_DEBT_EMISSIONS_KEY, AI_DEBT_EMISSIONS_TITLE_DE),
-        ("deals", AI_DEBT_DEALS_TITLE_DE),
-    ),
-    "these_2": (("oas_spreads", AI_DEBT_SPREADS_TITLE_DE),),
+    "these_1": (),
+    "these_2": (),
     "these_3": (),
 }
 THESIS_CROSS_CUTTING_SDI_KEY = "sdi"
@@ -1009,8 +996,6 @@ def thesis_indicator_keys(thesis_key: str) -> tuple[str, ...]:
     for key in THESIS_CROSS_CUTTING_INDICATORS:
         if key not in keys:
             keys.append(key)
-    if THESIS_CROSS_CUTTING_SDI_KEY not in keys:
-        keys.append(THESIS_CROSS_CUTTING_SDI_KEY)
     return tuple(keys)
 
 
@@ -1035,33 +1020,17 @@ THESIS_ROLE_CONFIRMING_DE = "Schwellen-Indikator"
 THESIS_ROLE_KI_OBSERVATION_DE = "Schwellen-Indikator"
 THESIS_ROLE_CROSS_CUTTING_DE = "Thesenübergreifend"
 
+_THESIS_RULE_DE = (
+    "Urteilsbasis sind alle der These zugeordneten Indikatoren. "
+    "Gestärkt, wenn alle verfügbar sind und alle signalisieren; widerlegt, wenn alle "
+    "verfügbar sind und keines signalisiert; abgeschwächt bei Mischung oder unvollständiger "
+    "Basis mit mindestens einem verfügbaren Indikator; nicht beurteilbar, wenn kein Indikator "
+    "verfügbar ist. Das Urteil gilt zum heutigen Datenstand."
+)
 THESIS_RULES_DE: dict[str, str] = {
-    "these_1": (
-        "Urteilsbasis sind alle Indikatoren der These: Credit-to-GDP-Gap, "
-        "Haushaltsschuldenquote, Unternehmensschuldenquote, Margin Debt, "
-        "Finanzierungslücke, Nettoverschuldung, Anleiheemissionen, Kuratierte KI-Dealliste, "
-        "Staatszinslast und SDI. Gestärkt, wenn alle verfügbar sind und alle signalisieren; "
-        "widerlegt, wenn alle verfügbar sind und keines signalisiert; abgeschwächt bei "
-        "Mischung oder unvollständiger Basis mit mindestens einem verfügbaren Indikator; "
-        "nicht beurteilbar, wenn kein Indikator verfügbar ist. Das Urteil gilt zum heutigen "
-        "Datenstand."
-    ),
-    "these_2": (
-        "Urteilsbasis sind alle Indikatoren der These: Debt-Service-Ratio, Margin Debt, "
-        "Bankausfälle, Bankenindex, Kreditkarten- und Unternehmenskredit-Delinquenzrate, "
-        "Baa-Spread, Kreditspreads (ICE BofA OAS), Staatszinslast und SDI. Gestärkt, wenn "
-        "alle verfügbar sind und alle signalisieren; widerlegt, wenn alle verfügbar sind "
-        "und keines signalisiert; abgeschwächt bei Mischung oder unvollständiger Basis mit "
-        "mindestens einem verfügbaren Indikator; nicht beurteilbar, wenn kein Indikator "
-        "verfügbar ist. Das Urteil gilt zum heutigen Datenstand."
-    ),
-    "these_3": (
-        "Urteilsbasis sind alle Indikatoren der These: Yield Curve, Staatszinslast und SDI. "
-        "Gestärkt, wenn alle verfügbar sind und alle signalisieren; widerlegt, wenn alle "
-        "verfügbar sind und keines signalisiert; abgeschwächt bei Mischung oder "
-        "unvollständiger Basis mit mindestens einem verfügbaren Indikator; nicht beurteilbar, "
-        "wenn kein Indikator verfügbar ist. Das Urteil gilt zum heutigen Datenstand."
-    ),
+    "these_1": _THESIS_RULE_DE,
+    "these_2": _THESIS_RULE_DE,
+    "these_3": _THESIS_RULE_DE,
 }
 THESIS_NOTES_DE: dict[str, str] = {
     "these_1": (

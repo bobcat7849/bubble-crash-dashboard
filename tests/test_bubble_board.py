@@ -277,7 +277,7 @@ def test_tc_12_2_new_observations_do_not_change_sdi_or_weighted_readings(
 # --- TC-12.3: Kreditstress-Reihen und Backtest-Ausschluss -------------------
 
 
-def test_tc_12_3_credit_stress_observations_are_read_and_signal_rows(
+def test_tc_12_3_credit_stress_observations_are_read_and_only_valid_indicators_signal_rows(
     tmp_path: Path,
 ) -> None:
     credit_card = config.SERIES_BY_ID["DRCCLACBS"]
@@ -304,12 +304,15 @@ def test_tc_12_3_credit_stress_observations_are_read_and_signal_rows(
         row["key"] for row in country_backtest["indicator_ratings"] if row["kind"] == "signalreihe"
     ]
     for key in (
-        config.KEY_CREDIT_CARD_DELINQUENCY,
         config.KEY_BUSINESS_DELINQUENCY,
         config.KEY_BAA_SPREAD,
-        config.KEY_GOV_INTEREST,
     ):
         assert key in signal_keys
+    for key in (
+        config.KEY_CREDIT_CARD_DELINQUENCY,
+        config.KEY_GOV_INTEREST,
+    ):
+        assert key not in signal_keys
     views = {view["key"]: view for view in document["countries"][0]["indicators"]}
     for key in (
         config.KEY_CREDIT_CARD_DELINQUENCY,

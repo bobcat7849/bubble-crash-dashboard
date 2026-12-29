@@ -183,13 +183,6 @@ def _thesis_assignment_context() -> dict[str, Any]:
                 "note_de": _threshold_display(spec),
             }
         )
-    cross_cutting.append(
-        {
-            "title_de": config.THESIS_CROSS_CUTTING_SDI_TITLE_DE,
-            "role_de": config.THESIS_ROLE_CROSS_CUTTING_DE,
-            "note_de": config.THESIS_CROSS_CUTTING_SDI_NOTE_DE,
-        }
-    )
     return {"theses": blocks, "cross_cutting": cross_cutting}
 
 
@@ -507,14 +500,16 @@ def _prices(cache_dir: Path, as_of: date) -> dict[str, tuple[cache.Observation, 
 def _signals_for(
     country: str, history: indicators.CountryHistory
 ) -> tuple[backtest.SignalHistory, ...]:
-    """Die Signal-Historien eines Landes aus dem monatlichen Indikator-Raster."""
+    """Die Signal-Historien der zugeordneten Indikatoren eines Landes (D-49)."""
 
+    assigned = {
+        key
+        for thesis_key in config.THESIS_KEYS
+        for key in config.thesis_indicator_keys(thesis_key)
+    }
     signals: list[backtest.SignalHistory] = []
     for spec in config.INDICATOR_SPECS:
-        if not spec.has_signal_threshold:
-            # D-17/D-18: Beobachtung ohne dokumentierte Schwelle (Bankindex,
-            # Kreditstress, Staatszinslast) ergibt KEINE (leere) Signalreihe;
-            # bank_failures behält seine Zeile (D-10-Kennzahlschwelle).
+        if spec.key not in assigned or not spec.has_signal_threshold:
             continue
         available_months: list[date] = []
         signal_months: list[date] = []
@@ -733,8 +728,13 @@ def _rating_signal_row(
 
 
 def _indicator_ratings(country: str, report: backtest.BacktestReport) -> list[dict[str, Any]]:
-    """Genau eine Bewertungszeile je INDICATOR_SPECS-Key plus SDI-Composite (D-24/D-29)."""
+    """Eine Bewertungszeile je zugeordnetem Indikator (D-24/D-29/D-49)."""
 
+    assigned = {
+        key
+        for thesis_key in config.THESIS_KEYS
+        for key in config.thesis_indicator_keys(thesis_key)
+    }
     prefix = f"{country}."
     signal_by_key = {
         row.key[len(prefix) :] if row.key.startswith(prefix) else row.key: _metrics_view(row)
@@ -742,6 +742,8 @@ def _indicator_ratings(country: str, report: backtest.BacktestReport) -> list[di
     }
     ratings: list[dict[str, Any]] = []
     for spec in config.INDICATOR_SPECS:
+        if spec.key not in assigned:
+            continue
         if spec.has_signal_threshold:
             ratings.append(
                 _rating_signal_row(
@@ -762,17 +764,20 @@ def _indicator_ratings(country: str, report: backtest.BacktestReport) -> list[di
                     **_rating_thesis_fields(spec.key, spec.title_de),
                 }
             )
-    composite_metrics = _metrics_view(report.composite) if report.composite is not None else None
-    composite_row = _rating_signal_row(
-        backtest.COMPOSITE_KEY,
-        backtest.COMPOSITE_TITLE_DE,
-        backtest.COMPOSITE_FAMILY,
-        composite_metrics,
-    )
-    composite_row["theses"] = [config.THESIS_KEY_3]
-    composite_row["thesis_labels_de"] = [config.THESIS_LABELS_DE[config.THESIS_KEY_3]]
-    composite_row.pop("cross_reference_de", None)
-    ratings.append(composite_row)
+    if config.THESIS_CROSS_CUTTING_SDI_KEY in assigned:
+        composite_metrics = (
+            _metrics_view(report.composite) if report.composite is not None else None
+        )
+        composite_row = _rating_signal_row(
+            backtest.COMPOSITE_KEY,
+            backtest.COMPOSITE_TITLE_DE,
+            backtest.COMPOSITE_FAMILY,
+            composite_metrics,
+        )
+        composite_row["theses"] = [config.THESIS_KEY_3]
+        composite_row["thesis_labels_de"] = [config.THESIS_LABELS_DE[config.THESIS_KEY_3]]
+        composite_row.pop("cross_reference_de", None)
+        ratings.append(composite_row)
     return ratings
 
 

@@ -169,7 +169,7 @@ def test_tc_3_1_render_from_fixture_cache_is_complete_and_offline(
         assert "signals" not in country_backtest
     assert "theses" in data
     assert "Schuldendruck-Index" in html
-    assert "Gefahrenstatus" in html
+    assert "SDI" in html
 
 
 # --- TC-3.2: Keine Methodik-Sektion; Zuordnung folgt dem Code ---------------
@@ -179,15 +179,15 @@ def test_tc_3_2_chapter_two_assignment_follows_patched_config(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     cache_dir = _seed_full_cache(tmp_path)
-    monkeypatch.setattr(config, "GAP_SIGNAL_THRESHOLD_PP", 12.0)
-    monkeypatch.setattr(config, "DSR_SIGNAL_THRESHOLD_PERCENT", 15.0)
+    monkeypatch.setattr(config, "MARGIN_SIGNAL_THRESHOLD_PERCENT", 2.5)
+    monkeypatch.setattr(config, "BAA_SPREAD_THRESHOLD_PP", 2.5)
 
     site_dir = tmp_path / "site"
     render.render_dashboard(cache_dir, AS_OF, site_dir, mode="keyless")
     html = (site_dir / "dashboard.html").read_text(encoding="utf-8")
 
-    assert "12 pp" in html
-    assert "15 %" in html
+    assert "2,5 %" in html
+    assert "2,5 pp" in html
     assert "Methodik" not in html
     assert "Gewichte und Signal-Schwellen" not in html
 
@@ -236,7 +236,7 @@ def test_tc_3_4_german_strings_and_limitations_are_visible(
 
     for text in (
         "Schuldendruck-Index",
-        "Gefahrenstatus",
+        "SDI",
         "Fehlalarme",
         "Auslassungen",
     ):
