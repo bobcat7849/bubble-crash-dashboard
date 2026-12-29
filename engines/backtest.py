@@ -368,7 +368,7 @@ class NonCheckable:
 
 @dataclass(frozen=True)
 class FalseAlarm:
-    """Ein Fehlalarm mit Indikator und Zeitraum (FR-016)."""
+    """Ein Fehlalarm mit Indikator und Zeitraum (FR-015)."""
 
     indicator_key: str
     indicator_title_de: str
@@ -377,7 +377,7 @@ class FalseAlarm:
 
 @dataclass(frozen=True)
 class Omission:
-    """Eine Auslassung: prüfbare Krise ohne vorausgehendes Signal (FR-016)."""
+    """Eine Auslassung: prüfbare Krise ohne vorausgehendes Signal (FR-015)."""
 
     indicator_key: str
     indicator_title_de: str
@@ -386,7 +386,7 @@ class Omission:
 
 @dataclass(frozen=True)
 class BacktestReport:
-    """Der vollständige Backtest-Bericht (FR-013–FR-016)."""
+    """Der vollständige Backtest-Bericht (FR-013–FR-015)."""
 
     as_of: date
     windows: tuple[CrashWindow, ...]

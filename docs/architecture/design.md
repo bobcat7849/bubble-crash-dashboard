@@ -45,7 +45,7 @@ Design-Zeit delegiert (FR-013, FR-012, FR-014) — dafür gilt: keine Anforderun
 
 Die Schuldenumverteilungs-These soll empirisch geprüft und zum Frühwarnsystem werden: Indikatoren aus
 Schulden-, Kredit- und Zinsdaten werden gegen die Referenzkrisen seit 1970 backgetestet (ehrliche
-Falsifikation, FR-016), und ein monatlich aktualisierter Gefahrenstatus je Land wird als statisches
+Falsifikation), und ein monatlich aktualisierter Gefahrenstatus je Land wird als statisches
 Dashboard auf GitHub Pages veröffentlicht — ohne Server, ohne Kosten, ohne Blackbox (C-001, C-008).
 
 ## 2. Lösungsübersicht und Datenfluss
@@ -169,7 +169,7 @@ Kunde ich nie: der Cache wird nie committet; veröffentlicht werden nur `dashboa
   Beobachtungs-Indikator und als „Umverteilung im Gang"-Kennzeichen (> 10/Jahr), gehen aber NICHT in
   den SDI ein. Trade-off: der these-nächste Indikator hebt den Gefahrenstatus nie — bewusst, denn er
   kann per Definition nicht vorauseilen.
-- **D-11 Backtest-Mechanik (FR-014–FR-016):** monatliches Raster je Land, Release-Lag-Gating je
+- **D-11 Backtest-Mechanik (FR-014–FR-015):** monatliches Raster je Land, Release-Lag-Gating je
   Serie (config-Konstanten, Schwester-D-11-Muster); Signal-Episoden kollabieren aufeinanderfolgende
   Signalmonate; Signal-Window = 12 Monate vor Window-Beginn; Treffer = Episode beginnt im
   Signal-Window; Lead Time = Monate zwischen Episoden-Beginn und Window-Beginn; Fehlalarm = Episode,
@@ -311,7 +311,7 @@ Kunde ich nie: der Cache wird nie committet; veröffentlicht werden nur `dashboa
 - **D-19 Dashboard-Sektionen einklappbar (FR-018):** Alle Top-Level-Sektionen sind native
   `<details>`-Elemente; bei Load offen nur Kreditblasen-Board und Gefahrenstatus USA,
   Backtest, Falsifikationsbericht, Datenbasis und Lücken, KI-Schulden und Methodik
-  eingeklappt (FR-016: der ungeschönte Falsifikations-Gesamtsatz bleibt als
+  eingeklappt (der ungeschönte Falsifikations-Gesamtsatz bleibt als
   Summary-Zeile ohne Klick sichtbar). Jede Summary-Zeile trägt eine informative,
   datengetriebene Zusammenfassung aus demselben Render-Dokument (deterministisch,
   D-15); die Sektions-ids wandern auf das `<details>`-Element (Anker, kein
@@ -375,7 +375,7 @@ kein Design-Pin. Einzige Ausnahme bleibt die dokumentierte D-10-Kennzahl der Ban
 Ohne dokumentierte Schwelle fließt ein Beobachtungs-Indikator auch nicht als (leere)
 Signalreihe in den Backtest — Schein-Auslassungen wären unehrlich (D-17).
 
-## 6. Backtest-Design (FR-013–FR-016; OQ-002-Antwort)
+## 6. Backtest-Design (FR-013–FR-015; OQ-002-Antwort)
 
 (Ergänzt 2026-12-27: Anzeige der Bewertung je Indikator inkl. Beobachtungs-Kennzeichnung nach
 D-24, in Kapitel 3 je These fortgeschrieben durch D-29, § 13 — die Engine-Mechanik bleibt
@@ -389,7 +389,7 @@ unverändert.)
    zu einer Episode.
 4. **Treffer/Lead Time (FR-014):** je (Krise, Indikator) — Episode im Signal-Window? Lead Time =
    Window-Beginn minus Episoden-Beginn (Monate).
-5. **Fehlalarm (FR-016):** Episode ohne Window-Beginn binnen 12 Monaten — einzeln gelistet mit
+5. **Fehlalarm (FR-015):** Episode ohne Window-Beginn binnen 12 Monaten — einzeln gelistet mit
    Zeitraum, je Indikator und gesamt.
 6. **Precision/Recall (FR-015):** Precision = Treffer-Episoden / alle Episoden; Recall = Krisen mit
    ≥ 1 Signal / prüfbare Krisen; je Indikator und für den SDI (Composite-Signal D-11); „nicht
@@ -521,7 +521,7 @@ Dashboard-Sektion umgesetzt (Body-Dateien zur Issue-Anlage; [#8.3] blockiert von
 | 1 | **Repo-Setup & Secrets-Wizard** | Öffentliches Repo `bobcat7849/bubble-crash-dashboard` mit Skelett (`core/`, `engines/`, `generators/`, `scripts/`, `tests/`, pyproject, CI), Offline-CLI-Stub über leeren Cache, README; Wizard-Schritte NUR für den Nutzer: Repo-Create, `FRED_API_KEY`-Secret aus market-signals kopieren (OQ-001-Antwort), Pages aktivieren | C-008, OQ-001-Antwort, NFR-002 (Infra) | — | Skelett-Suite grün; Offline-Stub über leeren Cache → vollständige Lückenliste, Exit 0 (FR-004-Form vorgezogen); CI läuft |
 | 2 | **Datenpipeline (FRED + Märkte + Cache + Lücken)** | Ein Lauf holt alle Serien (FRED keyed primär, keyless-Retry-Degrad) und die drei Indizes (Yahoo primär, Stooq best-effort), schreibt `cache/` (CSV + meta.json mit Quelle/Serie/Abrufzeitpunkt), dokumentiert Quellenwahl je Abruf, Lücken-Ausweis, Exit-Code-Regeln | FR-001, FR-002, FR-003, FR-004; NFR-002, NFR-004; C-001, C-005 | 1 | Fake-Transport-Familie (200 JSON/CSV, 403, Müll, Timeout); Ladder frisch/stale/fehlend; Retry-dann-Lücke keyless; meta.json-Form-Pins; keine Netzzugriffe in CI; Live-Verifikation bleibt Ticket 6 |
 | 3 | **Indikatoren-Engine + SDI** | Offline-Lauf über Fixture-Cache erzeugt je Land alle Indikatoren (Gap lokal nach BIS-Methodik, Quoten mit 3 J/5 J-Wachstum, DSR, Margin-Debt-Verhältnis, Bankausfälle, Yield), Signale nach § 5, SDI + Gefahrenstatus + Treiber + Stufenwechsel-Datum + Abdeckungsausweis | FR-012, FR-017, FR-028–FR-030; OQ-003/004-Antworten; C-002, C-003, C-007 | 2 | Handgerechnete Mini-Serien; Schwellenkanten halboffen; einseitiger-HP-Canary; Renormierung + „nie still grün"; Determinismus-Pins; DSR/Margin-Schwellen-Endwerte hier verifizieren und pinnen |
-| 4 | **Backtest-Engine** | Offline-Lauf liefert je Referenzkrise das abgeleitete Crash-Window (mit Ankerabgleich/Meldung), je Indikator Treffer + Lead Time, Fehlalarm-Episoden, Precision/Recall (je Indikator + SDI), „nicht prüfbar"-Zeilen und den Falsifikationsbericht | FR-013–FR-016; OQ-002-Antwort; C-003, C-006 | 3 | Mini-Historien mit handgerechneten Windows/Signals/Kennzahlen; Nicht-Qualifikation → Meldung; 2022-Flag; Shift-Canary; Episoden-Kollaps-Pins |
+| 4 | **Backtest-Engine** | Offline-Lauf liefert je Referenzkrise das abgeleitete Crash-Window (mit Ankerabgleich/Meldung), je Indikator Treffer + Lead Time, Fehlalarm-Episoden, Precision/Recall (je Indikator + SDI), „nicht prüfbar"-Zeilen und den Falsifikationsbericht | FR-013–FR-015; OQ-002-Antwort; C-003, C-006 | 3 | Mini-Historien mit handgerechneten Windows/Signals/Kennzahlen; Nicht-Qualifikation → Meldung; 2022-Flag; Shift-Canary; Episoden-Kollaps-Pins |
 | 5 | **Dashboard-Render + Pages-Deploy** | `generators/render.py` erzeugt Single-File-`dashboard.html` (CSS inline, alle FR-018-Inhalte incl. Erzeugungszeitstempel) + byteidentisches `index.html` (Root-URL, Nutzerentscheidung 2026-12-13) + `dashboard_data.json` (monatliche Auflösung, ≤ 500 KB); Workflow mit Cron + Dispatch, Artifact-Deploy, monatlichem Snapshot-Commit, Deploy-Verifikation; lokaler `--publish`-Pfad | FR-018, FR-019; NFR-001, NFR-005, NFR-006; C-008 | 3, 4 | Render-Pins aus Fixture-Cache (JSON-Struktur, deutsche Strings, Methodik aus config); Seitengewicht; Artifact-Inhalts-Pin: nur `dashboard.html` + byteidentisches `index.html` + `data/` — keine Rohdaten; Snapshot-Commit in tmp-git (ersetzt + hängt an); Workflow-Statik-Pins; `--publish` meldet Push |
 | 6 | **Test-Härtung & Live-Verifikation** | Full-Suite + einmalige Full-Repo-Gates (pyright, ruff, ruff format --check, lint-imports); erster dispatchter Live-Lauf verifiziert FRED-keyed vom Runner, Yahoo-Spans je Symbol, antwortende Rungen, echte Lücken; FR-Abdeckungs-Matrix; Modus- und Rungen-Dokumentation | NFR-002, NFR-003, NFR-005 (Verifikation); alle FR (Abdeckung) | 2, 3, 4, 5 | Coverage-Matrix je FR aus der requirements-Tabelle; Live-Lauf-Protokoll als Nachweis; keine neuen Netzzugriffe in CI |
 
@@ -537,7 +537,6 @@ Dashboard-Sektion umgesetzt (Body-Dateien zur Issue-Anlage; [#8.3] blockiert von
 | FR-013 Krisenliste/Window | D-06, § 6.1 |
 | FR-014 Signale/Lead Time | § 6.3–4 |
 | FR-015 Precision/Recall | § 6.6 |
-| FR-016 Falsifikationsbericht | § 6.7 |
 | FR-017 Gefahrenstatus | § 5 Alarmlogik |
 | FR-018 Dashboard | D-14 (Methodik-Anzeige entfällt — D-27), D-19 (Öffnungszustände ersetzt durch D-20/D-27; Summary-Hinweise entfallen — D-34; Stamp-Zeile entfällt — D-35), D-27, D-30, D-33, D-34, D-35, D-37, D-38, Ticket 5 |
 | FR-019 Deploy | D-12, § 7 |
@@ -591,7 +590,7 @@ Dashboard-Sektion umgesetzt (Body-Dateien zur Issue-Anlage; [#8.3] blockiert von
   den historischen Beleg aus den Werten der Referenzindizes (Crash-Fenster-Bilanz) und trägt
   den Zusatz „historisch belegt"; „widerlegt" ist über das fixe Krisensample strukturell nicht
   erreichbar — beides wird ausgewiesen, nichts geschönt.
-- **Zwei Urteilsvokabulare (D-22):** der Backtest-Gesamtsatz behält „nicht bewertbar" (FR-016),
+- **Zwei Urteilsvokabulare (D-22):** der Backtest-Gesamtsatz behält „nicht bewertbar",
   die Thesen-Bewertung verwendet „nicht beurteilbar" (FR-027-Wortlaut) — bewusst nicht
   vereinheitlicht; eine Umbenennung wäre eine Anforderungsänderung.
 - **Test-Churn der Struktur-Pins (D-26/D-32):** TC-3.10/TC-3.4 und die Board-Tests
@@ -606,10 +605,9 @@ Dashboard-Sektion umgesetzt (Body-Dateien zur Issue-Anlage; [#8.3] blockiert von
   unverändert), nicht mehr auf der Seite; FR-012/OQ-003 „zentral dokumentiert" bleibt über
   config erfüllt. Bewusster Trade-off: Leser sehen die Kalibrierungs-Herkünfte nicht mehr im
   Dashboard.
-- **Hint-Entfall (D-34):** Der ungeschönte Falsifikations-Gesamtsatz (FR-016) ist nur noch
+- **Hint-Entfall (D-34):** Der ungeschönte Falsifikations-Gesamtsatz ist nur noch
   innerhalb des eingeklappten Anhangs sichtbar — die D-19-Auslegung „ohne Klick sichtbar"
-  ist mit den Summary-Hinweistexten zurückgenommen (Nutzerentscheidung 2026-12-28); FR-016
-  bleibt über den Falsifikationsbericht im Anhang erfüllt.
+  ist mit den Summary-Hinweistexten zurückgenommen (Nutzerentscheidung 2026-12-28).
 - **Stamp-Entfall (D-35):** Erzeugungszeitstempel und Datenmodus sind nicht mehr in der
   Kopfzeile sichtbar; der Datenmodus bleibt im Datenbasis-Block des Anhangs, der
   Zeitstempel nur im JSON (`generated_at`). FR-018 passt der PM an (Nutzerentscheidung
@@ -652,7 +650,7 @@ Summary-Hinweistexte). Engine-Mechanik (§ 5, § 6) und Fetcher bleiben unberüh
 |---|---|---|---|---|
 | kapitel-1 | Kapitel 1: Die Thesen | offen | Schuldenumverteilungs-These (Vision) wörtlich (`UMBRELLA_THESIS_STATEMENT_DE`), die drei Thesen wörtlich (FR-026, `THESIS_STATEMENTS_DE`) und eine Lesehilfe zu Kapitel 2–6 (`THESES_READING_GUIDE_DE`); statisch aus config | — |
 | kapitel-2 | Kapitel 2: Indikatoren für die Thesen | zu | Zuordnungsblöcke je These (D-21) · Kreditblasen-Board: Lage-Satz, vier Lagen, „Übersicht der Lage zu den drei Thesen", Bankkontext (D-18/D-23) · „Gefahrenstatus USA": SDI-Karte, SDI-Verlauf, Indikatoren-Tabelle mit Sparklines, Krisenvergleich (bestehende JS-Sektion unverändert) · KI-Schulden-Sektion samt Lückenbox (bestehend) | Lage-Satz des Boards |
-| kapitel-3 | Kapitel 3: Backtesting der Indikatoren und Bewertung | zu | Crash-Fenster-Tabelle, Kennzahlen je Signalreihe inkl. Composite (bestehend) · Bewertungszeile je Indikator (D-24) · Falsifikationsbericht: Fehlalarme, Auslassungen, nicht prüfbare Krisen, Limitationen, ungeschönter Gesamtsatz (bestehend) | Falsifikations-Gesamtsatz (FR-016 bleibt ohne Klick sichtbar — D-19-Regel übernommen) |
+| kapitel-3 | Kapitel 3: Backtesting der Indikatoren und Bewertung | zu | Crash-Fenster-Tabelle, Kennzahlen je Signalreihe inkl. Composite (bestehend) · Bewertungszeile je Indikator (D-24) · Falsifikationsbericht: Fehlalarme, Auslassungen, nicht prüfbare Krisen, Limitationen, ungeschönter Gesamtsatz (bestehend) | Falsifikations-Gesamtsatz (ohne Klick sichtbar — D-19-Regel übernommen) |
 | kapitel-4 | Kapitel 4: Bewertung von These 1 — „Die Kreditausweitung hat eine Kreditblase gebildet." | zu | Urteil + Belegzeilen (D-22) | Urteilssatz These 1 |
 | kapitel-5 | Kapitel 5: Bewertung von These 2 — „Die Schuldenlast wird auf die Banken abgewälzt." | zu | Urteil + Belegzeilen (D-22) | Urteilssatz These 2 |
 | kapitel-6 | Kapitel 6: Bewertung von These 3 — „Die Blase platzt früher oder später." | zu | Urteil + Belegzeilen (D-22) | Urteilssatz These 3 |
@@ -706,7 +704,7 @@ Summary-Hinweistexte). Engine-Mechanik (§ 5, § 6) und Fetcher bleiben unberüh
   bleiben in Kapitel 2, Blockköpfe nur These-Label und Werteverweis auf den Anhang — D-28; die
   Regeltexte erscheinen nur noch in Kapitel 4–6, nicht in einer Methodik-Sektion — D-31.)
 
-- **D-22 Thesen-Bewertung, deterministisch (FR-027; FR-004, FR-016):** Neues reines Modul
+- **D-22 Thesen-Bewertung, deterministisch (FR-027; FR-004):** Neues reines Modul
   `core/theses.py` — Eingabe: die aktuellen `IndicatorReading`s eines Landes (aus
   `composite.build_report`) plus die Crash-Fenster-Qualifikationen als schlichte Datensätze
   (`generators/render.py` adaptiert `backtest.CrashWindow` dorthin; `core` importiert nie
@@ -736,7 +734,7 @@ Summary-Hinweistexte). Engine-Mechanik (§ 5, § 6) und Fetcher bleiben unberüh
   aus): hier setzt „widerlegt" die vollständige Basis voraus, denn für eine Ist-Zustands-
   behauptung ist fehlender Nachweis kein Nachweis des Fehlens — der Backtest löst dasselbe
   Problem analog über „nicht prüfbare Krisen zählen nicht in den Recall" (D-11). Trade-off:
-  „gestärkt" und „widerlegt" werden seltener — gewollt, ehrliche Falsifikation (FR-016)
+  „gestärkt" und „widerlegt" werden seltener — gewollt, ehrliche Falsifikation
   verlangt eindeutige Extreme.
 
   These 3 „Die Blase platzt früher oder später." ist eine Zukunftsbehauptung: Ist-Werte der Schwellen-
@@ -773,8 +771,8 @@ Summary-Hinweistexte). Engine-Mechanik (§ 5, § 6) und Fetcher bleiben unberüh
   ausgewiesen (FR-004) — analog D-11 („nicht prüfbare Krisen zählen nicht in den Recall").
 
   Kontext ohne Urteil in Kapitel 6: Yield-Inversion ja/nein (bestätigend) und SDI-Stufe, als
-  Verweis auf Kapitel 2/3. Der Backtest-Gesamtsatz behält sein Vokabular („nicht bewertbar",
-  FR-016); die Thesen-Bewertung folgt dem FR-027-Wortlaut („nicht beurteilbar") — keine stille
+  Verweis auf Kapitel 2/3. Der Backtest-Gesamtsatz behält sein Vokabular („nicht bewertbar");
+  die Thesen-Bewertung folgt dem FR-027-Wortlaut („nicht beurteilbar") — keine stille
   Vereinheitlichung. (Nachschärfung 2026-12-27: der Kontextverweis in Kapitel 6 lautet „siehe
   Anhang und Kapitel 3" — die Werte stehen nach D-27/D-28 im Anhang, der Backtest in Kapitel 3;
   config-Konstante `THESIS_3_CONTEXT_REFERENCE_DE`. Nachschärfung 2026-12-28:
@@ -808,7 +806,7 @@ Summary-Hinweistexte). Engine-Mechanik (§ 5, § 6) und Fetcher bleiben unberüh
   kein „Kapitel" — `BUBBLE_BOARD_CLAIM_BURST_REFERENCE_DE` = „siehe Backtest und Bewertung
   von These 3" — D-33.)
 
-- **D-24 Kapitel 3: Bewertung je Indikator (FR-025 Kapitel 3; FR-016; D-17):** Je Indikator
+- **D-24 Kapitel 3: Bewertung je Indikator (FR-025 Kapitel 3; D-17):** Je Indikator
   eine Bewertungszeile: Signalreihen (inkl. bank_failures über die D-10-Kennzahl) mit
   Episoden, Treffern, Fehlalarmen, Auslassungen, Precision/Recall und „nicht prüfbaren"
   Krisen — alles bestehende Backtest-Felder; Beobachtungsindikatoren ohne Signalreihe als
@@ -958,7 +956,7 @@ D-20–D-26 wie oben markiert. Das Genau-einmal-Prinzip gilt verschärft auch f�
   als einzige Reihe, ob der Druckindex dem Platzen vorausging — die naheliegendste
   Backtest-Frage zu These 3; die D-21-Klassifikation des SDI als thesenübergreifend bleibt
   unberührt). Kein Falsifikationsbericht in Kapitel 3 — die Einzellisten stehen nur im
-  Anhang (FR-016). Genau eine Metrik-Darstellung im Dashboard: das bisherige
+  Anhang. Genau eine Metrik-Darstellung im Dashboard: das bisherige
   `metricsTable`-Rendering (zweite Kopie derselben Zeilen) fällt weg. (Nachschärfung
   2026-12-28, dritte Runde — Ticket #15: die drei These-Gruppen sind eigene Kapitel mit je
   einem Backtest- und einem Bewertungs-Block, die Gesamtzeile wandert in den Anhang — D-35;
@@ -1076,7 +1074,7 @@ D-20–D-26 wie oben markiert. Das Genau-einmal-Prinzip gilt verschärft auch f�
   `#kapitel-1`… bleiben unverändert. Zusammenfassungen im Inhalt bleiben unberührt: Board
   „Lage in einem Satz", Gesamtzeile in Kapitel 3, Urteilssätze in Kapitel 4–6. Ausgewiesene
   Folge: der ungeschönte Falsifikations-Gesamtsatz ist nur noch innerhalb des eingeklappten
-  Anhangs sichtbar — FR-016 bleibt über den Bericht erfüllt, die D-19-Auslegung „ohne Klick
+  Anhangs sichtbar — die D-19-Auslegung „ohne Klick
   sichtbar" ist zurückgenommen (§ 12). Tests (Fortschreibung D-32): alle Hint-Vergleiche
   entfallen, Summary zeigt nur den Titel; Nav-Linktexte == `CHAPTER_TITLES_DE` inklusive
   „Anhang". (Nachschärfung 2026-12-28, dritte Runde — Ticket #15: Titel und Nav folgen D-35 —
@@ -1460,7 +1458,7 @@ unverändert. 5. Tests nach D-32/D-35/D-36/D-37. Unberührt:
   Kapitel 4 entfallen `falsifikation-inhalt`, die JS-Funktion `falsificationSection` und
   die Konstante `FALSIFICATION_TITLE_DE`; „Datenbasis und Lücken" bleibt. `backtest.falsification`
   entfällt im Render-JSON, die Engine-Auswertung bleibt für FR-015 unverändert (Schema 4).
-  FR-016 ist aus den Anforderungen gestrichen.
+  Die zugehörige Anforderung ist aus den Anforderungen gestrichen.
 
 - **D-48 Datenbasis-und-Lücken-Block entfernt (Nutzerentscheidung 2026-12-28):** In
   Kapitel 4 entfallen `datenbasis-inhalt`, die JS-Funktion `dataBasisSection` und die
