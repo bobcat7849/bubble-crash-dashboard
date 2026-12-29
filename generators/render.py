@@ -577,6 +577,7 @@ def _window_view(window: backtest.CrashWindow) -> dict[str, Any]:
         "trough_value": window.trough_value,
         "deviation_de": window.deviation_de,
         "note_de": window.note_de,
+        "exogenous_shock": window.exogenous_shock,
     }
 
 

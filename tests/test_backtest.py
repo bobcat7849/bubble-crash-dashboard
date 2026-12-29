@@ -206,7 +206,7 @@ def test_tc_6_3_hit_and_lead_time_are_exact() -> None:
     assert row.precision == 1.0
 
 
-def test_tc_6_3_episode_at_window_start_is_a_hit_with_zero_lead() -> None:
+def test_tc_6_3_episode_at_window_start_is_not_a_hit() -> None:
     history = backtest.SignalHistory(
         key="a",
         title_de="Indikator A",
@@ -217,10 +217,11 @@ def test_tc_6_3_episode_at_window_start_is_a_hit_with_zero_lead() -> None:
     )
 
     report = _report_2008((history,))
-    hit = report.signal("a").hits[0]
+    row = report.signal("a")
 
-    assert hit.crisis_key == "2008"
-    assert hit.lead_months == 0
+    assert row.hits == ()
+    assert len(row.false_alarms) == 1
+    assert row.false_alarms[0].start == date(2008, 12, 1)
 
 
 # --- TC-6.4: Episoden-Kollaps ----------------------------------------------
@@ -240,7 +241,7 @@ def test_tc_6_4_precision_counts_episodes_not_signal_months() -> None:
         key="a",
         title_de="Indikator A",
         family=config.FAMILY_DEBT,
-        signal_months=(date(2007, 1, 1), date(2007, 2, 1), date(2008, 8, 1)),
+        signal_months=(date(2005, 1, 1), date(2005, 2, 1), date(2008, 8, 1)),
         available_from=SPAN_START,
         available_until=SPAN_END,
     )
@@ -261,11 +262,11 @@ def test_tc_6_5_false_alarm_is_listed_individually() -> None:
 
     assert row.hits == ()
     assert len(row.false_alarms) == 1
-    assert row.false_alarms[0].start == date(2007, 1, 1)
-    assert row.false_alarms[0].end == date(2007, 3, 1)
+    assert row.false_alarms[0].start == date(2005, 1, 1)
+    assert row.false_alarms[0].end == date(2005, 3, 1)
     assert row.precision == 0.0
     assert any(
-        alarm.indicator_key == "b" and alarm.episode.start == date(2007, 1, 1)
+        alarm.indicator_key == "b" and alarm.episode.start == date(2005, 1, 1)
         for alarm in report.false_alarms
     )
     assert any(
@@ -274,9 +275,7 @@ def test_tc_6_5_false_alarm_is_listed_individually() -> None:
     )
 
 
-def test_tc_6_5_edge_hit_inside_the_twelve_month_association() -> None:
-    # QA-Text nennt 2007-01 → 2008-10 mit 11 Monaten/Lead 9; das sind 21 Monate.
-    # Der Kantenfall ist arithmetisch konsistent als 2008-01 → 2008-10 gepinnt.
+def test_tc_6_5_edge_hits_use_three_to_twentyfour_months_lead() -> None:
     window = replace(
         backtest.derive_crash_window(
             _crisis("2008"),
@@ -285,31 +284,31 @@ def test_tc_6_5_edge_hit_inside_the_twelve_month_association() -> None:
         ),
         start=date(2008, 10, 1),
     )
-    inside = backtest.SignalHistory(
-        key="a",
-        title_de="Indikator A",
-        family=config.FAMILY_DEBT,
-        signal_months=(date(2008, 1, 1),),
-        available_from=SPAN_START,
-        available_until=SPAN_END,
-    )
-    outside = backtest.SignalHistory(
-        key="a",
-        title_de="Indikator A",
-        family=config.FAMILY_DEBT,
-        signal_months=(date(2007, 9, 1),),
-        available_from=SPAN_START,
-        available_until=SPAN_END,
-    )
 
-    hit = backtest.evaluate_signals(inside, (window,), checkable_crises=("2008",))
-    missed = backtest.evaluate_signals(outside, (window,), checkable_crises=("2008",))
+    def _row(start: date) -> backtest.SignalMetrics:
+        history = backtest.SignalHistory(
+            key="a",
+            title_de="Indikator A",
+            family=config.FAMILY_DEBT,
+            signal_months=(start,),
+            available_from=SPAN_START,
+            available_until=SPAN_END,
+        )
+        return backtest.evaluate_signals(history, (window,), checkable_crises=("2008",))
+
+    hit = _row(date(2008, 1, 1))
+    minimum = _row(date(2008, 7, 1))
+    too_late = _row(date(2008, 8, 1))
+    maximum = _row(date(2006, 10, 1))
+    too_early = _row(date(2006, 9, 1))
 
     assert len(hit.hits) == 1
     assert hit.hits[0].lead_months == 9
     assert hit.false_alarms == ()
-    assert missed.hits == ()
-    assert len(missed.false_alarms) == 1
+    assert minimum.hits and minimum.hits[0].lead_months == 3
+    assert too_late.hits == () and len(too_late.false_alarms) == 1
+    assert maximum.hits and maximum.hits[0].lead_months == 24
+    assert too_early.hits == () and len(too_early.false_alarms) == 1
 
 
 # --- TC-6.6: Precision/Recall gesamt + je Indikator, „nicht prüfbar" -------
@@ -344,7 +343,7 @@ def test_tc_6_6_precision_and_recall_per_indicator_and_overall() -> None:
     assert composite.recall == pytest.approx(0.5)
 
 
-def test_tc_6_6_non_checkable_crisis_is_a_row_and_never_a_hit() -> None:
+def test_tc_6_6_exogenous_crisis_is_flagged_and_never_a_hit() -> None:
     report = backtest.run_backtest(
         _prices(),
         (_signal_a(), _signal_b(), _sdi()),
@@ -352,11 +351,10 @@ def test_tc_6_6_non_checkable_crisis_is_a_row_and_never_a_hit() -> None:
         crises=_three_crises(),
     )
 
-    assert "covid_2020" in {item.crisis_key for item in report.non_checkable}
-    row = next(item for item in report.non_checkable if item.crisis_key == "covid_2020")
-    assert row.window_start == date(2020, 3, 12)
-    assert row.available_indicators == ()
-    assert "nicht prüfbar" in row.note_de
+    window = report.window("covid_2020")
+    assert window.exogenous_shock is True
+    assert "covid_2020" not in report.checkable_crises
+    assert "covid_2020" not in {item.crisis_key for item in report.non_checkable}
 
     all_hits = {
         hit.crisis_key
@@ -428,7 +426,9 @@ def test_tc_6_8_2022_flag_toggles_the_crisis_row() -> None:
     assert window.end == date(2022, 10, 12)
     assert window.crisis_note_de is not None
     assert "Inflations-/Zinsschock" in window.crisis_note_de
-    assert "2022" in {item.crisis_key for item in with_2022.non_checkable}
+    assert window.exogenous_shock is True
+    assert "2022" not in with_2022.checkable_crises
+    assert "2022" not in {item.crisis_key for item in with_2022.non_checkable}
 
 
 # --- TC-6.9: Falsifikationsbericht -----------------------------------------
@@ -443,7 +443,7 @@ def test_tc_6_9_report_lists_false_alarm_omission_and_limitations() -> None:
     )
 
     assert report.false_alarms
-    assert any(alarm.episode.start == date(2007, 1, 1) for alarm in report.false_alarms)
+    assert any(alarm.episode.start == date(2005, 1, 1) for alarm in report.false_alarms)
     assert report.omissions
     assert any(omission.crisis_key == "1987" for omission in report.omissions)
     assert "abgeschwächt" in report.summary_de

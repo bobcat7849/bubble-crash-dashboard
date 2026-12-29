@@ -409,13 +409,13 @@ GOV_INTEREST_TRAILING_MONTHS = 12
 # Crash-Window: Drawdown ≥ 20 % innerhalb von 12 Monaten (OQ-002).
 CRASH_DRAWDOWN_PERCENT = 20.0
 CRASH_DRAWDOWN_MONTHS = 12
-# Signal-Window = 12 Monate vor Window-Beginn; dieselbe Frist gilt für den
-# Fehlalarm (Episode ohne folgenden Window-Beginn binnen 12 Monaten, D-11).
-SIGNAL_WINDOW_MONTHS = 12
+# Treffer nur bei Signal-Episode 3 bis 24 Monate vor Window-Beginn (D-49).
+SIGNAL_WINDOW_MONTHS = 24
+MIN_LEAD_MONTHS = 3
 # Composite-Signal für den Backtest: SDI ≥ 50 (design.md § 5, D-11).
 SDI_COMPOSITE_SIGNAL_THRESHOLD = 50.0
-# OQ-007 bleibt offen; Reading (a) ist der Default (D-06).
-INCLUDE_2022 = True
+# OQ-007 resolved 2026-12-29: 2022 ist standardmäßig aus (D-49).
+INCLUDE_2022 = False
 OPTIONAL_FLAG_2022 = "include_2022"
 
 

@@ -9,11 +9,12 @@ Config-Anker und Nicht-Qualifikationen werden gemeldet, nie still korrigiert
 (FR-013).
 
 Signale sind Monatswerte; aufeinanderfolgende Signalmonate kollabieren zu einer
-Episode. Ein Treffer ist eine Episode, die höchstens 12 Monate vor einem
-Window-Beginn beginnt; die Lead Time ist der Monatsabstand. Episoden ohne
-folgenden Window-Beginn binnen 12 Monaten sind Fehlalarme. Nicht prüfbare Krisen
+Episode. Ein Treffer ist eine Episode, die 3 bis 24 Monate vor einem
+Window-Beginn beginnt (D-49); die Lead Time ist der Monatsabstand. Episoden ohne
+gültigen Treffer sind Fehlalarme. Nicht prüfbare Krisen
 (keine Schulden-/Kredit-Basis am Window-Beginn, C-003/FR-030) stehen als eigene
-Zeile und zählen nicht in den Recall (D-11). Composite-Signal ist SDI ≥ 50.
+Zeile und zählen nicht in den Recall (D-11); exogene Schocks zählen nicht in den
+Thesen-Backtest, Recall oder Precision (D-49). Composite-Signal ist SDI ≥ 50.
 """
 
 from __future__ import annotations
@@ -148,6 +149,7 @@ class CrashWindow:
     trough_value: float | None = None
     deviation_de: str | None = None
     note_de: str | None = None
+    exogenous_shock: bool = False
 
 
 def _max_drawdown(points: Sequence[cache.Observation]) -> float:
@@ -189,6 +191,7 @@ def derive_crash_window(
             crisis_note_de=crisis.note_de,
             qualifies=False,
             note_de=f"keine Kursdaten für {crisis.index_id} im Anker-Zeitraum",
+            exogenous_shock=crisis.exogenous_shock,
         )
 
     peak = candidates[0]
@@ -223,6 +226,7 @@ def derive_crash_window(
                 "kein Drawdown ≥ 20 % binnen 12 Monaten "
                 f"(maximal {_percent_de(_max_drawdown(candidates))} %)"
             ),
+            exogenous_shock=crisis.exogenous_shock,
         )
 
     trough = min(
@@ -257,6 +261,7 @@ def derive_crash_window(
         trough_value=trough.value,
         deviation_de=deviation_de,
         note_de=note_de,
+        exogenous_shock=crisis.exogenous_shock,
     )
 
 
@@ -308,15 +313,26 @@ def evaluate_signals(
             qualifying.append((window, window.start))
     qualifying.sort(key=lambda item: item[1])
     checkable = set(checkable_crises)
+    row_checkable = tuple(
+        window.crisis_key
+        for window, window_start in qualifying
+        if window.crisis_key in checkable and history.covers(window_start)
+    )
+    eligible_keys = set(row_checkable)
+    eligible = [
+        (window, window_start)
+        for window, window_start in qualifying
+        if window.crisis_key in eligible_keys
+    ]
     episodes = collapse_episodes(history.signal_months)
 
     hits: list[Hit] = []
     false_alarms: list[Episode] = []
     for episode in episodes:
         match: tuple[CrashWindow, date] | None = None
-        for window, window_start in qualifying:
+        for window, window_start in eligible:
             distance = month_distance(month_of(window_start), episode.start)
-            if 0 <= distance <= config.SIGNAL_WINDOW_MONTHS:
+            if config.MIN_LEAD_MONTHS <= distance <= config.SIGNAL_WINDOW_MONTHS:
                 match = (window, window_start)
                 break
         if match is None:
@@ -331,11 +347,6 @@ def evaluate_signals(
             )
 
     hit_crises = {hit.crisis_key for hit in hits}
-    row_checkable = tuple(
-        window.crisis_key
-        for window, window_start in qualifying
-        if window.crisis_key in checkable and history.covers(window_start)
-    )
     omissions = tuple(key for key in row_checkable if key not in hit_crises)
     precision = len(hits) / len(episodes) if episodes else None
     recall = (
@@ -495,7 +506,7 @@ def run_backtest(
     )
     qualifying: list[tuple[CrashWindow, date]] = []
     for window in windows:
-        if window.qualifies and window.start is not None:
+        if window.qualifies and window.start is not None and not window.exogenous_shock:
             qualifying.append((window, window.start))
     qualifying.sort(key=lambda item: item[1])
     checkable_crises = tuple(
