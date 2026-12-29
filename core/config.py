@@ -851,7 +851,7 @@ BUBBLE_BOARD_CLAIMS_THESIS_COLUMN_DE = "These / Lage"
 BUBBLE_BOARD_CLAIM_EXPANSION_DE = "Schulden wachsen übermäßig"
 BUBBLE_BOARD_CLAIM_SERVICE_DE = "Schulden nicht mehr bedienbar"
 BUBBLE_BOARD_CLAIM_BANKS_DE = "Banken gehen bankrott"
-BUBBLE_BOARD_CLAIM_BURST_DE = "Einmal platzt die Blase"
+BUBBLE_BOARD_CLAIM_BURST_DE = "Die Blase platzt früher oder später"
 BUBBLE_BOARD_CLAIM_THESIS_1_DE = "These 1"
 BUBBLE_BOARD_CLAIM_THESIS_2_PRE_DE = "These 2, Vorlauf"
 BUBBLE_BOARD_CLAIM_THESIS_2_EVENT_DE = "These 2, Ereignis"
@@ -899,9 +899,9 @@ THESIS_LABELS_DE: dict[str, str] = {
     "these_3": "These 3",
 }
 THESIS_STATEMENTS_DE: dict[str, str] = {
-    "these_1": "Es gibt eine Kreditblase.",
-    "these_2": "Schulden werden umverteilt an die Banken.",
-    "these_3": "Einmal platzt die Blase.",
+    "these_1": "Die Kreditausweitung hat eine Kreditblase gebildet.",
+    "these_2": "Die Schuldenlast wird auf die Banken abgewälzt.",
+    "these_3": "Die Blase platzt früher oder später.",
 }
 CHAPTER_KEYS: tuple[str, ...] = (
     "kapitel-1",

@@ -586,7 +586,7 @@ Dashboard-Sektion umgesetzt (Body-Dateien zur Issue-Anlage; [#8.3] blockiert von
   Operator-Verantwortung; die Sektion weist „manuell kuratiert" aus; ungültige Einträge werden
   gemeldet, nicht gerettet. NVDA-Beobachtung: Nvidias 2026er-Emissionen (~+25 Mrd. USD im
   Quartal bis 2026-07-26) gehören in die Dealliste, nicht in den Korb (D-16-Review-Trigger).
-- **Urteilsbasis These 3 (D-22):** „Einmal platzt die Blase" ist eine Zukunftsbehauptung;
+- **Urteilsbasis These 3 (D-22):** „Die Blase platzt früher oder später" ist eine Zukunftsbehauptung;
   Ist-Werte können sie nicht urteilen (FR-030: Yield nie allein). Das Urteil stützt sich auf
   den historischen Beleg aus den Werten der Referenzindizes (Crash-Fenster-Bilanz) und trägt
   den Zusatz „historisch belegt"; „widerlegt" ist über das fixe Krisensample strukturell nicht
@@ -653,9 +653,9 @@ Summary-Hinweistexte). Engine-Mechanik (§ 5, § 6) und Fetcher bleiben unberüh
 | kapitel-1 | Kapitel 1: Die Thesen | offen | Schuldenumverteilungs-These (Vision) wörtlich (`UMBRELLA_THESIS_STATEMENT_DE`), die drei Thesen wörtlich (FR-026, `THESIS_STATEMENTS_DE`) und eine Lesehilfe zu Kapitel 2–6 (`THESES_READING_GUIDE_DE`); statisch aus config | — |
 | kapitel-2 | Kapitel 2: Indikatoren für die Thesen | zu | Zuordnungsblöcke je These (D-21) · Kreditblasen-Board: Lage-Satz, vier Lagen, „Übersicht der Lage zu den drei Thesen", Bankkontext (D-18/D-23) · „Gefahrenstatus USA": SDI-Karte, SDI-Verlauf, Indikatoren-Tabelle mit Sparklines, Krisenvergleich (bestehende JS-Sektion unverändert) · KI-Schulden-Sektion samt Lückenbox (bestehend) | Lage-Satz des Boards |
 | kapitel-3 | Kapitel 3: Backtesting der Indikatoren und Bewertung | zu | Crash-Fenster-Tabelle, Kennzahlen je Signalreihe inkl. Composite (bestehend) · Bewertungszeile je Indikator (D-24) · Falsifikationsbericht: Fehlalarme, Auslassungen, nicht prüfbare Krisen, Limitationen, ungeschönter Gesamtsatz (bestehend) | Falsifikations-Gesamtsatz (FR-016 bleibt ohne Klick sichtbar — D-19-Regel übernommen) |
-| kapitel-4 | Kapitel 4: Bewertung von These 1 — „Es gibt eine Kreditblase." | zu | Urteil + Belegzeilen (D-22) | Urteilssatz These 1 |
-| kapitel-5 | Kapitel 5: Bewertung von These 2 — „Schulden werden umverteilt an die Banken." | zu | Urteil + Belegzeilen (D-22) | Urteilssatz These 2 |
-| kapitel-6 | Kapitel 6: Bewertung von These 3 — „Einmal platzt die Blase." | zu | Urteil + Belegzeilen (D-22) | Urteilssatz These 3 |
+| kapitel-4 | Kapitel 4: Bewertung von These 1 — „Die Kreditausweitung hat eine Kreditblase gebildet." | zu | Urteil + Belegzeilen (D-22) | Urteilssatz These 1 |
+| kapitel-5 | Kapitel 5: Bewertung von These 2 — „Die Schuldenlast wird auf die Banken abgewälzt." | zu | Urteil + Belegzeilen (D-22) | Urteilssatz These 2 |
+| kapitel-6 | Kapitel 6: Bewertung von These 3 — „Die Blase platzt früher oder später." | zu | Urteil + Belegzeilen (D-22) | Urteilssatz These 3 |
 | datenbasis | Datenbasis und Lücken | zu | unverändert | unverändert (Lückenzahl) |
 | methodik | Methodik | zu | unverändert, ergänzt um Zuordnungs- und Regeltexte aus config (D-21/D-22) | unverändert |
 
@@ -739,7 +739,7 @@ Summary-Hinweistexte). Engine-Mechanik (§ 5, § 6) und Fetcher bleiben unberüh
   „gestärkt" und „widerlegt" werden seltener — gewollt, ehrliche Falsifikation (FR-016)
   verlangt eindeutige Extreme.
 
-  These 3 „Einmal platzt die Blase." ist eine Zukunftsbehauptung: Ist-Werte der Schwellen-
+  These 3 „Die Blase platzt früher oder später." ist eine Zukunftsbehauptung: Ist-Werte der Schwellen-
   Indikatoren können sie nicht urteilen, und die Yield Curve darf nie allein urteilen
   (FR-030). Urteilsbasis ist deshalb ausdrücklich die Crash-Fenster-Bilanz aus Kapitel 3 —
   abgeleitet aus den Werten der Referenzindex-Serien (`^GSPC`, `^IXIC`), also aus Werten
@@ -798,7 +798,7 @@ Summary-Hinweistexte). Engine-Mechanik (§ 5, § 6) und Fetcher bleiben unberüh
   bleiben mit Statuslogik und Detailzeilen unverändert; ihre erste Spalte zeigt zusätzlich das
   These-Label aus config (Zeile 1 → These 1; Zeile 2 → These 2, Vorlauf; Zeile 3 → These 2,
   Ereignis). Eine vierte Zeile ergänzt These 3 aus bestehenden Feldern — Titel aus der neuen
-  Konstante `BUBBLE_BOARD_CLAIM_BURST_DE` („Einmal platzt die Blase"): Status „historisch
+  Konstante `BUBBLE_BOARD_CLAIM_BURST_DE` („Die Blase platzt früher oder später"): Status „historisch
   belegt (N/N Crash-Fenster)" aus den Window-Qualifikationen (bzw. „keine Kursdaten"), Detail
   nennt die Yield-Lage (bestätigend) und verweist auf Kapitel 3/6 — `_bubble_board` erhält
   dafür die Windows als Eingabe. Lage-Satz, Lagen-Karten, Bankkontext, Perzentile und Notizen
