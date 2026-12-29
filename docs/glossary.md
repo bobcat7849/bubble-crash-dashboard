@@ -27,7 +27,7 @@
 | Yield Curve | Zinsstrukturkurve; Inversion (langfristiger Satz unter dem kurzfristigen, z. B. 10y−3m ≤ 0) wirkt im System nur bestätigend (FR-030). | Zinskurve |
 | Drawdown | Rückgang eines Referenzindex von seinem bisherigen Höchststand, in Prozent. | |
 | Crash-Window | Zeitraum um den Ausbruch einer Referenzkrise; operationalisiert als Drawdown ≥ X % innerhalb von Y Monaten (X, Y: OQ-002). | Crash-Zeitraum |
-| Referenzkrise | Dokumentierte Krise des Backtests: 1987, Dotcom 2000, 2008, COVID 2020; 2022 offen (OQ-007); 1929 ausgenommen. | Testkrise |
+| Referenzkrise | Dokumentierte Krise des Backtests: 1987, Dotcom 2000, 2008; COVID 2020 und 2022 sind exogene Schocks (separat, nicht in der Thesen-Wertung; 2022 per Default aus, OQ-007); 1929 ausgenommen. | Testkrise |
 | Referenzindex | Für Drawdown und Crash-Window herangezogener Aktienindex (S&P 500, NASDAQ Composite). | |
 | Signal | Ein Indikator überschreitet seine dokumentierte Schwelle (OQ-004). | |
 | Composite-Score | Gewichtete Zusammenfassung der verfügbaren Indikatoren je Land (Gewichte: OQ-003); unvollständige Indikatorbasis wird gekennzeichnet, nie still grün bewertet — mindestens ein Schulden-/Kreditindikator erforderlich, sonst kein Wert (FR-012). | Gefahrenscore |

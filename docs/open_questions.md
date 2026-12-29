@@ -74,7 +74,9 @@ Die Frage betrifft jede „je Land"-Zeile (FR-028–FR-030, FR-012, FR-017). Rea
 **Element:** FR-013  
 **Raised by:** /requirements, 2026-12-13  
 **Blocking:** No  
-**Status:** Open  
+**Status:** Resolved  
+**Antwort (Nutzer, 2026-12-29):** 2022 zählt nicht als Referenzkrise der Thesen; 2022 und COVID 2020 werden als exogene Schocks separat ausgewiesen, 2022 ist standardmäßig aus.  
+**Resolved in:** `docs/requirements.md` (FR-013), `docs/architecture/design.md` (D-49).
 
 Der Auftraggeber nannte 2022 mit „ggf.": die Inflations- und Zinsschock-Baisse 2022 war kein Schuldenereignis im Sinne der These; je nach OQ-002-Schwelle läge ein Crash-Window vor (S&P 500 ca. 25 % Drawdown bis Oktober 2022). Readings: (a) Aufnehmen und das Ergebnis ausweisen — vermutlich eine Auslassung und damit ein ehrlicher Falsifikationsfall (recommended). (b) Nicht aufnehmen — 2022 bleibt als Kontrollfall außerhalb der Liste. (c) Aufnehmen, aber wie COVID 2020 als „exogener Schock" getrennt kennzeichnen, damit die These nicht an Ereignissen gemessen wird, die sie nicht behauptet.
 

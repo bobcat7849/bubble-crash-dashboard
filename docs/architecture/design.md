@@ -387,13 +387,15 @@ unverändert.)
    `Datum + Release-Lag ≤ Rastermonat` (kein Lookahead, C-006-Limitation ausgewiesen).
 3. **Signale:** Indikator über Schwelle (§ 5) im Rastermonat; aufeinanderfolgende Monate kollabieren
    zu einer Episode.
-4. **Treffer/Lead Time (FR-014):** je (Krise, Indikator) — Episode im Signal-Window? Lead Time =
-   Window-Beginn minus Episoden-Beginn (Monate).
-5. **Fehlalarm (FR-015):** Episode ohne Window-Beginn binnen 12 Monaten — einzeln gelistet mit
+4. **Treffer/Lead Time (FR-014, D-49):** je (Krise, Indikator) — Episode beginnt 3 bis 24 Monate
+   vor dem Window-Beginn; Lead Time = Window-Beginn minus Episoden-Beginn (Monate). Vorlauf 0–2
+   oder über 24 Monate ist kein Treffer.
+5. **Fehlalarm (FR-015, D-49):** Episode ohne gültigen Treffer — einzeln gelistet mit
    Zeitraum, je Indikator und gesamt.
-6. **Precision/Recall (FR-015):** Precision = Treffer-Episoden / alle Episoden; Recall = Krisen mit
-   ≥ 1 Signal / prüfbare Krisen; je Indikator und für den SDI (Composite-Signal D-11); „nicht
-   prüfbare" Krisen eigene Zeile, nicht in Recall (D-11).
+6. **Precision/Recall (FR-015, D-49):** Precision = Treffer-Episoden / alle Episoden; Recall = Krisen
+   mit ≥ 1 gültigem Treffer / prüfbare Krisen; exogene Schocks zählen nicht in den Recall; je
+   Indikator und für den SDI (Composite-Signal D-11); „nicht prüfbare" Krisen eigene Zeile, nicht
+   in Recall (D-11).
 7. **Falsifikationsbericht:** Fehlalarm- und Auslassungslisten, Kennzahlen, ein ungeschönter
    Gesamt-Satz zur These (gestärkt/abgeschwächt/widerlegt), Limitationen (C-002 lokal berechneter Gap,
    C-003 reduzierte Indikatorzahl je Episode — ausgewiesen, C-006 revidierte Endstände, C-007
@@ -1464,3 +1466,14 @@ unverändert. 5. Tests nach D-32/D-35/D-36/D-37. Unberührt:
   Kapitel 4 entfallen `datenbasis-inhalt`, die JS-Funktion `dataBasisSection` und die
   Konstante `DATA_BASIS_TITLE_DE`; `gaps`, `mode` und `fetched_at` bleiben im JSON
   (FR-004/NFR-004), Schema 4 bleibt.
+
+- **D-49 Backtest-Methodenkorrektur (Nutzerentscheidungen 2026-12-29; FR-013–FR-015, FR-027;
+  ersetzt die 12-Monats-Regeln aus D-11):** (1) Exogene Schocks (COVID 2020, 2022) werden separat
+  ausgewiesen und zählen nicht als prüfbare Krisen in Thesen-Backtest, Recall oder Precision;
+  2022 ist per Default aus (`INCLUDE_2022 = False`, OQ-007 resolved). (2) Ein Treffer zählt nur,
+  wenn die Signal-Episode 3 bis 24 Monate vor dem Crash-Window-Beginn einsetzt (`MIN_LEAD_MONTHS = 3`,
+  `SIGNAL_WINDOW_MONTHS = 24`); Vorlauf 0–2 oder über 24 Monate ist kein Treffer, Fehlalarm ist
+  eine Episode ohne gültigen Treffer. (3) Kein Beobachtungs-Sonderstatus: Für alle Reihen gilt
+  dieselbe Trefferregel; eine Reihe ohne mindestens einen gültigen Treffer ist kein Indikator und
+  entfällt aus Thesen-Zuordnung, Bewertung und Backtest-Anzeige. Schwellen und Krisenliste bleiben
+  unverändert, keine Kalibrierung auf das Ergebnis.
