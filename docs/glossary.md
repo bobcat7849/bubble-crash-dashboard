@@ -21,6 +21,10 @@
 | Perzentil der Historie | Rang des aktuellen Werts innerhalb seiner eigenen Monatshistorie in Prozent — reine Einordnung, kein Signal, nicht kalibriert (FR-025, D-18). | |
 | Finanzierungslücke | Investitionen (Capex) minus operativer Cashflow je Periode; dauerhaft negative Lücken erfordern externe Finanzierung (FR-028). | |
 | Debt-Service-Ratio | Zins- und Tilgungszahlungen eines Sektors in % seines Einkommens. | Schuldendienstquote |
+| Hauspreis-Gap | Abweichung realer Wohnimmobilienpreise vom langfristigen Trend (einseitiger HP-Filter); Signal > 11 % (FR-028, FR-029, D-51). | |
+| SLOOS-Kreditstandards | Nettoanteil der US-Banken, die ihre Standards für C&I-Kredite an große und mittlere Firmen straffen; Signal > 20 pp (FR-029, D-51). | |
+| BIS-Debt-Service-Ratio | Zins- und Tilgungszahlungen des privaten nichtfinanziellen Sektors am Einkommen, als Abweichung vom laufenden Mittel; Signal > 1,4 pp (FR-029, D-51). | |
+| Robustheitscheck | Zusätzlich ausgewiesener Indikator, der nicht zur Urteilsbildung zählt (FR-030, D-51). | |
 | Margin Debt | Kredite, die Wertpapierkunden bei Brokern gegen Depotwerte aufnehmen. | |
 | Marktkapitalisierung | Börsenwert aller notierten Aktien eines Marktes; Referenzgröße für Margin Debt (FR-028). | |
 | Bankausfall | Schließung oder regulatorische Übernahme einer Bank; hier: jährliche Anzahl, USA (FDIC via FRED, C-004). | |

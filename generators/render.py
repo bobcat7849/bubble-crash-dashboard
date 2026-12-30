@@ -104,6 +104,16 @@ def _threshold_display(spec: config.IndicatorSpec) -> str:
         return f"> {_de_plain(config.BAA_SPREAD_THRESHOLD_PP)} pp"
     if spec.key == config.KEY_GOV_INTEREST:
         return f"> {_de_plain(config.GOV_INTEREST_GDP_THRESHOLD_PERCENT)} % des BIP"
+    if spec.key == config.KEY_HOUSE_PRICE_GAP:
+        return f"> {_de_plain(config.HOUSE_PRICE_GAP_SIGNAL_THRESHOLD_PERCENT)} %"
+    if spec.key == config.KEY_SLOOS_CI:
+        return f"> {_de_plain(config.SLOOS_CI_STRENGTHENING_THRESHOLD_PP)} pp Netto-Straffung"
+    if spec.key == config.KEY_BIS_DSR:
+        return (
+            f"> {_de_number(config.BIS_DSR_DEVIATION_THRESHOLD_PP, 1)} pp über langfristigem Mittel"
+        )
+    if spec.key == config.KEY_YIELD_10Y2Y:
+        return f"≤ {_de_plain(config.YIELD_INVERSION_THRESHOLD_PP)} pp (Inversion)"
     return f'> {config.BANK_FAILURE_EVENT_THRESHOLD_PER_YEAR}/Jahr = „Umverteilung im Gang"'
 
 
@@ -114,76 +124,6 @@ def _js_config() -> dict[str, Any]:
         "composite_threshold": _de_plain(config.SDI_COMPOSITE_SIGNAL_THRESHOLD),
         "backtest_tables": _backtest_tables(),
     }
-
-
-def _observation_role(thesis_key: str) -> str:
-    return (
-        config.THESIS_ROLE_CONFIRMING_DE
-        if thesis_key == config.THESIS_KEY_3
-        else config.THESIS_ROLE_OBSERVATION_DE
-    )
-
-
-def _thesis_assignment_context() -> dict[str, Any]:
-    """Zuordnungsblöcke aus den Thesen-Konstanten (D-21/D-28)."""
-
-    blocks: list[dict[str, Any]] = []
-    for key in config.THESIS_KEYS:
-        basis: list[dict[str, str]] = []
-        for indicator_key in config.THESIS_THRESHOLDED_INDICATORS.get(key, ()):
-            spec = config.INDICATOR_BY_KEY.get(indicator_key)
-            if spec is None:
-                continue
-            basis.append(
-                {
-                    "title_de": spec.title_de,
-                    "role_de": config.THESIS_ROLE_BASIS_DE,
-                    "note_de": _threshold_display(spec),
-                }
-            )
-        observation: list[dict[str, str]] = []
-        observation_role = _observation_role(key)
-        for indicator_key in config.THESIS_OBSERVATION_INDICATORS.get(key, ()):
-            spec = config.INDICATOR_BY_KEY.get(indicator_key)
-            if spec is None:
-                continue
-            observation.append(
-                {
-                    "title_de": spec.title_de,
-                    "role_de": observation_role,
-                    "note_de": _threshold_display(spec),
-                }
-            )
-        for group_key, group_title in config.THESIS_OBSERVATION_GROUPS.get(key, ()):
-            observation.append(
-                {
-                    "title_de": group_title,
-                    "role_de": config.THESIS_ROLE_KI_OBSERVATION_DE,
-                    "note_de": config.THESIS_GROUP_THRESHOLD_DE.get(group_key, ""),
-                }
-            )
-        blocks.append(
-            {
-                "key": key,
-                "label_de": config.THESIS_LABELS_DE[key],
-                "basis": basis,
-                "observation": observation,
-            }
-        )
-
-    cross_cutting: list[dict[str, str]] = []
-    for indicator_key in config.THESIS_CROSS_CUTTING_INDICATORS:
-        spec = config.INDICATOR_BY_KEY.get(indicator_key)
-        if spec is None:
-            continue
-        cross_cutting.append(
-            {
-                "title_de": spec.title_de,
-                "role_de": config.THESIS_ROLE_CROSS_CUTTING_DE,
-                "note_de": _threshold_display(spec),
-            }
-        )
-    return {"theses": blocks, "cross_cutting": cross_cutting}
 
 
 # --- Cache-lesende Ausweise (Quelle, Datenstand, Signalverlauf) -------------
@@ -238,6 +178,8 @@ def _source_label(
                 return config.SOURCE_FRED_REST
             if series.source == config.TREASURY:
                 return config.SOURCE_TREASURY
+            if series.source == config.BIS:
+                return config.SOURCE_BIS
             return config.SOURCE_YAHOO
     return "unbekannt"
 
@@ -289,6 +231,14 @@ def _threshold_meta(key: str) -> float | None:
         return config.MARGIN_SIGNAL_THRESHOLD_PERCENT
     if key == config.KEY_YIELD_CURVE:
         return config.YIELD_INVERSION_THRESHOLD_PP
+    if key == config.KEY_HOUSE_PRICE_GAP:
+        return config.HOUSE_PRICE_GAP_SIGNAL_THRESHOLD_PERCENT
+    if key == config.KEY_SLOOS_CI:
+        return config.SLOOS_CI_STRENGTHENING_THRESHOLD_PP
+    if key == config.KEY_BIS_DSR:
+        return config.BIS_DSR_DEVIATION_THRESHOLD_PP
+    if key == config.KEY_YIELD_10Y2Y:
+        return config.YIELD_INVERSION_THRESHOLD_PP
     if key == config.KEY_BANK_FAILURES:
         return float(config.BANK_FAILURE_EVENT_THRESHOLD_PER_YEAR)
     if key == config.KEY_CREDIT_CARD_DELINQUENCY:
@@ -318,6 +268,18 @@ def _threshold_distance_de(reading: indicators.IndicatorReading) -> str:
         remaining = max(config.MARGIN_SIGNAL_THRESHOLD_PERCENT - value, 0.0)
         return f"noch {_de_number(remaining, 2)} pp bis Schwelle"
     if reading.key == config.KEY_YIELD_CURVE and value is not None:
+        remaining = max(value - config.YIELD_INVERSION_THRESHOLD_PP, 0.0)
+        return f"noch {_de_number(remaining, 2)} pp bis Inversion"
+    if reading.key == config.KEY_HOUSE_PRICE_GAP and value is not None:
+        remaining = max(config.HOUSE_PRICE_GAP_SIGNAL_THRESHOLD_PERCENT - value, 0.0)
+        return f"noch {_de_number(remaining, 1)} % bis Schwelle"
+    if reading.key == config.KEY_SLOOS_CI and value is not None:
+        remaining = max(config.SLOOS_CI_STRENGTHENING_THRESHOLD_PP - value, 0.0)
+        return f"noch {_de_number(remaining, 1)} pp bis Schwelle"
+    if reading.key == config.KEY_BIS_DSR and value is not None:
+        remaining = max(config.BIS_DSR_DEVIATION_THRESHOLD_PP - value, 0.0)
+        return f"noch {_de_number(remaining, 1)} pp bis Schwelle"
+    if reading.key == config.KEY_YIELD_10Y2Y and value is not None:
         remaining = max(value - config.YIELD_INVERSION_THRESHOLD_PP, 0.0)
         return f"noch {_de_number(remaining, 2)} pp bis Inversion"
     if reading.key == config.KEY_BANK_FAILURES and value is not None:
@@ -505,7 +467,7 @@ def _signals_for(
     assigned = {
         key
         for thesis_key in config.THESIS_KEYS
-        for key in config.thesis_indicator_keys(thesis_key)
+        for key in config.backtest_indicator_keys(thesis_key)
     }
     signals: list[backtest.SignalHistory] = []
     for spec in config.INDICATOR_SPECS:
@@ -601,9 +563,11 @@ def _metrics_view(row: backtest.SignalMetrics) -> dict[str, Any]:
 def _theses_for_indicator(key: str) -> list[str]:
     result: list[str] = []
     for thesis_key in config.THESIS_KEYS:
-        if key in config.THESIS_THRESHOLDED_INDICATORS.get(
-            thesis_key, ()
-        ) or key in config.THESIS_OBSERVATION_INDICATORS.get(thesis_key, ()):
+        if (
+            key in config.THESIS_THRESHOLDED_INDICATORS.get(thesis_key, ())
+            or key in config.THESIS_OBSERVATION_INDICATORS.get(thesis_key, ())
+            or key in config.THESIS_ROBUSTNESS_INDICATORS.get(thesis_key, ())
+        ):
             result.append(thesis_key)
     return result
 
@@ -617,6 +581,9 @@ def _rating_role_de(key: str) -> str | None:
     for thesis_key in config.THESIS_KEYS:
         if key in config.THESIS_OBSERVATION_INDICATORS.get(thesis_key, ()):
             return config.THESIS_ROLE_OBSERVATION_DE
+    for thesis_key in config.THESIS_KEYS:
+        if key in config.THESIS_ROBUSTNESS_INDICATORS.get(thesis_key, ()):
+            return config.THESIS_ROLE_ROBUSTNESS_DE
     return None
 
 
@@ -635,10 +602,12 @@ def _backtest_group_entries() -> tuple[tuple[str, str], ...]:
 
 
 def _backtest_role_de(thesis_key: str, key: str) -> str:
-    """Thesenbezogene Rolle einer Backtest-Zeile (D-38, dieselben Strings wie Kapitel 1)."""
+    """Thesenbezogene Rolle einer Backtest-Zeile (D-38, D-51)."""
 
     if key == config.THESIS_CROSS_CUTTING_SDI_KEY or key in config.THESIS_CROSS_CUTTING_INDICATORS:
         return config.THESIS_ROLE_CROSS_CUTTING_DE
+    if key in config.THESIS_ROBUSTNESS_INDICATORS.get(thesis_key, ()):
+        return config.THESIS_ROLE_ROBUSTNESS_DE
     assigned = key in config.THESIS_THRESHOLDED_INDICATORS.get(
         thesis_key, ()
     ) or key in config.THESIS_OBSERVATION_INDICATORS.get(thesis_key, ())
@@ -654,7 +623,7 @@ def _backtest_table_rows(thesis_key: str) -> list[dict[str, Any]]:
 
     sentences = config.BACKTEST_CONTEXT_SENTENCES_DE[thesis_key]
     rows: list[dict[str, Any]] = []
-    for key in config.thesis_indicator_keys(thesis_key):
+    for key in config.backtest_indicator_keys(thesis_key):
         if key in config.INDICATOR_BY_KEY:
             spec = config.INDICATOR_BY_KEY[key]
             title_de = spec.title_de
@@ -733,7 +702,7 @@ def _indicator_ratings(country: str, report: backtest.BacktestReport) -> list[di
     assigned = {
         key
         for thesis_key in config.THESIS_KEYS
-        for key in config.thesis_indicator_keys(thesis_key)
+        for key in config.backtest_indicator_keys(thesis_key)
     }
     prefix = f"{country}."
     signal_by_key = {
@@ -1618,7 +1587,6 @@ def _render_html(document: Mapping[str, Any]) -> str:
         lstrip_blocks=True,
         keep_trailing_newline=True,
     )
-    assignments = _thesis_assignment_context()
     countries = document.get("countries") or []
     indicator_stands = (
         {view["key"]: view.get("data_stand") for view in countries[0]["indicators"]}
@@ -1660,7 +1628,6 @@ def _render_html(document: Mapping[str, Any]) -> str:
         ki_gap=_ki_gap_view(document["ki_schulden"], document.get("gaps", [])),
         bubble_board=document.get("bubble_board"),
         theses=document.get("theses"),
-        thesis_assignments=assignments,
         indicator_stands=indicator_stands,
         data_stand_de=(document.get("backtest") or {}).get("as_of"),
         board_text=config,

@@ -675,6 +675,9 @@ def test_tc_10_9_oas_series_use_fred_ladder_with_pinned_start(tmp_path: Path) ->
         ("BNKTTLA641N", config.FRED, date(1934, 1, 1), None),
         ("T10Y3M", config.FRED, date(1982, 4, 1), None),
         ("T10Y2Y", config.FRED, date(1976, 6, 1), None),
+        ("QUSR628BIS", config.FRED, date(1970, 1, 1), None),
+        ("DRTSCILM", config.FRED, date(1990, 4, 1), None),
+        ("Q.US.P", config.BIS, date(1999, 1, 1), None),
         ("^GSPC", config.YAHOO, date(1969, 1, 1), "^spx"),
         ("^IXIC", config.YAHOO, date(1971, 2, 5), "^ndq"),
     )

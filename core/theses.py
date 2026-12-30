@@ -89,9 +89,7 @@ def evaluate_thesis(
     else:
         indicators_de += "."
     missing = tuple(missing_keys)
-    missing_note = (
-        f"Nicht verfügbar: {', '.join(missing)}." if missing else None
-    )
+    missing_note = f"Nicht verfügbar: {', '.join(missing)}." if missing else None
     summary_de = (
         f"{config.THESIS_LABELS_DE.get(thesis_key, thesis_key)} ist {verdict}: {indicators_de}"
     )

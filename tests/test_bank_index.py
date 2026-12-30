@@ -7,7 +7,6 @@ berührt das Netz. TC-9.7 ist die manuelle Live-Checkliste (Yahoo ^BKX).
 from __future__ import annotations
 
 import json
-import re
 import shutil
 from dataclasses import asdict, replace
 from datetime import UTC, date, datetime, time, timedelta
@@ -174,14 +173,14 @@ def test_tc_9_1_bank_index_row_has_value_source_weight_and_dash_threshold(
     assert indicator["value"] == pytest.approx(100.0)
     assert indicator["signal"] is False
 
-    html = (site_dir / "dashboard.html").read_text(encoding="utf-8")
-    chapter1 = re.search(r'<details[^>]*\bid="kapitel-1"[^>]*>.*?</details>', html, flags=re.DOTALL)
-    assert chapter1 is not None
-    rows = re.findall(r"<li>.*?</li>", chapter1.group(0), flags=re.DOTALL)
-    bank_row = next(row for row in rows if "Bankindex (^BKX)" in row)
-    assert config.THESIS_ROLE_OBSERVATION_DE in bank_row
-    assert "Rückgang ≥ 20 % vom 12-Monats-Höchststand" in bank_row
-    assert "> 10/Jahr" not in bank_row
+    ratings = data["backtest"]["countries"][0]["indicator_ratings"]
+    bank_rating = next(row for row in ratings if row["key"] == config.KEY_BANK_INDEX)
+    assert bank_rating["title_de"] == "Bankindex (^BKX)"
+    assert bank_rating["role_de"] == config.THESIS_ROLE_BASIS_DE
+    assert bank_rating["theses"] == ["these_2"]
+    assert config.INDICATOR_BY_KEY[config.KEY_BANK_INDEX].threshold_de == (
+        "Rückgang ≥ 20 % vom 12-Monats-Höchststand"
+    )
 
 
 # --- TC-9.2 -----------------------------------------------------------------
@@ -428,6 +427,30 @@ def test_tc_9_6_bank_index_config_and_spec_pins() -> None:
             config.FAMILY_OBSERVATION,
             0.00,
             '> 10/Jahr = „Umverteilung im Gang"',
+        ),
+        (
+            config.KEY_HOUSE_PRICE_GAP,
+            config.FAMILY_OBSERVATION,
+            0.00,
+            "> 11 %",
+        ),
+        (
+            config.KEY_SLOOS_CI,
+            config.FAMILY_OBSERVATION,
+            0.00,
+            "> 20 pp Netto-Straffung",
+        ),
+        (
+            config.KEY_BIS_DSR,
+            config.FAMILY_OBSERVATION,
+            0.00,
+            "> 1,4 pp über langfristigem Mittel",
+        ),
+        (
+            config.KEY_YIELD_10Y2Y,
+            config.FAMILY_OBSERVATION,
+            0.00,
+            "≤ 0 pp (Inversion)",
         ),
     )
 

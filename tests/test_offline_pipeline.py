@@ -131,6 +131,10 @@ def _timed_refresh(cache_dir: Path, series: tuple[config.Series, ...]) -> float:
             body = '{"data":[{"record_date":"2024-12-31","tot_pub_debt_out_amt":"1000000000000"}]}'
         return fetch_fred.HttpResponse(200, body)
 
+    def bis_transport(url: str, timeout: float) -> fetch_fred.HttpResponse:
+        body = "TIME_PERIOD,OBS_VALUE\n2024-Q4,1.0\n"
+        return fetch_fred.HttpResponse(200, body)
+
     started = time.perf_counter()
     report = source_ladder.refresh_cache(
         cache_dir,
@@ -141,6 +145,7 @@ def _timed_refresh(cache_dir: Path, series: tuple[config.Series, ...]) -> float:
         market_transport=market_transport,
         stooq_transport=market_transport,
         treasury_transport=treasury_transport,
+        bis_transport=bis_transport,
         sleep=lambda seconds: None,
     )
     elapsed = time.perf_counter() - started

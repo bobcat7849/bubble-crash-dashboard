@@ -128,11 +128,35 @@ def is_gov_interest_gdp_signal(share_percent: float) -> bool:
     return share_percent > config.GOV_INTEREST_GDP_THRESHOLD_PERCENT
 
 
+def is_house_price_gap_signal(gap_percent: float) -> bool:
+    """Realer Hauspreis-Gap > 11 %; genau 11,0 % ist noch kein Signal (D-51)."""
+
+    return gap_percent > config.HOUSE_PRICE_GAP_SIGNAL_THRESHOLD_PERCENT
+
+
+def is_sloos_ci_signal(value_pp: float) -> bool:
+    """SLOOS-Nettostraffung > 20 pp; genau 20,0 pp ist noch kein Signal (D-51)."""
+
+    return value_pp > config.SLOOS_CI_STRENGTHENING_THRESHOLD_PP
+
+
+def is_bis_dsr_signal(deviation_pp: float) -> bool:
+    """BIS-DSR-Abweichung > 1,4 pp über langfristigem Mittel (D-51)."""
+
+    return deviation_pp > config.BIS_DSR_DEVIATION_THRESHOLD_PP
+
+
+def is_yield_2y_signal(spread_pp: float) -> bool:
+    """Zinsdifferenz 10y−2y ≤ 0 pp; 0,00 pp ist bereits eine Inversion (D-51)."""
+
+    return spread_pp <= config.YIELD_INVERSION_THRESHOLD_PP
+
+
 # --- Einseitiger HP-Filter (TC-4.5, D-07) ----------------------------------
 
 
-def _hp_trend(values: Sequence[float]) -> list[float]:
-    """HP-Trend (λ = 1600) für genau die übergebenen Werte, bandweise Cholesky.
+def _hp_trend(values: Sequence[float], lam: float) -> list[float]:
+    """HP-Trend für genau die übergebenen Werte, bandweise Cholesky.
 
     ``A = I + λ·DᵀD`` ist symmetrisch positiv definit und pentadiagonal; gelöst wird
     ``A·τ = y`` ohne Pivotisierung. Für n < 3 gibt es keine Krümmungsstrafe, der Trend
@@ -143,7 +167,6 @@ def _hp_trend(values: Sequence[float]) -> list[float]:
     if size < 3:
         return [float(value) for value in values]
 
-    lam = config.HP_FILTER_LAMBDA
     diagonal = [1.0] * size
     off_one = [0.0] * size  # A[i+1, i]
     off_two = [0.0] * size  # A[i+2, i]
@@ -201,18 +224,37 @@ def _hp_trend(values: Sequence[float]) -> list[float]:
     return trend
 
 
-def one_sided_hp_gap(values: Sequence[float]) -> list[float | None]:
+def one_sided_hp_gap(
+    values: Sequence[float],
+    *,
+    lam: float | None = None,
+    warmup: int | None = None,
+) -> list[float | None]:
     """Gap = Wert − einseitiger HP-Trend; vor dem Warm-up 40 Quartale ``None``.
 
     Jeder Punkt benutzt ausschließlich seine eigene Vergangenheit; später angehängte
     Werte können frühere Gaps nicht verändern (Lookahead-Wächter, TC-4.5).
     """
 
+    lam_value = config.HP_FILTER_LAMBDA if lam is None else lam
+    warmup_quarters = config.HP_FILTER_WARMUP_QUARTERS if warmup is None else warmup
     gaps: list[float | None] = [None] * len(values)
-    for index in range(config.HP_FILTER_WARMUP_QUARTERS - 1, len(values)):
-        trend = _hp_trend(values[: index + 1])[-1]
+    for index in range(warmup_quarters - 1, len(values)):
+        trend = _hp_trend(values[: index + 1], lam_value)[-1]
         gaps[index] = float(values[index]) - trend
     return gaps
+
+
+def _expanding_mean_deviation(series: _Series) -> _Series:
+    """Abweichung jeder Beobachtung vom laufenden Mittel ihrer eigenen Vergangenheit."""
+
+    points: list[cache.Observation] = []
+    total = 0.0
+    for index, observation in enumerate(series.observations, start=1):
+        total += observation.value
+        mean = total / index
+        points.append(cache.Observation(observation.date, observation.value - mean))
+    return _Series.from_observations(points)
 
 
 # --- Cache-lesende Ausweise -------------------------------------------------
@@ -246,10 +288,11 @@ class _Series:
 
 @dataclass(frozen=True)
 class _CountryData:
-    """Alle Indikator-Serien eines Landes plus Gap-Reihe und Zusatz-Serien."""
+    """Alle Indikator-Serien eines Landes plus abgeleitete Reihen und Zusatz-Serien."""
 
     series: Mapping[str, _Series]
     gap: _Series | None
+    derived: Mapping[str, _Series]
     aux: Mapping[str, _Series]
 
 
@@ -295,13 +338,33 @@ def _load_country(cache_dir: Path, country: str, as_of: date) -> _CountryData:
             if gap_value is not None
         ]
         gap = _Series.from_observations(gap_points)
+    derived: dict[str, _Series] = {}
+    if gap is not None:
+        derived[config.KEY_CREDIT_GAP] = gap
+    property_prices = series.get(config.KEY_HOUSE_PRICE_GAP)
+    if property_prices is not None and property_prices.observations:
+        property_gaps = one_sided_hp_gap(
+            property_prices.values,
+            lam=config.HP_FILTER_LAMBDA_PROPERTY,
+        )
+        gap_points_property = [
+            cache.Observation(observation.date, gap_value)
+            for observation, gap_value in zip(
+                property_prices.observations, property_gaps, strict=True
+            )
+            if gap_value is not None
+        ]
+        derived[config.KEY_HOUSE_PRICE_GAP] = _Series.from_observations(gap_points_property)
+    dsr = series.get(config.KEY_BIS_DSR)
+    if dsr is not None and dsr.observations:
+        derived[config.KEY_BIS_DSR] = _expanding_mean_deviation(dsr)
     aux_ids: list[str] = []
     for key in configured:
         aux_ids.extend(config.COUNTRY_AUX_SERIES.get(key, ()))
     aux = {
         series_id: _load_series(cache_dir, series_id, as_of) for series_id in dict.fromkeys(aux_ids)
     }
-    return _CountryData(series=series, gap=gap, aux=aux)
+    return _CountryData(series=series, gap=gap, derived=derived, aux=aux)
 
 
 def _growth_change(series: _Series | None, latest: cache.Observation, years: int) -> float | None:
@@ -458,6 +521,78 @@ def _readings_at(data: _CountryData, country: str, as_of: date) -> tuple[Indicat
                 )
         elif spec.key == config.KEY_GOV_INTEREST:
             readings.append(_read_gov_interest(data, as_of))
+        elif spec.key == config.KEY_HOUSE_PRICE_GAP:
+            series = data.derived.get(config.KEY_HOUSE_PRICE_GAP)
+            latest = series.at_or_before(as_of) if series is not None else None
+            if latest is None:
+                readings.append(
+                    _reading(spec.key, available=False, signal=False, note_de="nicht verfügbar")
+                )
+            else:
+                readings.append(
+                    _reading(
+                        spec.key,
+                        available=True,
+                        signal=is_house_price_gap_signal(latest.value),
+                        value=latest.value,
+                    )
+                )
+        elif spec.key == config.KEY_BIS_DSR:
+            series = data.derived.get(config.KEY_BIS_DSR)
+            latest = series.at_or_before(as_of) if series is not None else None
+            raw_series = data.series.get(spec.key)
+            raw_latest = raw_series.at_or_before(as_of) if raw_series is not None else None
+            raw_observations = (
+                [observation.value for observation in raw_series.observations]
+                if raw_series is not None
+                else []
+            )
+            if latest is None or raw_latest is None or not raw_observations:
+                readings.append(
+                    _reading(spec.key, available=False, signal=False, note_de="nicht verfügbar")
+                )
+            else:
+                mean = sum(raw_observations) / len(raw_observations)
+                note = f"DSR {_format_de(raw_latest.value, 1)} % · Mittel {_format_de(mean, 1)} %"
+                readings.append(
+                    _reading(
+                        spec.key,
+                        available=True,
+                        signal=is_bis_dsr_signal(latest.value),
+                        value=latest.value,
+                        note_de=note,
+                    )
+                )
+        elif spec.key == config.KEY_SLOOS_CI:
+            latest = data.series[spec.key].at_or_before(as_of)
+            if latest is None:
+                readings.append(
+                    _reading(spec.key, available=False, signal=False, note_de="nicht verfügbar")
+                )
+            else:
+                readings.append(
+                    _reading(
+                        spec.key,
+                        available=True,
+                        signal=is_sloos_ci_signal(latest.value),
+                        value=latest.value,
+                    )
+                )
+        elif spec.key == config.KEY_YIELD_10Y2Y:
+            latest = data.series[spec.key].at_or_before(as_of)
+            if latest is None:
+                readings.append(
+                    _reading(spec.key, available=False, signal=False, note_de="nicht verfügbar")
+                )
+            else:
+                readings.append(
+                    _reading(
+                        spec.key,
+                        available=True,
+                        signal=is_yield_2y_signal(latest.value),
+                        value=latest.value,
+                    )
+                )
         elif spec.key in (
             config.KEY_CREDIT_CARD_DELINQUENCY,
             config.KEY_BUSINESS_DELINQUENCY,
@@ -600,10 +735,14 @@ __all__ = [
     "IndicatorReading",
     "country_history",
     "is_bank_failure_event",
+    "is_bis_dsr_signal",
     "is_dsr_signal",
     "is_gap_signal",
     "is_growth_signal",
+    "is_house_price_gap_signal",
     "is_margin_signal",
+    "is_sloos_ci_signal",
+    "is_yield_2y_signal",
     "is_yield_signal",
     "one_sided_hp_gap",
 ]

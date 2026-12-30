@@ -96,32 +96,12 @@
   </header>
   <main>
     <p id="ladehinweis" class="muted">Daten werden geladen …</p>
-    <details id="kapitel-1" open>
-      <summary><h2>{{ board_text.CHAPTER_TITLES_DE["kapitel-1"] }}</h2></summary>
-      <h3>{{ board_text.THESES_HEADING_DE }}</h3>
-      {% for block in thesis_assignments.theses %}
-      <div class="card">
-        <h4>{{ block.label_de }}</h4>
-        <p><strong>„{{ board_text.THESIS_STATEMENTS_DE[block.key] }}"</strong></p>
-        <ul>
-          {% for row in block.basis %}
-          <li><strong>{{ row.title_de }}</strong> <span class="muted">{{ row.role_de }}{% if row.note_de %}: {{ row.note_de }}{% endif %}</span></li>
-          {% endfor %}
-          {% for row in block.observation %}
-          <li><strong>{{ row.title_de }}</strong> <span class="muted">{{ row.role_de }}{% if row.note_de %}: {{ row.note_de }}{% endif %}</span></li>
-          {% endfor %}
-          {% for row in thesis_assignments.cross_cutting %}
-          <li><strong>{{ row.title_de }}</strong> <span class="muted">{{ row.role_de }}{% if row.note_de %}: {{ row.note_de }}{% endif %}</span></li>
-          {% endfor %}
-        </ul>
-      </div>
-      {% endfor %}
-    </details>
 
-    {% set chapter_theses = [("kapitel-2", "these_1", 1), ("kapitel-3", "these_2", 2), ("kapitel-4", "these_3", 3)] %}
+    {% set chapter_theses = [("kapitel-1", "these_1", 1), ("kapitel-2", "these_2", 2), ("kapitel-3", "these_3", 3)] %}
     {% for chapter_key, thesis_key, thesis_nr in chapter_theses %}
-    <details id="{{ chapter_key }}">
+    <details id="{{ chapter_key }}"{% if thesis_nr == 1 %} open{% endif %}>
       <summary><h2>{{ board_text.CHAPTER_TITLES_DE[chapter_key] }}</h2></summary>
+      <p><strong>„{{ board_text.THESIS_STATEMENTS_DE[thesis_key] }}"</strong></p>
       <h3>{{ board_text.THESIS_BACKTEST_TITLE_DE }}</h3>
       <div id="these-{{ thesis_nr }}-backtest"></div>
       <h3>{{ board_text.THESIS_RATING_TITLE_DE }}</h3>

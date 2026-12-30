@@ -185,9 +185,11 @@ def test_tc_3_2_chapter_two_assignment_follows_patched_config(
     site_dir = tmp_path / "site"
     render.render_dashboard(cache_dir, AS_OF, site_dir, mode="keyless")
     html = (site_dir / "dashboard.html").read_text(encoding="utf-8")
+    data = json.loads((site_dir / "data" / "dashboard_data.json").read_text(encoding="utf-8"))
+    indicators = {item["key"]: item for item in data["countries"][0]["indicators"]}
 
-    assert "2,5 %" in html
-    assert "2,5 pp" in html
+    assert indicators[config.KEY_MARGIN_DEBT]["threshold_value"] == 2.5
+    assert indicators[config.KEY_BAA_SPREAD]["threshold_value"] == 2.5
     assert "Methodik" not in html
     assert "Gewichte und Signal-Schwellen" not in html
 
@@ -456,7 +458,7 @@ def test_tc_3_10_top_level_sections_are_details_with_open_flags_and_summaries(
     site_dir, _ = _render(tmp_path, monkeypatch)
     html, data = _read_outputs(site_dir)
 
-    assert html.count("<details") == 4
+    assert html.count("<details") == 3
     for section_id, expected_title in SECTION_TITLES.items():
         assert len(re.findall(rf'<details[^>]*\bid="{re.escape(section_id)}"', html)) == 1
         assert f'<section id="{section_id}"' not in html

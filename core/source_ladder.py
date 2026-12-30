@@ -19,6 +19,7 @@ from core import (
     cache,
     config,
     fetch_alpha,
+    fetch_bis,
     fetch_fred,
     fetch_market,
     fetch_sec,
@@ -236,6 +237,8 @@ def _default_source(series: config.Series) -> str:
         return config.SOURCE_YAHOO
     if series.source == config.TREASURY:
         return config.SOURCE_TREASURY
+    if series.source == config.BIS:
+        return config.SOURCE_BIS
     return config.SOURCE_FRED_REST
 
 
@@ -244,6 +247,8 @@ def _default_url(series: config.Series, mode: str) -> str:
         return config.YAHOO_CHART_BASE
     if series.source == config.TREASURY:
         return config.TREASURY_API_BASE
+    if series.source == config.BIS:
+        return fetch_bis.bis_series_url(series.id)
     if mode == config.MODE_KEYED:
         return config.FRED_API_BASE
     return config.FRED_GRAPHG_CSV_URL
@@ -272,6 +277,8 @@ def _previous_source(
         return config.SOURCE_FRED_REST if mode == config.MODE_KEYED else config.SOURCE_FRED_KEYLESS
     if series.source == config.TREASURY:
         return config.SOURCE_TREASURY
+    if series.source == config.BIS:
+        return config.SOURCE_BIS
     return _default_source(series)
 
 
@@ -293,6 +300,7 @@ def refresh_cache(
     sec_transport: fetch_fred.Transport = fetch_sec.sec_http_get,
     alpha_transport: fetch_fred.Transport = fetch_fred.http_get,
     treasury_transport: fetch_fred.Transport = fetch_fred.http_get,
+    bis_transport: fetch_fred.Transport = fetch_fred.http_get,
     timeout: float = config.FETCH_TIMEOUT_SECONDS,
     sleep: fetch_fred.Sleep = time.sleep,
     now: Clock = _utc_now,
@@ -338,6 +346,13 @@ def refresh_cache(
                 item,
                 as_of,
                 treasury_transport=treasury_transport,
+                timeout=timeout,
+            )
+            item_mode = config.MODE_KEYLESS
+        elif item.source == config.BIS:
+            fetcher = _bis_fetcher(
+                item,
+                bis_transport=bis_transport,
                 timeout=timeout,
             )
             item_mode = config.MODE_KEYLESS
@@ -630,6 +645,22 @@ def _treasury_fetcher(
             series.id,
             as_of=as_of,
             transport=treasury_transport,
+            timeout=timeout,
+        )
+
+    return fetcher
+
+
+def _bis_fetcher(
+    series: config.Series,
+    *,
+    bis_transport: fetch_fred.Transport,
+    timeout: float,
+) -> LadderFetcher:
+    def fetcher() -> cache.FetchedSeries:
+        return fetch_bis.fetch_bis_series(
+            series.id,
+            transport=bis_transport,
             timeout=timeout,
         )
 

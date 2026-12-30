@@ -18,6 +18,8 @@ from pathlib import Path
 FRED = "fred"
 YAHOO = "yahoo"
 TREASURY = "treasury"
+BIS = "bis"
+BIS_DSR_SERIES_ID = "Q.US.P"
 
 
 @dataclass(frozen=True)
@@ -81,6 +83,24 @@ SERIES: tuple[Series, ...] = (
     Series("BNKTTLA641N", FRED, "US-Bankausfälle je Jahr (FDIC)", date(1934, 1, 1)),
     Series("T10Y3M", FRED, "Zinsdifferenz 10 Jahre minus 3 Monate, USA", date(1982, 4, 1)),
     Series("T10Y2Y", FRED, "Zinsdifferenz 10 Jahre minus 2 Jahre, USA", date(1976, 6, 1)),
+    Series(
+        "QUSR628BIS",
+        FRED,
+        "Realer Hauspreisindex USA (BIS, CPI-deflationiert)",
+        date(1970, 1, 1),
+    ),
+    Series(
+        "DRTSCILM",
+        FRED,
+        "SLOOS: Nettoanteil Banken mit gestrafften C&I-Kreditstandards (große/mittlere Firmen)",
+        date(1990, 4, 1),
+    ),
+    Series(
+        BIS_DSR_SERIES_ID,
+        BIS,
+        "BIS-Debt-Service-Ratio privater nichtfinanzieller Sektor USA",
+        date(1999, 1, 1),
+    ),
     Series(
         "^GSPC",
         YAHOO,
@@ -183,6 +203,8 @@ SERIES_BY_ID: dict[str, Series] = {series.id: series for series in SERIES}
 # Credit-to-GDP-Gap: einseitiger HP-Filter, λ = 1600 (Quartal), Warm-up 40 Quartale (D-07).
 HP_FILTER_LAMBDA = 1600.0
 HP_FILTER_WARMUP_QUARTERS = 40
+# Hauspreis-Gap: BIS-Methodik mit λ = 400 000 (D-51).
+HP_FILTER_LAMBDA_PROPERTY = 400000.0
 
 # Absolute Literatur-Schwellen, hier final gepinnt (TC-4.10, D-09). Keine Kalibrierung.
 GAP_SIGNAL_THRESHOLD_PP = 10.0  # BIS-Frühwarn-Referenz
@@ -204,6 +226,9 @@ AI_NET_DEBT_GROWTH_THRESHOLD_PERCENT = 10.0
 AI_EMISSIONS_THRESHOLD_USD = 0.0
 AI_DEALS_RECENT_MONTHS = 12
 GOV_INTEREST_GDP_THRESHOLD_PERCENT = 3.0
+HOUSE_PRICE_GAP_SIGNAL_THRESHOLD_PERCENT = 11.0  # BIS-Frühwarn-Referenz (D-51)
+SLOOS_CI_STRENGTHENING_THRESHOLD_PP = 20.0  # IMF WP/08/161 (D-51)
+BIS_DSR_DEVIATION_THRESHOLD_PP = 1.4  # BIS Quarterly Review 2018 (D-51)
 
 # Thesenfeste SDI-Gewichte (OQ-003, D-08). Die Schulden-/Kreditfamilie trägt immer 0,80;
 # die Yield Curve ist reines Bestätigungs-Overlay mit 0,20 und wird nie hochskaliert.
@@ -225,6 +250,10 @@ KEY_CREDIT_CARD_DELINQUENCY = "credit_card_delinquency"
 KEY_BUSINESS_DELINQUENCY = "business_delinquency"
 KEY_BAA_SPREAD = "baa_spread"
 KEY_GOV_INTEREST = "gov_interest"
+KEY_HOUSE_PRICE_GAP = "house_price_gap"
+KEY_SLOOS_CI = "sloos_ci"
+KEY_BIS_DSR = "bis_dsr"
+KEY_YIELD_10Y2Y = "yield_10y2y"
 
 
 @dataclass(frozen=True)
@@ -364,6 +393,46 @@ INDICATOR_SPECS: tuple[IndicatorSpec, ...] = (
         unit_de="Mrd. USD",
         value_decimals=1,
     ),
+    IndicatorSpec(
+        KEY_HOUSE_PRICE_GAP,
+        "Realer Hauspreis-Gap (BIS)",
+        FAMILY_OBSERVATION,
+        0.00,
+        "> 11 %",
+        "BIS via FRED (QUSR628BIS); einseitiger HP-Filter (design.md D-51)",
+        unit_de="%",
+        value_decimals=1,
+    ),
+    IndicatorSpec(
+        KEY_SLOOS_CI,
+        "SLOOS-Kreditstandards C&I (große/mittlere Firmen)",
+        FAMILY_OBSERVATION,
+        0.00,
+        "> 20 pp Netto-Straffung",
+        "FRED (SLOOS, DRTSCILM; design.md D-51)",
+        unit_de="pp",
+        value_decimals=1,
+    ),
+    IndicatorSpec(
+        KEY_BIS_DSR,
+        "BIS-Debt-Service-Ratio (Abweichung vom Mittel)",
+        FAMILY_OBSERVATION,
+        0.00,
+        "> 1,4 pp über langfristigem Mittel",
+        "BIS Data Portal (Q.US.P; design.md D-51)",
+        unit_de="pp",
+        value_decimals=2,
+    ),
+    IndicatorSpec(
+        KEY_YIELD_10Y2Y,
+        "Zinsdifferenz 10y−2y (Robustheitscheck)",
+        FAMILY_OBSERVATION,
+        0.00,
+        "≤ 0 pp (Inversion)",
+        "FRED (T10Y2Y); Robustheitscheck (design.md D-51)",
+        unit_de="pp",
+        value_decimals=2,
+    ),
 )
 
 INDICATOR_BY_KEY: dict[str, IndicatorSpec] = {spec.key: spec for spec in INDICATOR_SPECS}
@@ -394,6 +463,10 @@ COUNTRY_SERIES: dict[str, dict[str, tuple[str, ...]]] = {
         KEY_BUSINESS_DELINQUENCY: ("DRBLACBS",),
         KEY_BAA_SPREAD: ("BAA10Y",),
         KEY_GOV_INTEREST: (TREASURY_INTEREST_SERIES_ID,),
+        KEY_HOUSE_PRICE_GAP: ("QUSR628BIS",),
+        KEY_SLOOS_CI: ("DRTSCILM",),
+        KEY_BIS_DSR: (BIS_DSR_SERIES_ID,),
+        KEY_YIELD_10Y2Y: ("T10Y2Y",),
     },
 }
 COUNTRIES: tuple[str, ...] = tuple(COUNTRY_SERIES)
@@ -493,6 +566,7 @@ def active_crises(include_2022: bool | None = None) -> tuple[Crisis, ...]:
 
 # --- Abruf-Konstanten (design.md D-02, D-05, § 3, C-005) --------------------
 
+BIS_API_BASE = "https://stats.bis.org/api/v2/data/dataflow/BIS/WS_DSR/1.0/"
 FRED_API_BASE = "https://api.stlouisfed.org/fred/series/observations"
 # Keyless-Degrad: derselbe Datenbestand ohne Zugangsdaten (FR-002, OQ-001-Antwort).
 FRED_GRAPHG_CSV_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv"
@@ -570,6 +644,7 @@ SOURCE_STOOQ = "Stooq"
 SOURCE_SEC = "SEC EDGAR (XBRL companyfacts)"
 SOURCE_ALPHA_VANTAGE = "Alpha Vantage"
 SOURCE_TREASURY = "U.S. Treasury Fiscal Data API"
+SOURCE_BIS = "BIS Data Portal (Statistik-API)"
 
 # Treasury Fiscal Data API (FR-028–FR-030, D-18): keyless, offizielle JSON-API; der Abruf
 # holt nur das rollierende Fenster bis as_of (API-Fensterabfragen über > 1 Jahr
@@ -907,15 +982,12 @@ CHAPTER_KEYS: tuple[str, ...] = (
     "kapitel-1",
     "kapitel-2",
     "kapitel-3",
-    "kapitel-4",
 )
 CHAPTER_TITLES_DE: dict[str, str] = {
-    "kapitel-1": "1: Die Thesen und ihre Indikatoren",
-    "kapitel-2": "2: Backtesting und Bewertung von These 1",
-    "kapitel-3": "3: Backtesting und Bewertung von These 2",
-    "kapitel-4": "4: Backtesting und Bewertung von These 3",
+    "kapitel-1": "1: Backtesting und Bewertung von These 1",
+    "kapitel-2": "2: Backtesting und Bewertung von These 2",
+    "kapitel-3": "3: Backtesting und Bewertung von These 3",
 }
-THESES_HEADING_DE = "Die drei Thesen"
 THESIS_BACKTEST_TITLE_DE = "Backtest"
 THESIS_RATING_TITLE_DE = "Bewertung"
 THESIS_INDICATORS_HEADING_DE = "Indikatoren"
@@ -949,13 +1021,16 @@ THESIS_3_NOT_QUALIFYING_LABEL_DE = "Nicht qualifiziert"
 THESIS_3_WITHOUT_PRICE_LABEL_DE = "Ohne Kursdaten"
 
 THESIS_THRESHOLDED_INDICATORS: dict[str, tuple[str, ...]] = {
-    "these_1": (KEY_MARGIN_DEBT,),
+    "these_1": (KEY_MARGIN_DEBT, KEY_HOUSE_PRICE_GAP),
     "these_2": (
         KEY_MARGIN_DEBT,
         KEY_BANK_FAILURES,
         KEY_BANK_INDEX,
         KEY_BUSINESS_DELINQUENCY,
         KEY_BAA_SPREAD,
+        KEY_SLOOS_CI,
+        KEY_BIS_DSR,
+        KEY_HOUSE_PRICE_GAP,
     ),
     "these_3": (KEY_YIELD_CURVE,),
 }
@@ -969,6 +1044,11 @@ THESIS_OBSERVATION_GROUPS: dict[str, tuple[tuple[str, str], ...]] = {
     "these_1": (),
     "these_2": (),
     "these_3": (),
+}
+THESIS_ROBUSTNESS_INDICATORS: dict[str, tuple[str, ...]] = {
+    "these_1": (),
+    "these_2": (),
+    "these_3": (KEY_YIELD_10Y2Y,),
 }
 THESIS_CROSS_CUTTING_SDI_KEY = "sdi"
 THESIS_CROSS_CUTTING_SDI_TITLE_DE = "SDI/Gefahrenstatus"
@@ -999,6 +1079,16 @@ def thesis_indicator_keys(thesis_key: str) -> tuple[str, ...]:
     return tuple(keys)
 
 
+def backtest_indicator_keys(thesis_key: str) -> tuple[str, ...]:
+    """Indikatoren einer These plus Robustheitschecks für die Backtest-Anzeige (D-51)."""
+
+    keys: list[str] = list(thesis_indicator_keys(thesis_key))
+    for key in THESIS_ROBUSTNESS_INDICATORS.get(thesis_key, ()):
+        if key not in keys:
+            keys.append(key)
+    return tuple(keys)
+
+
 def thesis_indicator_title_de(key: str) -> str:
     """Titel eines Thesis-Indikators inkl. Gruppen und SDI (FR-028–FR-030)."""
 
@@ -1019,6 +1109,7 @@ THESIS_ROLE_OBSERVATION_DE = "Schwellen-Indikator"
 THESIS_ROLE_CONFIRMING_DE = "Schwellen-Indikator"
 THESIS_ROLE_KI_OBSERVATION_DE = "Schwellen-Indikator"
 THESIS_ROLE_CROSS_CUTTING_DE = "Thesenübergreifend"
+THESIS_ROLE_ROBUSTNESS_DE = "Robustheitscheck (nicht Urteilsbasis)"
 
 _THESIS_RULE_DE = (
     "Urteilsbasis sind alle der These zugeordneten Indikatoren. "
@@ -1058,12 +1149,12 @@ BACKTEST_OAS_REFERENCE_DE = (
 BACKTEST_CROSS_REFERENCE_TEMPLATE_DE = "{title_de}: Signalreihe bei {label_de}"
 BACKTEST_ROLE_NOT_ASSIGNED_DE = "nicht dieser These zugeordnet"
 
-# Erklärungssatz je Backtest-Zeile und These (D-38, FR-025): ein kurzer Satz in
+# Erklärungssatz je Backtest-Zeile und These (D-38, D-51, FR-025): ein kurzer Satz in
 # einfachen Worten, der nennt, was der Eintrag misst oder ist (nur bestehende
 # Definitionen, Titel, Schwellen, Quellen, Glossar) und welchen Zusammenhang er
-# mit der jeweiligen These hat. 18 Einträge × 3 Thesen = 54 Sätze; Schlüssel je
-# These sind die Spec-Keys aus INDICATOR_SPECS, die Gruppen-Keys aus
-# THESIS_OBSERVATION_GROUPS und der SDI-Key.
+# mit der jeweiligen These hat. Schlüssel je These sind die Spec-Keys aus
+# INDICATOR_SPECS (inkl. Robustheits- und Beobachtungs-Indikatoren), die
+# Gruppen-Keys aus THESIS_OBSERVATION_GROUPS und der SDI-Key.
 BACKTEST_CONTEXT_SENTENCES_DE: dict[str, dict[str, str]] = {
     "these_1": {
         KEY_CREDIT_GAP: (
@@ -1117,6 +1208,10 @@ BACKTEST_CONTEXT_SENTENCES_DE: dict[str, dict[str, str]] = {
         KEY_GOV_INTEREST: (
             "Die Staatszinslast misst die Zinsausgaben der US-Bundesregierung der letzten 12 "
             "Monate; sie ist thesenübergreifend und steht hier als Kontext."
+        ),
+        KEY_HOUSE_PRICE_GAP: (
+            "Der reale Hauspreis-Gap misst die Abweichung realer Wohnimmobilienpreise vom "
+            "langfristigen Trend; er ist Urteilsbasis für diese These."
         ),
         AI_DEBT_GAP_KEY: (
             "Die Finanzierungslücke misst Capex minus operativen Cashflow der KI-Firmen; sie "
@@ -1198,6 +1293,20 @@ BACKTEST_CONTEXT_SENTENCES_DE: dict[str, dict[str, str]] = {
             "Die Staatszinslast misst die Zinsausgaben der US-Bundesregierung der letzten 12 "
             "Monate; sie ist thesenübergreifend und steht hier als Kontext."
         ),
+        KEY_SLOOS_CI: (
+            "Die SLOOS-Kreditstandards messen den Nettoanteil der Banken, die Standards für "
+            "C&I-Kredite an große und mittlere Firmen straffen; sie sind Urteilsbasis für "
+            "diese These."
+        ),
+        KEY_BIS_DSR: (
+            "Die BIS-Debt-Service-Ratio misst den Schuldendienst des privaten nichtfinanziellen "
+            "Sektors am Einkommen als Abweichung vom langfristigen Mittel; sie ist "
+            "Urteilsbasis für diese These."
+        ),
+        KEY_HOUSE_PRICE_GAP: (
+            "Der reale Hauspreis-Gap misst die Abweichung realer Wohnimmobilienpreise vom "
+            "langfristigen Trend; er ist Urteilsbasis für diese These."
+        ),
         AI_DEBT_GAP_KEY: (
             "Die Finanzierungslücke misst Capex minus operativen Cashflow der KI-Firmen; in "
             "dieser These steht sie nur der Vollständigkeit halber."
@@ -1277,6 +1386,10 @@ BACKTEST_CONTEXT_SENTENCES_DE: dict[str, dict[str, str]] = {
         KEY_GOV_INTEREST: (
             "Die Staatszinslast misst die Zinsausgaben der US-Bundesregierung der letzten 12 "
             "Monate; sie ist thesenübergreifend und steht hier als Kontext."
+        ),
+        KEY_YIELD_10Y2Y: (
+            "Die Zinsdifferenz 10y−2y vergleicht den 10-Jahres-Zins mit dem 2-Jahres-Zins; "
+            "sie ist in dieser These Robustheitscheck, nicht Urteilsbasis."
         ),
         AI_DEBT_GAP_KEY: (
             "Die Finanzierungslücke misst Capex minus operativen Cashflow der KI-Firmen; in "

@@ -542,12 +542,12 @@ Dashboard-Sektion umgesetzt (Body-Dateien zur Issue-Anlage; [#8.3] blockiert von
 | FR-017 Gefahrenstatus | § 5 Alarmlogik |
 | FR-018 Dashboard | D-14 (Methodik-Anzeige entfällt — D-27), D-19 (Öffnungszustände ersetzt durch D-20/D-27; Summary-Hinweise entfallen — D-34; Stamp-Zeile entfällt — D-35), D-27, D-30, D-33, D-34, D-35, D-37, D-38, Ticket 5 |
 | FR-019 Deploy | D-12, § 7 |
-| FR-025 Kapitelstruktur | D-18, D-20 (ersetzt durch D-27), D-21, D-23, D-27, D-28, D-29, D-30, D-33, D-34, D-35, D-37, D-38 |
-| FR-026 Thesen (Kapitel 1) | D-21, D-27, D-33, D-37 |
-| FR-027 Thesen-Bewertung | D-22, D-25, D-31, D-35, D-36, D-37 |
-| FR-028 Indikatoren These 1 | D-07, D-16 (KI-Beobachtungen), D-18 (Staatszinslast), D-21, § 3, § 5 |
-| FR-029 Indikatoren These 2 | D-10, D-16 (Kreditspreads), D-17, D-18, D-21, § 3, § 5, § 7a |
-| FR-030 Indikatoren These 3 | D-08, D-18 (Staatszinslast), D-21, § 3, § 5 |
+| FR-025 Kapitelstruktur | D-18, D-20 (ersetzt durch D-27), D-21, D-23, D-27, D-28, D-29, D-30, D-33, D-34, D-35, D-37, D-38, D-50 |
+| FR-026 Thesen | D-21, D-27, D-33, D-37, D-50 |
+| FR-027 Thesen-Bewertung | D-22, D-25, D-31, D-35, D-36, D-37, D-50 |
+| FR-028 Indikatoren These 1 | D-07, D-16 (KI-Beobachtungen), D-18 (Staatszinslast), D-21, D-51, § 3, § 5 |
+| FR-029 Indikatoren These 2 | D-10, D-16 (Kreditspreads), D-17, D-18, D-21, D-51, § 3, § 5, § 7a |
+| FR-030 Indikatoren These 3 | D-08, D-18 (Staatszinslast), D-21, D-51, § 3, § 5 |
 | NFR-001–NFR-006 | D-15; § 2 Budget; § 9 Canary; § 7; D-12/D-03 |
 | C-001–C-008 | D-02 (C-001, Re-Pin 2026-12-13), D-16 (C-001, SEC-Neuaufnahme 2026-12-16); § 3/D-07 (C-002); § 3/§ 6 (C-003); D-10/§ 3 (C-004); D-05 (C-005); § 6.7 (C-006); § 3 (C-007); D-12/§ 7 (C-008) |
 
@@ -1477,3 +1477,27 @@ unverändert. 5. Tests nach D-32/D-35/D-36/D-37. Unberührt:
   dieselbe Trefferregel; eine Reihe ohne mindestens einen gültigen Treffer ist kein Indikator und
   entfällt aus Thesen-Zuordnung, Bewertung und Backtest-Anzeige. Schwellen und Krisenliste bleiben
   unverändert, keine Kalibrierung auf das Ergebnis.
+
+- **D-50 Kapitel 1 entfernt, ein Kapitel je These (Nutzerentscheidung 2026-12-30; FR-025–FR-027;
+  ersetzt D-37/D-42 für die Kapitelstruktur):** Drei Top-Level-Details `kapitel-1`…`kapitel-3`,
+  Titel „1: Backtesting und Bewertung von These 1" bis „3: Backtesting und Bewertung von These 3",
+  `kapitel-1` offen. Der frühere Kapitel-1-Überblick entfällt: `THESES_HEADING_DE`, die
+  Thesen-Karten mit Zuordnungslisten sowie `_thesis_assignment_context`/`thesis_assignments` sind
+  entfernt; der wörtliche Thesensatz (FR-026) steht in seinem Kapitel vor dem Backtest. Kapitel 1
+  enthält nach der Bewertung weiter die KI-Schulden-Blöcke, Kapitel 2 die Kreditspreads. Tests
+  prüfen drei Kapitel, den Aussagesatz je Kapitel und das Fehlen der Übersicht.
+
+- **D-51 Zusätzliche Leading-Indikatoren und BIS-Quelle (Nutzerentscheidung 2026-12-30;
+  FR-028–FR-030, C-001):** Neue thresholded Beobachtungs-Indikatoren (Familie Beobachtung,
+  Gewicht 0, `has_signal_threshold=True`): These 1 und 2 realer Hauspreis-Gap (`house_price_gap`,
+  FRED `QUSR628BIS`, einseitiger HP-Filter λ = 400 000, Warm-up 40 Quartale, Schwelle > 11 %);
+  These 2 SLOOS-Kreditstandards C&I große/mittlere Firmen (`sloos_ci`, FRED `DRTSCILM` ab 1990-Q2,
+  > 20 pp Netto-Straffung) und BIS-Debt-Service-Ratio (`bis_dsr`, BIS Data Portal `Q.US.P` ab
+  1999-Q1, Abweichung vom laufenden Mittel, > 1,4 pp; neue keyless Quelle `core/fetch_bis.py`,
+  `SOURCE_BIS`, C-001). These 3 behält die Yield Curve als Urteilsbasis; `yield_10y2y` (FRED
+  `T10Y2Y`) erscheint als Robustheitscheck in Backtest-Tabelle und Rating-Zeile, zählt aber nicht
+  ins Urteil (`THESIS_ROBUSTNESS_INDICATORS`, `backtest_indicator_keys`,
+  `THESIS_ROLE_ROBUSTNESS_DE`). Die neuen Indikatoren sind nicht Teil des SDI (Gewicht 0);
+  Datenlücken bleiben „nicht verfügbar" (FR-004). Tests prüfen Schwellenkanten, Gap-/Mittel-
+  Ableitung, Lookahead-Wächter, BIS-Fetcher/Ladder und dass der Robustheitscheck nicht
+  Urteilsbasis ist.
