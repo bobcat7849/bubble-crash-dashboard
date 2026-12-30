@@ -853,9 +853,9 @@ CHAPTER_KEYS: tuple[str, ...] = (
     "kapitel-3",
 )
 CHAPTER_TITLES_DE: dict[str, str] = {
-    "kapitel-1": "1: Backtesting und Bewertung von These 1",
-    "kapitel-2": "2: Backtesting und Bewertung von These 2",
-    "kapitel-3": "3: Backtesting und Bewertung von These 3",
+    "kapitel-1": f"These: {THESIS_STATEMENTS_DE['these_1']}",
+    "kapitel-2": f"These: {THESIS_STATEMENTS_DE['these_2']}",
+    "kapitel-3": f"These: {THESIS_STATEMENTS_DE['these_3']}",
 }
 THESIS_BACKTEST_TITLE_DE = "Backtest"
 THESIS_RATING_TITLE_DE = "Bewertung"

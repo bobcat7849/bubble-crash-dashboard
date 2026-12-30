@@ -101,7 +101,6 @@
     {% for chapter_key, thesis_key, thesis_nr in chapter_theses %}
     <details id="{{ chapter_key }}"{% if thesis_nr == 1 %} open{% endif %}>
       <summary><h2>{{ board_text.CHAPTER_TITLES_DE[chapter_key] }}</h2></summary>
-      <p><strong>„{{ board_text.THESIS_STATEMENTS_DE[thesis_key] }}"</strong></p>
       <h3>{{ board_text.THESIS_BACKTEST_TITLE_DE }}</h3>
       <div id="these-{{ thesis_nr }}-backtest"></div>
       <h3>{{ board_text.THESIS_RATING_TITLE_DE }}</h3>

@@ -243,7 +243,7 @@ Mit Schema 5 entfallen `bubble_board` und `countries[].sdi`; `ki_schulden` führ
 Eine statische, deutsche `dashboard.html` (CSS inline, kein CDN, relative Pfade), dazu die
 byteidentische Kopie `index.html` für die Root-URL; die Daten lädt Client-JS aus
 `data/dashboard_data.json`. Drei Top-Level-`<details>` (`kapitel-1`…`kapitel-3`, Titel
-„1: Backtesting und Bewertung von These 1" …), `kapitel-1` offen, Summary zeigt nur den Titel;
+„These: <Thesensatz>" aus `CHAPTER_TITLES_DE`), `kapitel-1` offen, Summary zeigt nur den Titel;
 Navigation mit den vollen Kapiteltiteln. Kein Methodik-Bereich, kein Footer, keine Stamp-Zeile.
 
 Je Kapitel: These wörtlich (FR-026); `h3 Backtest` (JS füllt `these-N-backtest`); `h3 Bewertung`

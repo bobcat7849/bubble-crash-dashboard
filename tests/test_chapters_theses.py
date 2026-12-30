@@ -242,7 +242,7 @@ def test_tc_13_3_theses_contract_in_html_and_json(tmp_path: Path) -> None:
         assert entry["key"] == key
         assert entry["nr"] == config.THESIS_KEYS.index(key) + 1
         assert entry["statement_de"] == config.THESIS_STATEMENTS_DE[key]
-        assert html.count(entry["statement_de"]) == 1
+        assert html.count(entry["statement_de"]) == 2
         chapter = _section_html(html, chapter_key)
         assert chapter.count(entry["statement_de"]) == 1
         assert entry["verdict_de"]
@@ -823,9 +823,7 @@ def test_tc_13_10_no_overview_chapter_and_one_chapter_per_thesis(tmp_path: Path)
         for other_key in config.THESIS_KEYS:
             if other_key != thesis_key:
                 assert config.THESIS_STATEMENTS_DE[other_key] not in chapter
-        assert config.CHAPTER_TITLES_DE[chapter_key].startswith(
-            str(config.THESIS_KEYS.index(thesis_key) + 1) + ":"
-        )
+        assert config.CHAPTER_TITLES_DE[chapter_key] == f"These: {statement}"
     assert "Gefahrenstatus USA" not in html
     assert "laender-inhalt" not in html
     assert "these-1-backtest" in _section_html(html, "kapitel-1")
