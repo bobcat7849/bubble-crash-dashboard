@@ -143,7 +143,7 @@ def _refresh_sec(
 # --- TC-10.1 -----------------------------------------------------------------
 
 
-def test_tc_10_1_offline_stub_over_empty_cache_names_all_firms_and_spreads(
+def test_tc_10_1_offline_stub_over_empty_cache_names_all_firms(
     empty_cache_dir: Path,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -165,8 +165,6 @@ def test_tc_10_1_offline_stub_over_empty_cache_names_all_firms_and_spreads(
     assert code == 0
     for firm in config.AI_BASKET:
         assert f"{firm.name}: nicht verfügbar" in output
-    for series_id in ("BAMLC0A0CM", "BAMLC0A4CBBB", "BAMLH0A0HYM2"):
-        assert f"{series_id}: nicht verfügbar" in output
 
 
 # --- TC-10.2 -----------------------------------------------------------------
@@ -644,12 +642,9 @@ def test_tc_10_8_missing_tag_is_unavailable_per_firm_size_not_firm_gap(
 # --- TC-10.9 -----------------------------------------------------------------
 
 
-def test_tc_10_9_oas_series_use_fred_ladder_with_pinned_start(tmp_path: Path) -> None:
-    oas_ids = ("BAMLC0A0CM", "BAMLC0A4CBBB", "BAMLH0A0HYM2")
-    oas_series = tuple(config.SERIES_BY_ID[series_id] for series_id in oas_ids)
-    for series in oas_series:
-        assert series.start == date(2023, 12, 1)
-        assert series.source == config.FRED
+def test_tc_10_9_series_use_pinned_starts_and_fred_ladder(tmp_path: Path) -> None:
+    for removed in ("BAMLC0A0CM", "BAMLC0A4CBBB", "BAMLH0A0HYM2"):
+        assert removed not in config.SERIES_BY_ID
 
     new_ids = {
         "DRCCLACBS",
@@ -662,7 +657,7 @@ def test_tc_10_9_oas_series_use_fred_ladder_with_pinned_start(tmp_path: Path) ->
     existing = tuple(
         (item.id, item.source, item.start, item.stooq_symbol)
         for item in config.SERIES
-        if item.id not in oas_ids and item.id != "^BKX" and item.id not in new_ids
+        if item.id != "^BKX" and item.id not in new_ids
     )
     assert existing == (
         ("QUSPAM770A", config.FRED, date(1945, 10, 1), None),
@@ -682,26 +677,26 @@ def test_tc_10_9_oas_series_use_fred_ladder_with_pinned_start(tmp_path: Path) ->
         ("^IXIC", config.YAHOO, date(1971, 2, 5), "^ndq"),
     )
 
+    series = config.SERIES_BY_ID["DRCCLACBS"]
+
     def handler(url: str, timeout: float) -> fetch_fred.HttpResponse:
-        series_id = next(item for item in oas_ids if item in url)
-        return fetch_fred.HttpResponse(200, f"observation_date,{series_id}\n2025-01-01,1.23\n")
+        return fetch_fred.HttpResponse(200, "observation_date,DRCCLACBS\n2025-01-01,2.5\n")
 
     cache_dir = tmp_path / "cache"
     report = source_ladder.refresh_cache(
         cache_dir,
         AS_OF,
-        series=oas_series,
+        series=(series,),
         environ={},
         fred_transport=FakeTransport(handler),
         sleep=lambda seconds: None,
     )
     assert report.mode == config.MODE_KEYLESS
-    for series_id in oas_ids:
-        entry = cache.read_series_entries(cache_dir)[series_id]
-        assert entry["mode"] == config.MODE_KEYLESS
-        assert entry["source"] == config.SOURCE_FRED_KEYLESS
-        assert entry["status"] == source_ladder.FRESH
-        assert entry["span"] == {"start": "2025-01-01", "end": "2025-01-01"}
+    entry = cache.read_series_entries(cache_dir)["DRCCLACBS"]
+    assert entry["mode"] == config.MODE_KEYLESS
+    assert entry["source"] == config.SOURCE_FRED_KEYLESS
+    assert entry["status"] == source_ladder.FRESH
+    assert entry["span"] == {"start": "2025-01-01", "end": "2025-01-01"}
     assert report.gaps == ()
 
 

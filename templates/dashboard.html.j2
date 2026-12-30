@@ -113,6 +113,13 @@
         <p><span class="badge {{ thesis.badge_class }}">{{ thesis.verdict_de }}</span></p>
         <p>{{ thesis.basis_de }}</p>
         {% if thesis.missing_note_de %}<p class="muted">{{ thesis.missing_note_de }}</p>{% endif %}
+        {% if thesis.danger_stage_de %}
+        <p>Gefahrenstatus: <span class="badge {{ thesis.danger_badge_class }}">{{ thesis.danger_stage_de }}</span>{% if thesis.danger_limited_data %} <span class="muted">{{ board_text.DANGER_LIMITED_NOTE_DE }}</span>{% endif %}</p>
+        <p class="muted">Treiber: {{ thesis.danger_drivers_de|join(", ") if thesis.danger_drivers_de else "keine" }}</p>
+        {% if thesis.danger_last_change_de %}<p class="muted">Letzter Stufenwechsel: {{ thesis.danger_last_change_de }}</p>{% endif %}
+        {% else %}
+        <p class="muted">Gefahrenstatus: {{ board_text.NO_DATA_DE }}</p>
+        {% endif %}
       </div>
       <h3>{{ board_text.THESIS_INDICATORS_HEADING_DE }}</h3>
       <table>
@@ -208,26 +215,6 @@
       </div>
       {% endfor %}
 
-      {% elif thesis_key == "these_2" %}
-      <h3>{{ ki_schulden.spreads.title_de }}</h3>
-      <p>{{ ki_schulden.spreads.definition_de }}</p>
-      <p class="muted">Herkunft: {{ ki_schulden.spreads.source_de }}</p>
-      <p>{{ ki_schulden.spreads.note_de }}</p>
-      {% for series_id in ki_schulden.spreads.series %}
-      {% set spread = ki_schulden.spreads.series[series_id] %}
-      <div class="card">
-        <h4>{{ series_id }} — {{ spread.title_de }}</h4>
-        {% if spread.available %}
-        <p><strong>{{ spread.value_display_de }} {{ spread.unit_de }}</strong> · Datenstand {{ spread.data_stand }} · Quelle {{ spread.source }}</p>
-        <svg class="sparkline spread-sparkline" viewBox="0 0 300 40" role="img" aria-label="Kreditspread-Verlauf">
-          <polyline points="{{ spread.sparkline_points }}"></polyline>
-        </svg>
-        <p class="muted">{{ spread.history|length }} Beobachtungen</p>
-        {% else %}
-        <p>{{ spread.value }} · Datenstand {{ spread.data_stand }} · Quelle {{ spread.source }}</p>
-        {% endif %}
-      </div>
-      {% endfor %}
       {% endif %}
     </details>
     {% endfor %}
@@ -271,16 +258,13 @@
       var CHART_WIDTH = 340;
       var CHART_HEIGHT = 54;
       var CHART_PAD = 3;
-      var COMPOSITE_THRESHOLD = Number("{{ js_config.composite_threshold }}".replace(",", "."));
       var NO_SIGNAL_ROW = "{{ board_text.BACKTEST_NO_SIGNAL_ROW_DE }}";
       var NOT_BACKTESTABLE = "{{ board_text.BACKTEST_NOT_BACKTESTABLE_DE }}";
       var KI_REFERENCE = "{{ board_text.BACKTEST_KI_REFERENCE_DE }}";
-      var OAS_REFERENCE = "{{ board_text.BACKTEST_OAS_REFERENCE_DE }}";
       var TABLE_HEADER_ROLE = "{{ board_text.BACKTEST_TABLE_HEADER_ROLE_DE }}";
       var TABLE_HEADER_PRECISION_RECALL = "{{ board_text.BACKTEST_TABLE_HEADER_PRECISION_RECALL_DE }}";
       var TABLE_HEADER_EPISODES = "{{ board_text.BACKTEST_TABLE_HEADER_EPISODES_DE }}";
       var TABLE_HEADER_SPARKLINE = "{{ board_text.BACKTEST_TABLE_HEADER_SPARKLINE_DE }}";
-      var SDI_KEY = "{{ board_text.THESIS_CROSS_CUTTING_SDI_KEY }}";
       var HITS_PREFIX = "{{ board_text.BACKTEST_HITS_PREFIX_DE }}";
       var HIT_LEAD_TEMPLATE = "{{ board_text.BACKTEST_HIT_LEAD_TEMPLATE_DE }}";
       var DATA_STAND_LABEL = "{{ board_text.DASHBOARD_DATA_STAND_LABEL_DE }}";
@@ -490,11 +474,9 @@
           var sentence = row.sentence_de ? '<div class="muted">' + esc(row.sentence_de) + "</div>" : "";
           var title = "<strong>" + esc(row.title_de) + "</strong>" + role + sentence;
           var indicator = indicatorsByKey[row.key];
-          if (row.reference === "ki" || row.reference === "oas") {
-            var reference = row.reference === "ki" ? KI_REFERENCE : OAS_REFERENCE;
-            var marker = row.reference === "ki" ? NOT_BACKTESTABLE : NO_SIGNAL_ROW;
-            html += "<tr><td>" + title + '</td><td colspan="2">' + esc(marker) +
-              '</td><td class="spark-cell"><span class="muted">' + esc(reference) + "</span></td></tr>";
+          if (row.reference === "ki") {
+            html += "<tr><td>" + title + '</td><td colspan="2">' + esc(NOT_BACKTESTABLE) +
+              '</td><td class="spark-cell"><span class="muted">' + esc(KI_REFERENCE) + "</span></td></tr>";
             return;
           }
           var sparkCell = '<td class="spark-cell">' +
@@ -525,15 +507,6 @@
           country.indicators.forEach(function (indicator) {
             indicatorsByKey[indicator.key] = indicator;
           });
-          if (country.sdi && country.sdi.history && country.sdi.history.length) {
-            indicatorsByKey[SDI_KEY] = {
-              key: SDI_KEY,
-              title_de: "SDI-Composite",
-              history: { values: country.sdi.history, signal_months: [] },
-              threshold_value: COMPOSITE_THRESHOLD,
-              value_decimals: 0
-            };
-          }
         }
         var dataStand = '<p class="muted">' + esc(DATA_STAND_LABEL) + ": " +
           esc(backtest.as_of || "–") + "</p>";

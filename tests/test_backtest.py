@@ -51,7 +51,6 @@ def _signal(name: str, key: str, title_de: str) -> backtest.SignalHistory:
     return backtest.SignalHistory(
         key=key,
         title_de=title_de,
-        family=config.FAMILY_DEBT,
         signal_months=months,
         available_from=SPAN_START,
         available_until=SPAN_END,
@@ -66,19 +65,10 @@ def _signal_b() -> backtest.SignalHistory:
     return _signal("signal_b.csv", "b", "Indikator B")
 
 
-def _sdi() -> backtest.SignalHistory:
-    return backtest.composite_history(
-        _observations("sdi_us.csv"),
-        available_from=SPAN_START,
-        available_until=SPAN_END,
-    )
-
-
 def _empty_signal() -> backtest.SignalHistory:
     return backtest.SignalHistory(
         key="a",
         title_de="Indikator A",
-        family=config.FAMILY_DEBT,
         signal_months=(),
         available_from=SPAN_START,
         available_until=SPAN_END,
@@ -210,7 +200,6 @@ def test_tc_6_3_episode_at_window_start_is_not_a_hit() -> None:
     history = backtest.SignalHistory(
         key="a",
         title_de="Indikator A",
-        family=config.FAMILY_DEBT,
         signal_months=(date(2008, 12, 1),),
         available_from=SPAN_START,
         available_until=SPAN_END,
@@ -240,7 +229,6 @@ def test_tc_6_4_precision_counts_episodes_not_signal_months() -> None:
     history = backtest.SignalHistory(
         key="a",
         title_de="Indikator A",
-        family=config.FAMILY_DEBT,
         signal_months=(date(2005, 1, 1), date(2005, 2, 1), date(2008, 8, 1)),
         available_from=SPAN_START,
         available_until=SPAN_END,
@@ -289,7 +277,6 @@ def test_tc_6_5_edge_hits_use_three_to_twentyfour_months_lead() -> None:
         history = backtest.SignalHistory(
             key="a",
             title_de="Indikator A",
-            family=config.FAMILY_DEBT,
             signal_months=(start,),
             available_from=SPAN_START,
             available_until=SPAN_END,
@@ -317,14 +304,13 @@ def test_tc_6_5_edge_hits_use_three_to_twentyfour_months_lead() -> None:
 def test_tc_6_6_precision_and_recall_per_indicator_and_overall() -> None:
     report = backtest.run_backtest(
         _prices(),
-        (_signal_a(), _signal_b(), _sdi()),
+        (_signal_a(), _signal_b()),
         as_of=AS_OF,
         crises=_three_crises(),
     )
 
     indicator_a = report.signal("a")
     indicator_b = report.signal("b")
-    composite = report.signal(backtest.COMPOSITE_KEY)
 
     assert indicator_a.precision == 1.0
     assert indicator_b.precision == 0.0
@@ -336,17 +322,11 @@ def test_tc_6_6_precision_and_recall_per_indicator_and_overall() -> None:
     assert "1987" in indicator_a.omissions
     assert "1987" in indicator_b.omissions
 
-    # Composite: SDI ≥ 50, eigene Zeile, nicht im Gesamt-Zähler.
-    assert composite.key == backtest.COMPOSITE_KEY
-    assert len(composite.episodes) == 1
-    assert composite.precision == 1.0
-    assert composite.recall == pytest.approx(0.5)
-
 
 def test_tc_6_6_exogenous_crisis_is_flagged_and_never_a_hit() -> None:
     report = backtest.run_backtest(
         _prices(),
-        (_signal_a(), _signal_b(), _sdi()),
+        (_signal_a(), _signal_b()),
         as_of=AS_OF,
         crises=_three_crises(),
     )
@@ -356,12 +336,7 @@ def test_tc_6_6_exogenous_crisis_is_flagged_and_never_a_hit() -> None:
     assert "covid_2020" not in report.checkable_crises
     assert "covid_2020" not in {item.crisis_key for item in report.non_checkable}
 
-    all_hits = {
-        hit.crisis_key
-        for signal_row in (*report.signals, report.composite)
-        if signal_row is not None
-        for hit in signal_row.hits
-    }
+    all_hits = {hit.crisis_key for signal_row in report.signals for hit in signal_row.hits}
     assert "covid_2020" not in all_hits
 
 
@@ -437,7 +412,7 @@ def test_tc_6_8_2022_flag_toggles_the_crisis_row() -> None:
 def test_tc_6_9_report_lists_false_alarm_omission_and_limitations() -> None:
     report = backtest.run_backtest(
         _prices(),
-        (_signal_a(), _signal_b(), _sdi()),
+        (_signal_a(), _signal_b()),
         as_of=AS_OF,
         crises=_three_crises(),
     )

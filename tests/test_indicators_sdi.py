@@ -2,9 +2,8 @@
 
 Fixtures sind synthetische Mini-Serien unter ``tests/fixtures/core/``; jeder Cache
 liegt unter ``tmp_path``, kein Test berührt das Netz. Assertions gelten dem
-Code-Verhalten (SDI-Werte, Ausweis-Strings, Kanten), nie dem Inhalt von ``data/``
-(DoR: keine Shipped-Data-Assertions). TC-4.3 und TC-4.6 folgen dem QA-Re-Pin vom
-2026-12-13 (familieninterne Renormierung, Yield-only ohne SDI).
+Code-Verhalten (Werte, Ausweis-Strings, Kanten), nie dem Inhalt von ``data/``
+(DoR: keine Shipped-Data-Assertions).
 """
 
 from __future__ import annotations
@@ -16,7 +15,8 @@ from pathlib import Path
 
 import pytest
 
-from core import cache, composite, config, indicators
+from core import cache, config, indicators, theses
+from generators import render
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 FIXTURE_DIR = REPO_ROOT / "tests" / "fixtures" / "core"
@@ -46,15 +46,6 @@ ALL_US_FIXTURES = (
     "gdp_us",
 )
 
-DEBT_KEYS = (
-    config.KEY_CREDIT_GAP,
-    config.KEY_HOUSEHOLD_DEBT,
-    config.KEY_CORPORATE_DEBT,
-    config.KEY_DEBT_SERVICE,
-    config.KEY_MARGIN_DEBT,
-)
-CORE_KEYS = DEBT_KEYS + (config.KEY_YIELD_CURVE,)
-
 
 def _seed(tmp_path: Path, names: tuple[str, ...] = ALL_US_FIXTURES) -> Path:
     cache_dir = tmp_path / "cache"
@@ -77,25 +68,18 @@ def _write_quarterly(cache_dir: Path, series_id: str, values: list[float]) -> No
     cache.write_series_csv(cache.series_path(cache_dir, series_id), observations)
 
 
-def _reading(
-    key: str,
-    *,
-    available: bool = True,
-    signal: bool = False,
-) -> indicators.IndicatorReading:
-    spec = config.INDICATOR_BY_KEY[key]
-    return indicators.IndicatorReading(
+def _current(cache_dir: Path, as_of: date = AS_OF) -> dict[str, indicators.IndicatorReading]:
+    history = indicators.country_history(cache_dir, "USA", as_of)
+    return {reading.key: reading for reading in history.current}
+
+
+def _outcome(key: str, *, available: bool = True, signal: bool = False) -> theses.ThesisIndicator:
+    return theses.ThesisIndicator(
         key=key,
-        title_de=spec.title_de,
-        family=spec.family,
-        weight=spec.weight,
+        title_de=config.thesis_indicator_title_de(key),
         available=available,
         signal=signal,
     )
-
-
-def _readings(signals: dict[str, bool]) -> tuple[indicators.IndicatorReading, ...]:
-    return tuple(_reading(key, signal=signals.get(key, False)) for key in CORE_KEYS)
 
 
 # --- TC-4.1: Schwellenkanten je Indikator (halboffen) -----------------------
@@ -139,84 +123,93 @@ def test_tc_4_1_yield_edge_is_inversion_inclusive(value: float, expected: bool) 
     assert indicators.is_yield_signal(value) is expected
 
 
-def test_tc_4_1_weights_and_stage_order_match_design() -> None:
-    assert config.INDICATOR_BY_KEY[config.KEY_CREDIT_GAP].weight == 0.30
-    assert config.INDICATOR_BY_KEY[config.KEY_HOUSEHOLD_DEBT].weight == 0.15
-    assert config.INDICATOR_BY_KEY[config.KEY_CORPORATE_DEBT].weight == 0.15
-    assert config.INDICATOR_BY_KEY[config.KEY_DEBT_SERVICE].weight == 0.10
-    assert config.INDICATOR_BY_KEY[config.KEY_MARGIN_DEBT].weight == 0.10
-    assert config.INDICATOR_BY_KEY[config.KEY_YIELD_CURVE].weight == 0.20
-    assert sum(spec.weight for spec in config.INDICATOR_SPECS) == pytest.approx(1.0)
+def test_tc_4_1_thresholds_and_stage_order_match_design() -> None:
+    assert config.GAP_SIGNAL_THRESHOLD_PP == 10.0
+    assert config.DEBT_GROWTH_3Y_THRESHOLD_PP == 10.0
+    assert config.DEBT_GROWTH_5Y_THRESHOLD_PP == 15.0
+    assert config.DSR_SIGNAL_THRESHOLD_PERCENT == 14.0
+    assert config.MARGIN_SIGNAL_THRESHOLD_PERCENT == 2.0
+    assert config.YIELD_INVERSION_THRESHOLD_PP == 0.0
     assert config.STAGE_ORDER == (
         config.STAGE_GREEN,
         config.STAGE_YELLOW,
         config.STAGE_ORANGE,
         config.STAGE_RED,
     )
+    assert set(config.STAGE_BADGE_CLASSES) == set(config.STAGE_ORDER)
 
 
-# --- TC-4.2: SDI folgt exakt den festen Gewichten ---------------------------
+# --- TC-4.2: Gefahrenstufe folgt dem Anteil signalisierender Indikatoren ----
 
 
-@pytest.mark.parametrize(
-    ("signals", "expected_score", "expected_stage"),
-    [
-        ({key: True for key in CORE_KEYS}, 100.0, config.STAGE_RED),
-        ({key: False for key in CORE_KEYS}, 0.0, config.STAGE_GREEN),
-        ({config.KEY_CREDIT_GAP: True}, 30.0, config.STAGE_YELLOW),
-        (
-            {config.KEY_CREDIT_GAP: True, config.KEY_YIELD_CURVE: True},
-            50.0,
-            config.STAGE_ORANGE,
-        ),
-        ({config.KEY_YIELD_CURVE: True}, 20.0, config.STAGE_GREEN),
-    ],
-    ids=["alle", "keine", "nur-gap", "gap-und-yield", "nur-yield"],
-)
-def test_tc_4_2_sdi_uses_fixed_weights(
-    signals: dict[str, bool],
-    expected_score: float,
-    expected_stage: str,
-) -> None:
-    result = composite.sdi_from_readings(_readings(signals))
-
-    assert result.score == pytest.approx(expected_score, abs=0.1)
-    assert result.stage == expected_stage
-    assert result.coverage == pytest.approx(1.0)
+def _stage(signals: set[str], keys: tuple[str, ...], available: set[str] | None = None):
+    outcomes = [
+        _outcome(
+            key,
+            available=(available is None or key in available),
+            signal=(key in signals and (available is None or key in available)),
+        )
+        for key in keys
+    ]
+    return theses.danger_stage(outcomes)
 
 
-# --- TC-4.3: Renormierung + Abdeckungs-Ausweis (QA-Re-Pin) ------------------
+def test_tc_4_2_danger_stage_follows_signal_share() -> None:
+    keys = config.thesis_indicator_keys("these_2")
+    assert len(keys) == 8
+
+    stage, drivers, limited = _stage(set(), keys)
+    assert (stage, drivers, limited) == (config.STAGE_GREEN, (), False)
+
+    stage, drivers, _ = _stage({keys[0]}, keys)
+    assert stage == config.STAGE_YELLOW and len(drivers) == 1
+
+    stage, _, _ = _stage(set(keys[:3]), keys)
+    assert stage == config.STAGE_YELLOW
+
+    stage, _, _ = _stage(set(keys[:4]), keys)
+    assert stage == config.STAGE_ORANGE
+
+    stage, drivers, _ = _stage(set(keys[:7]), keys)
+    assert stage == config.STAGE_ORANGE and len(drivers) == 7
+
+    stage, drivers, limited = _stage(set(keys), keys)
+    assert stage == config.STAGE_RED and len(drivers) == 8 and not limited
 
 
-def test_tc_4_3_missing_dsr_renormalises_within_family(tmp_path: Path) -> None:
-    cache_dir = _seed(tmp_path)
-    _write_quarterly(cache_dir, "QUSPAM770A", [100.0] * 44 + [130.0])
-    (cache_dir / "TDSP.csv").unlink()
-
-    report = composite.build_report(cache_dir, AS_OF)
-    usa = report.country("USA")
-
-    assert usa.sdi.score == pytest.approx(34.29, abs=0.01)
-    assert usa.sdi.stage == config.STAGE_YELLOW
-    assert usa.sdi.coverage == pytest.approx(0.90)
-    assert "Debt-Service-Ratio" in usa.sdi.missing
+# --- TC-4.3: Unvollständige Basis und These-3-Basis --------------------------
 
 
-def test_tc_4_3_yield_only_has_no_sdi_and_no_stage(tmp_path: Path) -> None:
-    cache_dir = _seed(tmp_path, ("t10y3m_us",))
-    _write_quarterly(cache_dir, "T10Y3M", [1.0] * 44 + [-0.25])
+def test_tc_4_3_partial_basis_is_capped_to_yellow() -> None:
+    keys = config.thesis_indicator_keys("these_1")
+    assert len(keys) == 5
+    available = {keys[0], keys[1]}
 
-    report = composite.build_report(cache_dir, AS_OF)
-    usa = report.country("USA")
+    stage, _, limited = _stage(available, keys, available=available)
+    assert stage == config.STAGE_YELLOW
+    assert limited is True
 
-    assert usa.sdi.score is None
-    assert usa.sdi.stage is None
-    assert usa.sdi.basis_missing is True
-    assert usa.sdi.note_de == "keine Schulden-/Kredit-Basis"
-    yield_reading = usa.reading(config.KEY_YIELD_CURVE)
-    assert yield_reading.available is True
-    assert yield_reading.signal is True
-    assert yield_reading.family == config.FAMILY_CONFIRMATION
+    stage, _, limited = _stage(set(), keys, available=available)
+    assert stage == config.STAGE_YELLOW
+    assert limited is True
+
+    assert theses.danger_stage([_outcome(key, available=False) for key in keys]) == (
+        None,
+        (),
+        False,
+    )
+
+
+def test_tc_4_3_thesis_3_stage_comes_from_its_single_basis_indicator() -> None:
+    assert config.thesis_indicator_keys("these_3") == (config.KEY_YIELD_CURVE,)
+    assert theses.danger_stage([_outcome(config.KEY_YIELD_CURVE, signal=True)]) == (
+        config.STAGE_RED,
+        (config.thesis_indicator_title_de(config.KEY_YIELD_CURVE),),
+        False,
+    )
+    assert theses.danger_stage([_outcome(config.KEY_YIELD_CURVE, signal=False)])[0] == (
+        config.STAGE_GREEN
+    )
 
 
 # --- TC-4.4: „nie still grün" / eingeschränkte Datenbasis -------------------
@@ -226,25 +219,23 @@ def test_tc_4_4_missing_credit_gap_is_yellow_with_note(tmp_path: Path) -> None:
     names = tuple(name for name in ALL_US_FIXTURES if name != "credit_us")
     cache_dir = _seed(tmp_path, names)
 
-    report = composite.build_report(cache_dir, AS_OF)
-    usa = report.country("USA")
-
-    assert usa.sdi.score == pytest.approx(0.0, abs=0.001)
-    assert usa.sdi.stage == config.STAGE_YELLOW
-    assert usa.sdi.limited_data is True
-    assert "eingeschränkte Datenbasis" in (usa.sdi.note_de or "")
+    current = _current(cache_dir)
+    assert current[config.KEY_CREDIT_GAP].available is False
 
 
 def test_tc_4_4_two_missing_debt_indicators_are_yellow_with_note(tmp_path: Path) -> None:
     names = tuple(name for name in ALL_US_FIXTURES if name not in ("tdsp_us", "margin_us"))
     cache_dir = _seed(tmp_path, names)
 
-    report = composite.build_report(cache_dir, AS_OF)
-    usa = report.country("USA")
+    current = _current(cache_dir)
+    assert current[config.KEY_DEBT_SERVICE].available is False
+    assert current[config.KEY_MARGIN_DEBT].available is False
 
-    assert usa.sdi.stage == config.STAGE_YELLOW
-    assert usa.sdi.limited_data is True
-    assert "eingeschränkte Datenbasis" in (usa.sdi.note_de or "")
+    keys = config.thesis_indicator_keys("these_2")
+    available = {keys[0], keys[1]}
+    stage, _, limited = _stage(set(), keys, available=available)
+    assert stage == config.STAGE_YELLOW
+    assert limited is True
 
 
 # --- TC-4.5: HP-Filter-Canary ----------------------------------------------
@@ -285,39 +276,35 @@ def test_tc_4_5_later_values_never_change_earlier_gaps() -> None:
     assert indicators.one_sided_hp_gap(extended)[: len(base)] == indicators.one_sided_hp_gap(base)
 
 
-# --- TC-4.6: Yield Curve nur bestätigend (FR-030) ---------------------------
+# --- TC-4.6: Yield Curve ist Urteilsbasis von These 3 (FR-030) ---------------
 
 
-def test_tc_4_6_yield_curve_is_confirmation_only(tmp_path: Path) -> None:
-    cache_dir = _seed(tmp_path)
+def test_tc_4_6_yield_curve_is_thesis_3_basis(tmp_path: Path) -> None:
+    cache_dir = _seed(tmp_path, ("t10y3m_us",))
     _write_quarterly(cache_dir, "T10Y3M", [1.0] * 44 + [-0.25])
 
-    report = composite.build_report(cache_dir, AS_OF)
-    usa = report.country("USA")
-
-    assert usa.sdi.score == pytest.approx(20.0, abs=0.01)
-    assert usa.sdi.stage == config.STAGE_GREEN
-    yield_reading = usa.reading(config.KEY_YIELD_CURVE)
-    assert yield_reading.family == config.FAMILY_CONFIRMATION
+    current = _current(cache_dir)
+    yield_reading = current[config.KEY_YIELD_CURVE]
+    assert yield_reading.available is True
     assert yield_reading.signal is True
-    assert yield_reading.title_de in usa.sdi.drivers
+
+    assert config.thesis_indicator_keys("these_3") == (config.KEY_YIELD_CURVE,)
+    stage = theses.danger_stage([_outcome(config.KEY_YIELD_CURVE, signal=yield_reading.signal)])
+    assert stage[0] == config.STAGE_RED
 
 
-# --- TC-4.7: Bankausfälle beobachten, nie warnen (D-10) ---------------------
+# --- TC-4.7: Bankausfälle beobachten, nie in der Schulden-/Kredit-Basis -----
 
 
 def test_tc_4_7_bank_failures_flag_only_above_ten_per_year(tmp_path: Path) -> None:
     cache_dir = _seed(tmp_path, ("bankfail_us",))
 
-    report_1990 = composite.build_report(cache_dir, date(1990, 12, 31))
-    reading_1990 = report_1990.country("USA").reading(config.KEY_BANK_FAILURES)
+    reading_1990 = _current(cache_dir, date(1990, 12, 31))[config.KEY_BANK_FAILURES]
     assert reading_1990.available is True
     assert reading_1990.signal is True
     assert reading_1990.note_de == "Umverteilung im Gang"
-    assert reading_1990.weight == 0.0
 
-    report_1991 = composite.build_report(cache_dir, date(1991, 12, 31))
-    reading_1991 = report_1991.country("USA").reading(config.KEY_BANK_FAILURES)
+    reading_1991 = _current(cache_dir, date(1991, 12, 31))[config.KEY_BANK_FAILURES]
     assert reading_1991.available is True
     assert reading_1991.signal is False
     assert reading_1991.note_de is None
@@ -325,19 +312,15 @@ def test_tc_4_7_bank_failures_flag_only_above_ten_per_year(tmp_path: Path) -> No
 
 def test_tc_4_7_bank_failures_never_enter_sdi(tmp_path: Path) -> None:
     cache_dir = _seed(tmp_path)
-    _write_quarterly(cache_dir, "QUSPAM770A", [100.0] * 44 + [130.0])
     cache.write_series_csv(
         cache.series_path(cache_dir, "BNKTTLA641N"),
         [cache.Observation(date(2020, 1, 1), 15.0)],
     )
 
-    report = composite.build_report(cache_dir, AS_OF)
-    usa = report.country("USA")
-
-    assert usa.reading(config.KEY_BANK_FAILURES).signal is True
-    assert config.INDICATOR_BY_KEY[config.KEY_BANK_FAILURES].title_de not in usa.sdi.drivers
-    assert config.INDICATOR_BY_KEY[config.KEY_BANK_FAILURES].weight == 0.0
-    assert sum(spec.weight for spec in config.INDICATOR_SPECS) == pytest.approx(1.0)
+    current = _current(cache_dir)
+    assert current[config.KEY_BANK_FAILURES].signal is True
+    assert config.KEY_BANK_FAILURES not in config.DEBT_BASIS_KEYS
+    assert config.KEY_BANK_FAILURES in config.thesis_indicator_keys("these_2")
 
 
 # --- TC-4.8: Wachstumsraten 3 J / 5 J handgerechnet -------------------------
@@ -346,54 +329,55 @@ def test_tc_4_7_bank_failures_never_enter_sdi(tmp_path: Path) -> None:
 def test_tc_4_8_growth_rates_are_hand_calculated(tmp_path: Path) -> None:
     cache_dir = _seed(tmp_path, ("household_us",))
 
-    report = composite.build_report(cache_dir, AS_OF)
-    reading = report.country("USA").reading(config.KEY_HOUSEHOLD_DEBT)
+    reading = _current(cache_dir)[config.KEY_HOUSEHOLD_DEBT]
     assert reading.change_3y == pytest.approx(10.0)
     assert reading.change_5y == pytest.approx(15.0)
     assert reading.signal is False
 
     _write_quarterly(cache_dir, "QUSHAM770A", [95.0] * 32 + [100.0] * 12 + [110.5])
-    report = composite.build_report(cache_dir, AS_OF)
-    reading = report.country("USA").reading(config.KEY_HOUSEHOLD_DEBT)
+    reading = _current(cache_dir)[config.KEY_HOUSEHOLD_DEBT]
     assert reading.change_3y == pytest.approx(10.5)
     assert reading.change_5y == pytest.approx(15.5)
     assert reading.signal is True
 
 
-# --- TC-4.9: Gefahrenstatus + Stufenwechsel-Datum ---------------------------
+# --- TC-4.9: Gefahrenstatus-Grenzen + Stufenwechsel-Datum -------------------
 
 
 @pytest.mark.parametrize(
-    ("score", "expected"),
+    ("signals", "expected"),
     [
-        (0.0, config.STAGE_GREEN),
-        (24.99, config.STAGE_GREEN),
-        (25.0, config.STAGE_YELLOW),
-        (49.99, config.STAGE_YELLOW),
-        (50.0, config.STAGE_ORANGE),
-        (74.99, config.STAGE_ORANGE),
-        (75.0, config.STAGE_RED),
-        (100.0, config.STAGE_RED),
+        (set(), config.STAGE_GREEN),
+        ({0}, config.STAGE_YELLOW),
+        ({0, 1}, config.STAGE_ORANGE),
+        ({0, 1, 2}, config.STAGE_ORANGE),
+        ({0, 1, 2, 3}, config.STAGE_RED),
     ],
 )
-def test_tc_4_9_stage_boundaries(score: float, expected: str) -> None:
-    assert composite.stage_for_score(score) == expected
+def test_tc_4_9_stage_boundaries(signals: set[int], expected: str) -> None:
+    keys = (
+        config.KEY_CREDIT_GAP,
+        config.KEY_HOUSEHOLD_DEBT,
+        config.KEY_CORPORATE_DEBT,
+        config.KEY_DEBT_SERVICE,
+    )
+    assert _stage({keys[index] for index in signals}, keys)[0] == expected
 
 
 def test_tc_4_9_last_stage_change_is_backcalculated() -> None:
-    points = [(date(2025, month, 28), composite.stage_for_score(0.0)) for month in range(1, 7)]
-    points.append((date(2025, 7, 31), composite.stage_for_score(30.0)))
-    assert composite.last_stage_change(points) == date(2025, 7, 31)
+    points = [(date(2025, month, 28), config.STAGE_GREEN) for month in range(1, 7)]
+    points.append((date(2025, 7, 31), config.STAGE_YELLOW))
+    assert theses.last_stage_change(points) == date(2025, 7, 31)
 
-    points.append((date(2025, 10, 31), composite.stage_for_score(60.0)))
-    assert composite.last_stage_change(points) == date(2025, 10, 31)
+    points.append((date(2025, 10, 31), config.STAGE_ORANGE))
+    assert theses.last_stage_change(points) == date(2025, 10, 31)
 
 
 def test_tc_4_9_two_runs_are_byte_identical(tmp_path: Path) -> None:
     cache_dir = _seed(tmp_path)
 
-    first = composite.build_report(cache_dir, AS_OF).to_dict()
-    second = composite.build_report(cache_dir, AS_OF).to_dict()
+    first = render.build_document(cache_dir, AS_OF)
+    second = render.build_document(cache_dir, AS_OF)
 
     assert json.dumps(first, sort_keys=True) == json.dumps(second, sort_keys=True)
 

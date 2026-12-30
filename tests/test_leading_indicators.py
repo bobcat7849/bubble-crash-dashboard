@@ -66,8 +66,6 @@ def test_tc_d51_new_indicator_config_pins() -> None:
         config.KEY_YIELD_10Y2Y,
     ):
         spec = config.INDICATOR_BY_KEY[key]
-        assert spec.family == config.FAMILY_OBSERVATION
-        assert spec.weight == 0.0
         assert spec.has_signal_threshold is True
 
     assert config.KEY_HOUSE_PRICE_GAP in config.thesis_indicator_keys("these_1")

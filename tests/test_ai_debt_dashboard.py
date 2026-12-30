@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from core import ai_debt, cache, composite, config, fetch_sec
+from core import ai_debt, cache, config, fetch_sec
 from generators import render
 from scripts import update_dashboard
 
@@ -209,19 +209,19 @@ def test_tc_11_1_offline_run_renders_ai_debt_section_complete(
 
     assert exit_code == 0
     assert config.AI_DEBT_SECTION_TITLE_DE not in html
-    assert config.AI_DEBT_DEMARCATION_NOTE_DE not in html
     for title in (
         config.AI_DEBT_GAP_TITLE_DE,
         config.AI_DEBT_NET_DEBT_TITLE_DE,
         config.AI_DEBT_EMISSIONS_TITLE_DE,
-        *config.AI_DEBT_SPREADS_IDS,
     ):
         assert title in html
-    assert config.AI_DEBT_SPREAD_NOTE_DE in html
     assert "Kuratierte KI-Dealliste" not in html
+    assert "Kreditspreads" not in html
     assert "Datenstand" in html
     assert config.SOURCE_SEC in html
     assert "ki_schulden" in data
+    assert "spreads" not in data["ki_schulden"]
+    assert "deals" not in data["ki_schulden"]
 
 
 # --- TC-11.2 -----------------------------------------------------------------
@@ -447,7 +447,7 @@ def test_tc_11_5_size_missing_for_all_firms_is_unavailable_not_zero(
 # --- TC-11.6 -----------------------------------------------------------------
 
 
-def test_tc_11_6_spreads_have_value_history_stand_note_no_signal(
+def test_tc_11_6_spreads_are_gone_from_document_and_page(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     cache_dir = _two_firm_setup(tmp_path, monkeypatch)
@@ -455,32 +455,10 @@ def test_tc_11_6_spreads_have_value_history_stand_note_no_signal(
     ki = result.document["ki_schulden"]
     html = result.html_path.read_text(encoding="utf-8")
 
-    assert config.AI_DEBT_SPREAD_NOTE_DE in html
-    for series_id, expected_value in (
-        ("BAMLC0A0CM", 1.03),
-        ("BAMLC0A4CBBB", 1.28),
-        ("BAMLH0A0HYM2", 3.91),
-    ):
-        spread = ki["spreads"]["series"][series_id]
-        assert spread["available"] is True
-        assert spread["value"] == pytest.approx(expected_value)
-        assert spread["data_stand"] == "2026-06-30"
-        assert len(spread["history"]) == 4
-        assert spread["sparkline_points"]
-        assert "threshold" not in spread
-        assert "signal" not in spread
-        assert series_id in html
-
-    backtest_signals = [
-        row["key"]
-        for country in result.document["backtest"]["countries"]
-        for row in country["indicator_ratings"]
-        if row["kind"] == "signalreihe"
-    ]
-    assert not any(".ki_" in key for key in backtest_signals)
-    assert not any(
-        series_id in key for series_id in config.AI_DEBT_SPREADS_IDS for key in backtest_signals
-    )
+    assert "spreads" not in ki
+    assert "Kreditspreads" not in html
+    for series_id in ("BAMLC0A0CM", "BAMLC0A4CBBB", "BAMLH0A0HYM2"):
+        assert series_id not in html
 
 
 # --- TC-11.7 -----------------------------------------------------------------
@@ -510,10 +488,6 @@ def test_tc_11_7_sdi_and_backtest_unchanged_with_and_without_ai_debt_data(
         if row["kind"] == "signalreihe"
     ]
     assert not any(".ki_" in key for key in signal_keys)
-    assert (
-        composite.build_report(with_dir, AS_OF).to_dict()
-        == composite.build_report(without_dir, AS_OF).to_dict()
-    )
 
 
 # --- TC-11.8 -----------------------------------------------------------------
@@ -556,14 +530,7 @@ def test_tc_11_8_ki_schulden_json_deterministic_pinned_and_page_light(
             "firms",
             "bridge",
         }
-    assert set(ki["spreads"]["series"]) == set(config.AI_DEBT_SPREADS_IDS)
-    assert set(ki["spreads"]) == {
-        "title_de",
-        "definition_de",
-        "source_de",
-        "note_de",
-        "series",
-    }
+    assert "spreads" not in ki
     assert "deals" not in ki
     assert isinstance(ki["notes"], list) and ki["notes"]
     _assert_no_none(ki)
@@ -578,7 +545,7 @@ def test_tc_11_9_methodik_strings_follow_patched_config(
 ) -> None:
     cache_dir = _two_firm_setup(tmp_path, monkeypatch)
     monkeypatch.setattr(config, "AI_DEBT_GAP_DEFINITION_DE", "GEPATCHTE-DEFINITION-XYZ")
-    monkeypatch.setattr(config, "AI_DEBT_SPREADS_SOURCE_DE", "GEPATCHTE-HERKUNFT-XYZ")
+    monkeypatch.setattr(config, "AI_DEBT_GAP_SOURCE_DE", "GEPATCHTE-HERKUNFT-XYZ")
 
     result = render.render_dashboard(cache_dir, AS_OF, tmp_path / "site", mode="offline")
     html = result.html_path.read_text(encoding="utf-8")

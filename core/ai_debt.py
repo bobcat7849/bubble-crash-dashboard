@@ -254,77 +254,46 @@ def _size_section(
     }
 
 
-def _sparkline_points(values: list[float], width: float = 300.0, height: float = 40.0) -> str:
-    if not values:
-        return ""
-    if len(values) == 1:
-        return f"2,{height / 2:.1f} {width - 2},{height / 2:.1f}"
-    minimum = min(values)
-    maximum = max(values)
-    if maximum == minimum:
-        maximum = minimum + 1.0
-    points: list[str] = []
-    for index, value in enumerate(values):
-        x = 2.0 + index / (len(values) - 1) * (width - 4.0)
-        y = height - 2.0 - (value - minimum) / (maximum - minimum) * (height - 4.0)
-        points.append(f"{x:.1f},{y:.1f}")
-    return " ".join(points)
+def size_quarter_states(
+    cache_dir: Path, as_of: date
+) -> dict[str, tuple[tuple[date, bool, bool], ...]]:
+    """Je Korb-Größe die Quartalsstände als ``(Datum, verfügbar, signalisiert)``.
 
+    Für die monatliche Rückrechnung des Gefahrenstatus je These (FR-017): die
+    Schwellen sind dieselben wie in ``render._ki_context_row``.
+    """
 
-def _spreads_section(cache_dir: Path, as_of: date) -> dict[str, Any]:
-    entries = cache.read_series_entries(cache_dir)
-    series_views: dict[str, dict[str, Any]] = {}
-    for series_id in config.AI_DEBT_SPREADS_IDS:
-        series = config.SERIES_BY_ID.get(series_id)
-        title_de = series.title if series is not None else series_id
-        meta_entry = entries.get(series_id)
-        source = config.SOURCE_FRED_REST
-        if meta_entry is not None and isinstance(meta_entry.get("source"), str):
-            source = str(meta_entry["source"])
-        observations = [
-            observation
-            for observation in cache.read_series_csv(cache.series_path(cache_dir, series_id))
-            if observation.date <= as_of
-        ]
-        if not observations:
-            series_views[series_id] = {
-                "series_id": series_id,
-                "title_de": title_de,
-                "available": False,
-                "value": config.AI_DEBT_UNAVAILABLE_DE,
-                "value_display_de": config.AI_DEBT_UNAVAILABLE_DE,
-                "data_stand": config.AI_DEBT_UNAVAILABLE_DE,
-                "source": source,
-                "unit_de": "%",
-                "history": [],
-                "sparkline_points": "",
-            }
-            continue
-        latest = observations[-1]
-        value = _normalise(latest.value)
-        history = [
-            [observation.date.isoformat(), _normalise(observation.value)]
-            for observation in observations
-        ]
-        series_views[series_id] = {
-            "series_id": series_id,
-            "title_de": title_de,
-            "available": True,
-            "value": value,
-            "value_display_de": _display_number(value),
-            "data_stand": latest.date.isoformat(),
-            "source": source,
-            "unit_de": "%",
-            "history": history,
-            "sparkline_points": _sparkline_points([float(point[1]) for point in history]),
-        }
-    return {
-        "title_de": config.AI_DEBT_SPREADS_TITLE_DE,
-        "definition_de": config.AI_DEBT_SPREADS_DEFINITION_DE,
-        "source_de": config.AI_DEBT_SPREADS_SOURCE_DE,
-        "note_de": config.AI_DEBT_SPREAD_NOTE_DE,
-        "series": series_views,
-    }
+    firms = config.AI_BASKET
+    states: dict[str, tuple[tuple[date, bool, bool], ...]] = {}
+    for key in config.AI_DEBT_SIZE_KEYS:
+        values: dict[str, float] = {}
+        dates: dict[str, date] = {}
+        for firm in firms:
+            items = _derived_items(key, cache_dir, firm, as_of) or []
+            for day, raw in items:
+                if isinstance(raw, (int, float)) and not isinstance(raw, bool):
+                    quarter = _quarter_key(day)
+                    values[quarter] = values.get(quarter, 0.0) + float(raw)
+                    dates[quarter] = max(dates.get(quarter, day), day)
+        key_states: list[tuple[date, bool, bool]] = []
+        for quarter in sorted(values, key=lambda item: dates[item]):
+            value = values[quarter]
+            if key == config.AI_DEBT_GAP_KEY:
+                signal = value > config.AI_GAP_THRESHOLD_USD
+            elif key == config.AI_DEBT_EMISSIONS_KEY:
+                signal = value > config.AI_EMISSIONS_THRESHOLD_USD
+            else:
+                year_text, quarter_text = quarter.split("-Q", 1)
+                prior = values.get(f"{int(year_text) - 1}-Q{quarter_text}")
+                if prior is None or prior <= 0.0:
+                    signal = False
+                else:
+                    signal = (
+                        value - prior
+                    ) / prior * 100.0 > config.AI_NET_DEBT_GROWTH_THRESHOLD_PERCENT
+            key_states.append((dates[quarter], True, signal))
+        states[key] = tuple(key_states)
+    return states
 
 
 def build_ki_schulden(
@@ -367,26 +336,21 @@ def build_ki_schulden(
         for key, title, definition, source in size_specs
     }
     notes = [
-        config.AI_DEBT_SPREAD_NOTE_DE,
         config.AI_DEBT_COREWEAVE_NOTE_DE,
         config.AI_DEBT_FISCAL_NOTE_DE,
         config.AI_DEBT_LIMITATION_NOTE_DE,
         config.AI_DEBT_HISTORY_NOTE_DE,
     ]
-    weight = 0.0
     return {
         "title_de": config.AI_DEBT_SECTION_TITLE_DE,
         "unavailable_de": config.AI_DEBT_UNAVAILABLE_DE,
-        "weight": weight,
-        "weight_display_de": f"{weight:.2f}".replace(".", ","),
-        "demarcation_note_de": config.AI_DEBT_DEMARCATION_NOTE_DE,
         "notes": notes,
         "sizes": sizes,
-        "spreads": _spreads_section(cache_dir, as_of),
         "gap_bridge_title_de": config.AI_DEBT_GAP_BRIDGE_TITLE_DE,
     }
 
 
 __all__ = [
     "build_ki_schulden",
+    "size_quarter_states",
 ]

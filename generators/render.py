@@ -27,11 +27,11 @@ from typing import Any
 
 from jinja2 import Environment, FileSystemLoader
 
-from core import ai_debt, cache, composite, config, indicators, source_ladder, theses
+from core import ai_debt, cache, config, indicators, source_ladder, theses
 from engines import backtest
 
 TEMPLATE_DIR = Path(__file__).resolve().parents[1] / "templates"
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 DASHBOARD_NAME = "dashboard.html"
 INDEX_NAME = "index.html"
 DATA_DIR_NAME = "data"
@@ -121,7 +121,6 @@ def _js_config() -> dict[str, Any]:
     """Die JS-Konstanten, die das Client-JS aus config braucht (D-27, D-38)."""
 
     return {
-        "composite_threshold": _de_plain(config.SDI_COMPOSITE_SIGNAL_THRESHOLD),
         "backtest_tables": _backtest_tables(),
     }
 
@@ -187,7 +186,7 @@ def _source_label(
 def _value_display(reading: indicators.IndicatorReading) -> str:
     spec = config.INDICATOR_BY_KEY[reading.key]
     if reading.value is None:
-        return config.BUBBLE_BOARD_NO_DATA_DE
+        return config.NO_DATA_DE
     text = _de_number(reading.value, spec.value_decimals)
     return f"{text} {spec.unit_de}".strip()
 
@@ -252,7 +251,7 @@ def _threshold_meta(key: str) -> float | None:
 
 def _threshold_distance_de(reading: indicators.IndicatorReading) -> str:
     if not reading.available:
-        return config.BUBBLE_BOARD_NO_DATA_DE
+        return config.NO_DATA_DE
     if not config.INDICATOR_BY_KEY[reading.key].has_signal_threshold:
         return "keine Schwelle"
     if reading.signal:
@@ -375,8 +374,6 @@ def _indicator_view(
     return {
         "key": reading.key,
         "title_de": reading.title_de,
-        "family": reading.family,
-        "weight": reading.weight,
         "available": reading.available,
         "signal": reading.signal,
         "value": reading.value if reading.value is None else _rounded(reading.value),
@@ -403,43 +400,18 @@ def _indicator_view(
     }
 
 
-def _sdi_history(history: indicators.CountryHistory) -> list[list[Any]]:
-    points: list[list[Any]] = []
-    for point, readings in history.monthly:
-        score = composite.sdi_from_readings(readings).score
-        if score is not None:
-            points.append([point.isoformat(), _rounded(score)])
-    return points
-
-
 def _country_view(
     country: str,
-    report: composite.CountryReport,
     history: indicators.CountryHistory,
     entries: Mapping[str, Mapping[str, Any]],
     cache_dir: Path,
     as_of: date,
 ) -> dict[str, Any]:
-    sdi = report.sdi
     return {
         "country": country,
-        "sdi": {
-            "score": sdi.score,
-            "stage": sdi.stage,
-            "coverage": sdi.coverage,
-            "limited_data": sdi.limited_data,
-            "basis_missing": sdi.basis_missing,
-            "drivers": list(sdi.drivers),
-            "missing": list(sdi.missing),
-            "note_de": sdi.note_de,
-            "last_change_date": (
-                report.last_change_date.isoformat() if report.last_change_date is not None else None
-            ),
-            "history": _sdi_history(history),
-        },
         "indicators": [
             _indicator_view(reading, history, country, entries, cache_dir, as_of)
-            for reading in report.indicators
+            for reading in history.current
         ],
     }
 
@@ -487,24 +459,9 @@ def _signals_for(
             backtest.SignalHistory(
                 key=f"{country}.{spec.key}",
                 title_de=f"{country}: {spec.title_de}",
-                family=spec.family,
                 signal_months=tuple(signal_months),
                 available_from=available_months[0],
                 available_until=available_months[-1],
-            )
-        )
-
-    composite_points: list[cache.Observation] = []
-    for point, readings in history.monthly:
-        score = composite.sdi_from_readings(readings).score
-        if score is not None:
-            composite_points.append(cache.Observation(point, score))
-    if composite_points:
-        signals.append(
-            backtest.composite_history(
-                tuple(composite_points),
-                available_from=composite_points[0].date,
-                available_until=composite_points[-1].date,
             )
         )
     return tuple(signals)
@@ -542,7 +499,6 @@ def _metrics_view(row: backtest.SignalMetrics) -> dict[str, Any]:
     return {
         "key": row.key,
         "title_de": row.title_de,
-        "family": row.family,
         "precision": row.precision,
         "recall": row.recall,
         "episodes": [_episode_view(episode) for episode in row.episodes],
@@ -604,8 +560,6 @@ def _backtest_group_entries() -> tuple[tuple[str, str], ...]:
 def _backtest_role_de(thesis_key: str, key: str) -> str:
     """Thesenbezogene Rolle einer Backtest-Zeile (D-38, D-51)."""
 
-    if key == config.THESIS_CROSS_CUTTING_SDI_KEY or key in config.THESIS_CROSS_CUTTING_INDICATORS:
-        return config.THESIS_ROLE_CROSS_CUTTING_DE
     if key in config.THESIS_ROBUSTNESS_INDICATORS.get(thesis_key, ()):
         return config.THESIS_ROLE_ROBUSTNESS_DE
     assigned = key in config.THESIS_THRESHOLDED_INDICATORS.get(
@@ -629,14 +583,10 @@ def _backtest_table_rows(thesis_key: str) -> list[dict[str, Any]]:
             title_de = spec.title_de
             role_de = _backtest_role_de(thesis_key, key)
             reference = None
-        elif key == config.THESIS_CROSS_CUTTING_SDI_KEY:
-            title_de = backtest.COMPOSITE_TITLE_DE
-            role_de = config.THESIS_ROLE_CROSS_CUTTING_DE
-            reference = None
         else:
             title_de = config.thesis_indicator_title_de(key)
             role_de = config.THESIS_ROLE_KI_OBSERVATION_DE
-            reference = "oas" if key == "oas_spreads" else "ki"
+            reference = "ki"
         rows.append(
             {
                 "key": key,
@@ -676,14 +626,12 @@ def _rating_thesis_fields(key: str, title_de: str) -> dict[str, Any]:
 def _rating_signal_row(
     key: str,
     title_de: str,
-    family: str,
     metrics: Mapping[str, Any] | None,
 ) -> dict[str, Any]:
     view = metrics if metrics is not None else {}
     return {
         "key": key,
         "title_de": title_de,
-        "family": family,
         "kind": "signalreihe",
         **_rating_thesis_fields(key, title_de),
         "precision": view.get("precision"),
@@ -718,7 +666,6 @@ def _indicator_ratings(country: str, report: backtest.BacktestReport) -> list[di
                 _rating_signal_row(
                     spec.key,
                     spec.title_de,
-                    spec.family,
                     signal_by_key.get(spec.key),
                 )
             )
@@ -727,26 +674,11 @@ def _indicator_ratings(country: str, report: backtest.BacktestReport) -> list[di
                 {
                     "key": spec.key,
                     "title_de": spec.title_de,
-                    "family": spec.family,
                     "kind": "beobachtung",
                     "marker_de": config.BACKTEST_NO_SIGNAL_ROW_DE,
                     **_rating_thesis_fields(spec.key, spec.title_de),
                 }
             )
-    if config.THESIS_CROSS_CUTTING_SDI_KEY in assigned:
-        composite_metrics = (
-            _metrics_view(report.composite) if report.composite is not None else None
-        )
-        composite_row = _rating_signal_row(
-            backtest.COMPOSITE_KEY,
-            backtest.COMPOSITE_TITLE_DE,
-            backtest.COMPOSITE_FAMILY,
-            composite_metrics,
-        )
-        composite_row["theses"] = [config.THESIS_KEY_3]
-        composite_row["thesis_labels_de"] = [config.THESIS_LABELS_DE[config.THESIS_KEY_3]]
-        composite_row.pop("cross_reference_de", None)
-        ratings.append(composite_row)
     return ratings
 
 
@@ -783,407 +715,15 @@ def _backtest_document(
     }
 
 
-# --- Kreditblasen-Board und These-Prüfung (D-18, FR-025) --------------------
-
-
-def _ordered_observations(cache_dir: Path, series_id: str, as_of: date) -> list[cache.Observation]:
-    return sorted(_observations(cache_dir, series_id, as_of), key=lambda item: item.date)
-
-
-def _at_or_before(points: Sequence[cache.Observation], target: date) -> cache.Observation | None:
-    chosen: cache.Observation | None = None
-    for point in points:
-        if point.date > target:
-            break
-        chosen = point
-    return chosen
-
-
-def _median(values: Sequence[float]) -> float | None:
-    if not values:
-        return None
-    ordered = sorted(values)
-    middle = len(ordered) // 2
-    if len(ordered) % 2 == 1:
-        return ordered[middle]
-    return (ordered[middle - 1] + ordered[middle]) / 2.0
-
-
-def _bank_context(
-    cache_dir: Path,
-    as_of: date,
-    indicators_views: Sequence[Mapping[str, Any]],
-) -> dict[str, Any]:
-    bank = _ordered_observations(cache_dir, "^BKX", as_of)
-    market = _ordered_observations(cache_dir, "^GSPC", as_of)
-    rows: list[dict[str, str]] = []
-
-    drawdown_text = config.BUBBLE_BOARD_NO_DATA_DE
-    if bank:
-        latest = bank[-1]
-        peak = max(bank, key=lambda item: (item.value, -item.date.toordinal()))
-        if peak.value > 0.0:
-            drawdown = (latest.value / peak.value - 1.0) * 100.0
-            drawdown_text = (
-                f"{_de_number(drawdown, 1)} % (Höchststand {_de_number(peak.value, 2)} "
-                f"am {peak.date.isoformat()})"
-            )
-    rows.append({"title_de": config.BUBBLE_BOARD_BANK_DRAWDOWN_DE, "value_de": drawdown_text})
-
-    relative_text = config.BUBBLE_BOARD_NO_DATA_DE
-    if bank and market:
-        latest_bank = bank[-1]
-        try:
-            target = latest_bank.date.replace(year=latest_bank.date.year - 1)
-        except ValueError:
-            target = date(latest_bank.date.year - 1, 3, 1)
-        old_bank = _at_or_before(bank, target)
-        old_market = _at_or_before(market, target)
-        if (
-            old_bank is not None
-            and old_market is not None
-            and old_bank.value > 0.0
-            and old_market.value > 0.0
-        ):
-            ratio_now = latest_bank.value / market[-1].value
-            ratio_then = old_bank.value / old_market.value
-            relative = (ratio_now / ratio_then - 1.0) * 100.0
-            relative_text = (
-                f"{_de_number(relative, 1)} % seit {target.isoformat()} "
-                f"(Bankindex relativ zu ^GSPC)"
-            )
-    rows.append({"title_de": config.BUBBLE_BOARD_BANK_RELATIVE_DE, "value_de": relative_text})
-
-    failures_view = next(
-        (view for view in indicators_views if view["key"] == config.KEY_BANK_FAILURES), None
-    )
-    failures_text = config.BUBBLE_BOARD_NO_DATA_DE
-    if failures_view is not None and failures_view["available"]:
-        history_values = [
-            float(point[1])
-            for point in failures_view["history"]["values"]
-            if isinstance(point[1], (int, float))
-        ]
-        median = _median(history_values)
-        if median is not None:
-            failures_text = (
-                f"{failures_view['value_display_de']} vs. Median "
-                f"{_de_number(median, 1)} /Jahr der Monatshistorie"
-            )
-        else:
-            failures_text = str(failures_view["value_display_de"])
-    rows.append({"title_de": config.BUBBLE_BOARD_BANK_FAILURES_DE, "value_de": failures_text})
-    return {"title_de": config.BUBBLE_BOARD_BANK_CONTEXT_TITLE_DE, "rows": rows}
+# --- These-Prüfung und Anzeige-Helfer (FR-025, FR-027) ----------------------
 
 
 def _indicator_status_de(view: Mapping[str, Any], *, threshold_based: bool) -> str:
     if not view["available"]:
-        return config.BUBBLE_BOARD_NO_DATA_DE
+        return config.NO_DATA_DE
     if view["signal"]:
         return "Signal"
-    spec = config.INDICATOR_BY_KEY.get(view["key"])
-    if spec is not None and spec.has_signal_threshold:
-        return "kein Signal"
-    if not threshold_based and view["family"] == config.FAMILY_OBSERVATION:
-        return config.BUBBLE_BOARD_OBSERVATION_LABEL_DE
     return "kein Signal"
-
-
-def _board_tile(view: Mapping[str, Any]) -> dict[str, Any]:
-    status = _indicator_status_de(view, threshold_based=False)
-    details = [
-        part
-        for part in (view.get("detail_de"), view.get("growth_display_de"))
-        if isinstance(part, str) and part
-    ]
-    return {
-        "key": view["key"],
-        "title_de": view["title_de"],
-        "value_display_de": view["value_display_de"],
-        "detail_de": " · ".join(details) if details else None,
-        "percentile_display_de": view["percentile_display_de"],
-        "history_start_year": view["history_start_year"],
-        "threshold_distance_de": view["threshold_distance_de"],
-        "status_de": status,
-        "data_stand": view["data_stand"],
-    }
-
-
-def _claim_detail(views: Sequence[Mapping[str, Any]]) -> str:
-    parts: list[str] = []
-    for view in views:
-        if not view["available"]:
-            continue
-        text = f"{view['title_de']}: {view['value_display_de']}"
-        if view.get("detail_de"):
-            text += f" ({view['detail_de']})"
-        if view.get("growth_display_de"):
-            text += f" ({view['growth_display_de']})"
-        parts.append(text)
-    return " · ".join(parts) if parts else config.BUBBLE_BOARD_NO_DATA_DE
-
-
-def _bubble_board(
-    country_view: Mapping[str, Any],
-    ki: Mapping[str, Any],
-    cache_dir: Path,
-    as_of: date,
-    windows: Sequence[Mapping[str, Any]],
-    theses_view: Mapping[str, Any] | None = None,
-) -> dict[str, Any]:
-    views = {view["key"]: view for view in country_view["indicators"]}
-    tiles = {key: _board_tile(view) for key, view in views.items()}
-
-    debt_obs = _ordered_observations(cache_dir, config.TREASURY_DEBT_SERIES_ID, as_of)
-    if debt_obs:
-        latest_debt = debt_obs[-1]
-        debt_tile = {
-            "key": config.TREASURY_DEBT_SERIES_ID,
-            "title_de": "Bundesschuldenstand gesamt",
-            "value_display_de": f"{_de_number(latest_debt.value / 1000.0, 2)} Bio. USD",
-            "detail_de": None,
-            "percentile_display_de": None,
-            "history_start_year": None,
-            "threshold_distance_de": "keine Schwelle",
-            "status_de": config.BUBBLE_BOARD_OBSERVATION_LABEL_DE,
-            "data_stand": latest_debt.date.isoformat(),
-        }
-    else:
-        debt_tile = {
-            "key": config.TREASURY_DEBT_SERIES_ID,
-            "title_de": "Bundesschuldenstand gesamt",
-            "value_display_de": config.BUBBLE_BOARD_NO_DATA_DE,
-            "detail_de": None,
-            "percentile_display_de": None,
-            "history_start_year": None,
-            "threshold_distance_de": "keine Schwelle",
-            "status_de": config.BUBBLE_BOARD_NO_DATA_DE,
-            "data_stand": config.BUBBLE_BOARD_NO_DATA_DE,
-        }
-
-    spread_tiles: list[dict[str, Any]] = []
-    for series_id in config.AI_DEBT_SPREADS_IDS:
-        spread = ki["spreads"]["series"][series_id]
-        spread_tiles.append(
-            {
-                "key": series_id,
-                "title_de": spread["title_de"],
-                "value_display_de": (
-                    f"{spread['value_display_de']} %"
-                    if spread["available"]
-                    else config.BUBBLE_BOARD_NO_DATA_DE
-                ),
-                "detail_de": None,
-                "percentile_display_de": None,
-                "history_start_year": None,
-                "threshold_distance_de": "keine Schwelle",
-                "status_de": (
-                    "Beobachtung" if spread["available"] else config.BUBBLE_BOARD_NO_DATA_DE
-                ),
-                "data_stand": spread["data_stand"],
-            }
-        )
-
-    layer_items: dict[str, list[dict[str, Any]]] = {
-        "ausweitung": [
-            tiles[config.KEY_CREDIT_GAP],
-            tiles[config.KEY_HOUSEHOLD_DEBT],
-            tiles[config.KEY_CORPORATE_DEBT],
-        ],
-        "bestand": [
-            tiles[config.KEY_HOUSEHOLD_DEBT],
-            tiles[config.KEY_CORPORATE_DEBT],
-            debt_tile,
-        ],
-        "last": [
-            tiles[config.KEY_DEBT_SERVICE],
-            tiles[config.KEY_MARGIN_DEBT],
-            tiles[config.KEY_GOV_INTEREST],
-            tiles[config.KEY_CREDIT_CARD_DELINQUENCY],
-            tiles[config.KEY_BUSINESS_DELINQUENCY],
-            tiles[config.KEY_BAA_SPREAD],
-        ],
-        "stress": [
-            tiles[config.KEY_YIELD_CURVE],
-            tiles[config.KEY_BANK_FAILURES],
-            tiles[config.KEY_BANK_INDEX],
-            *spread_tiles,
-        ],
-    }
-    layers = [
-        {"key": key, "title_de": title, "note_de": note, "items": layer_items[key]}
-        for key, title, note in config.BUBBLE_BOARD_LAYERS
-    ]
-
-    expansion_views = [
-        views[key]
-        for key in (
-            config.KEY_CREDIT_GAP,
-            config.KEY_HOUSEHOLD_DEBT,
-            config.KEY_CORPORATE_DEBT,
-        )
-    ]
-    service_views = [views[config.KEY_DEBT_SERVICE], views[config.KEY_MARGIN_DEBT]]
-    bank_failures = views[config.KEY_BANK_FAILURES]
-    bank_index = views[config.KEY_BANK_INDEX]
-
-    def count_signals(group: Sequence[Mapping[str, Any]]) -> tuple[int, int]:
-        available = [view for view in group if view["available"]]
-        return sum(1 for view in available if view["signal"]), len(available)
-
-    expansion_signals, expansion_available = count_signals(expansion_views)
-    service_signals, service_available = count_signals(service_views)
-    bank_event = bool(bank_failures["available"] and bank_failures["signal"])
-    expansion_status = (
-        "Signal"
-        if expansion_signals
-        else ("nicht verfügbar" if not expansion_available else "kein Signal")
-    )
-    expansion_badge = (
-        "red" if expansion_signals else ("unknown" if not expansion_available else "green")
-    )
-    service_status = (
-        "Signal"
-        if service_signals
-        else ("nicht verfügbar" if not service_available else "kein Signal")
-    )
-    service_badge = "red" if service_signals else ("unknown" if not service_available else "green")
-    bank_status = (
-        "Ereignis"
-        if bank_event
-        else ("kein Ereignis" if bank_failures["available"] else "nicht verfügbar")
-    )
-    bank_badge = "red" if bank_event else ("green" if bank_failures["available"] else "unknown")
-
-    service_parts = [_claim_detail(service_views)]
-    gov_interest = views[config.KEY_GOV_INTEREST]
-    if gov_interest["available"]:
-        extra = f"Staatszinslast: {gov_interest['value_display_de']}"
-        if gov_interest.get("detail_de"):
-            extra += f" ({gov_interest['detail_de']})"
-        service_parts.append(extra)
-    delinquency_parts = [
-        f"{views[key]['title_de']}: {views[key]['value_display_de']}"
-        for key in (config.KEY_CREDIT_CARD_DELINQUENCY, config.KEY_BUSINESS_DELINQUENCY)
-        if views[key]["available"]
-    ]
-    if delinquency_parts:
-        service_parts.append(" · ".join(delinquency_parts))
-    if views[config.KEY_BAA_SPREAD]["available"]:
-        service_parts.append(
-            f"{views[config.KEY_BAA_SPREAD]['title_de']}: "
-            f"{views[config.KEY_BAA_SPREAD]['value_display_de']}"
-        )
-
-    bank_detail_parts = [
-        f"{bank_failures['title_de']}: {bank_failures['value_display_de']} "
-        f"({bank_failures['threshold_distance_de']})"
-    ]
-    if bank_index["available"]:
-        bank_detail_parts.append(
-            f"{bank_index['title_de']}: {bank_index['value_display_de']} "
-            f"({config.BUBBLE_BOARD_OBSERVATION_LABEL_DE})"
-        )
-    yield_view = views[config.KEY_YIELD_CURVE]
-    if yield_view["available"]:
-        yield_part = (
-            f"{yield_view['title_de']}: {yield_view['value_display_de']} "
-            f"({yield_view['threshold_distance_de']}; "
-            f"{config.BUBBLE_BOARD_CLAIM_CONFIRMING_DE})"
-        )
-    else:
-        yield_part = (
-            f"{yield_view['title_de']}: {config.BUBBLE_BOARD_NO_DATA_DE} "
-            f"({config.BUBBLE_BOARD_CLAIM_CONFIRMING_DE})"
-        )
-    thesis3 = (theses_view or {}).get(config.THESIS_KEY_3)
-    if thesis3 is not None:
-        burst_status = str(thesis3.get("verdict_de") or config.VERDICT_NICHT_BEURTEILBAR_DE)
-        burst_badge = str(thesis3.get("badge_class") or "unknown")
-    else:
-        burst_status = config.VERDICT_NICHT_BEURTEILBAR_DE
-        burst_badge = "unknown"
-    burst_detail = f"{yield_part} · {config.BUBBLE_BOARD_CLAIM_BURST_REFERENCE_DE}"
-
-    claims = [
-        {
-            "thesis_key": "these_1",
-            "thesis_de": config.BUBBLE_BOARD_CLAIM_THESIS_1_DE,
-            "title_de": config.BUBBLE_BOARD_CLAIM_EXPANSION_DE,
-            "status_de": expansion_status,
-            "badge_class": expansion_badge,
-            "detail_de": _claim_detail(expansion_views),
-        },
-        {
-            "thesis_key": "these_2",
-            "thesis_de": config.BUBBLE_BOARD_CLAIM_THESIS_2_PRE_DE,
-            "title_de": config.BUBBLE_BOARD_CLAIM_SERVICE_DE,
-            "status_de": service_status,
-            "badge_class": service_badge,
-            "detail_de": " · ".join(service_parts),
-        },
-        {
-            "thesis_key": "these_2",
-            "thesis_de": config.BUBBLE_BOARD_CLAIM_THESIS_2_EVENT_DE,
-            "title_de": config.BUBBLE_BOARD_CLAIM_BANKS_DE,
-            "status_de": bank_status,
-            "badge_class": bank_badge,
-            "detail_de": " · ".join(bank_detail_parts),
-        },
-        {
-            "thesis_key": "these_3",
-            "thesis_de": config.BUBBLE_BOARD_CLAIM_THESIS_3_DE,
-            "title_de": config.BUBBLE_BOARD_CLAIM_BURST_DE,
-            "status_de": burst_status,
-            "badge_class": burst_badge,
-            "detail_de": burst_detail,
-        },
-    ]
-
-    sdi = country_view["sdi"]
-    if sdi["score"] is None:
-        sdi_text = "SDI nicht verfügbar"
-    else:
-        sdi_text = f"SDI {_de_number(float(sdi['score']), 2)} ({sdi['stage']})"
-    if sdi["drivers"]:
-        signal_text = "Treiber: " + ", ".join(sdi["drivers"])
-    else:
-        signal_text = "kein Schwellenwert verletzt"
-    percentile_candidates = [
-        view
-        for view in views.values()
-        if view["available"] and view["percentile"] is not None and view["value"] is not None
-    ]
-    highlight_text = "keine Perzentil-Einordnung verfügbar"
-    if percentile_candidates:
-        highlight = max(
-            percentile_candidates,
-            key=lambda view: (float(view["percentile"]), view["key"]),
-        )
-        highlight_text = (
-            f"{highlight['title_de']} {highlight['value_display_de']} "
-            f"({highlight['percentile_display_de']} der Historie)"
-        )
-    unavailable_sizes = [size["title_de"] for size in ki["sizes"].values() if not size["available"]]
-    if unavailable_sizes:
-        ai_text = (
-            f"KI-Schulden: {len(unavailable_sizes)} von {len(ki['sizes'])} Größen nicht verfügbar"
-        )
-    else:
-        ai_text = "KI-Schulden: alle Größen verfügbar"
-    summary_de = f"{sdi_text}: {signal_text}; {highlight_text}; {ai_text}."
-
-    return {
-        "title_de": config.BUBBLE_BOARD_TITLE_DE,
-        "summary_title_de": config.BUBBLE_BOARD_SUMMARY_TITLE_DE,
-        "summary_de": summary_de,
-        "note_de": config.BUBBLE_BOARD_NOTE_DE,
-        "claims_title_de": config.BUBBLE_BOARD_CLAIMS_TITLE_DE,
-        "claims_column_de": config.BUBBLE_BOARD_CLAIMS_THESIS_COLUMN_DE,
-        "claims": claims,
-        "layers": layers,
-        "bank_context": _bank_context(cache_dir, as_of, country_view["indicators"]),
-    }
 
 
 # --- Thesen-Bewertung (D-22, D-25, FR-027) ----------------------------------
@@ -1222,11 +762,10 @@ def _ki_context_row(
     ki: Mapping[str, Any],
     as_of: date | None = None,
 ) -> dict[str, Any]:
-    threshold = config.THESIS_GROUP_THRESHOLD_DE.get(group_key, "")
-    value = config.BUBBLE_BOARD_NO_DATA_DE
+    value = config.NO_DATA_DE
     available = False
     signal = False
-    distance = config.BUBBLE_BOARD_NO_DATA_DE
+    distance = config.NO_DATA_DE
     note = None
     if group_key in (
         config.AI_DEBT_GAP_KEY,
@@ -1275,68 +814,22 @@ def _ki_context_row(
                         if signal
                         else f"noch {_de_number(remaining_growth, 1)} pp bis Schwelle"
                     )
-    elif group_key == "oas_spreads":
-        series = ki.get("spreads", {}).get("series", {})
-        available = bool(series) and all(bool(entry.get("available")) for entry in series.values())
-        if available:
-            thresholds = {
-                config.AI_DEBT_SPREADS_IDS[0]: config.OAS_TOTAL_THRESHOLD_PP,
-                config.AI_DEBT_SPREADS_IDS[1]: config.OAS_BBB_THRESHOLD_PP,
-                config.AI_DEBT_SPREADS_IDS[2]: config.OAS_HIGH_YIELD_THRESHOLD_PP,
-            }
-            displayed: list[str] = []
-            for series_id, entry in series.items():
-                raw = entry.get("value")
-                if isinstance(raw, (int, float)) and not isinstance(raw, bool):
-                    if float(raw) > thresholds.get(series_id, float("inf")):
-                        signal = True
-                    display = entry.get("value_display_de") or _de_number(float(raw), 2)
-                    unit = str(entry.get("unit_de", "")).strip()
-                    displayed.append(f"{display} {unit}".strip())
-            value = " · ".join(displayed) if displayed else config.BUBBLE_BOARD_NO_DATA_DE
-            distance = "über Schwelle (Signal)" if signal else f"unter Schwelle ({threshold})"
     return {
         "key": group_key,
         "title_de": title_de,
         "role_de": config.THESIS_ROLE_KI_OBSERVATION_DE,
         "available": available,
         "signal": signal,
-        "signal_de": (
-            "Signal" if signal else ("kein Signal" if available else config.BUBBLE_BOARD_NO_DATA_DE)
-        ),
+        "signal_de": ("Signal" if signal else ("kein Signal" if available else config.NO_DATA_DE)),
         "value_display_de": value,
         "threshold_distance_de": distance,
         "note_de": note,
     }
 
 
-def _sdi_context_row(sdi: Mapping[str, Any]) -> dict[str, Any]:
-    score = sdi.get("score")
-    available = score is not None
-    signal = available and float(score) >= config.SDI_COMPOSITE_SIGNAL_THRESHOLD
-    if available:
-        value = f"{_de_number(float(score), 2)} ({sdi.get('stage')})"
-    else:
-        value = config.BUBBLE_BOARD_NO_DATA_DE
-    return {
-        "key": config.THESIS_CROSS_CUTTING_SDI_KEY,
-        "title_de": config.THESIS_CROSS_CUTTING_SDI_TITLE_DE,
-        "role_de": config.THESIS_ROLE_CROSS_CUTTING_DE,
-        "available": available,
-        "signal": signal,
-        "signal_de": (
-            "Signal" if signal else ("kein Signal" if available else config.BUBBLE_BOARD_NO_DATA_DE)
-        ),
-        "value_display_de": value,
-        "threshold_distance_de": config.THESIS_CROSS_CUTTING_SDI_NOTE_DE,
-        "note_de": None,
-    }
-
-
 def _assessment_indicators(
     thesis_key: str,
     views: Mapping[str, Mapping[str, Any]],
-    sdi: Mapping[str, Any],
     ki: Mapping[str, Any],
     as_of: date,
 ) -> tuple[theses.ThesisIndicator, ...]:
@@ -1353,16 +846,6 @@ def _assessment_indicators(
                     signal=bool(view["signal"]),
                 )
             )
-        elif key == config.THESIS_CROSS_CUTTING_SDI_KEY:
-            row = _sdi_context_row(sdi)
-            outcomes.append(
-                theses.ThesisIndicator(
-                    key=key,
-                    title_de=title,
-                    available=bool(row["available"]),
-                    signal=bool(row["signal"]),
-                )
-            )
         else:
             row = _ki_context_row(key, title, ki, as_of)
             outcomes.append(
@@ -1374,6 +857,52 @@ def _assessment_indicators(
                 )
             )
     return tuple(outcomes)
+
+
+def _thesis_stage_history(
+    thesis_key: str,
+    history: indicators.CountryHistory,
+    group_states: Mapping[str, Sequence[tuple[date, bool, bool]]],
+) -> tuple[tuple[date, str | None], ...]:
+    """Monatliche Stufenfolge einer These (FR-017) für das Datum des letzten Wechsels."""
+
+    keys = config.thesis_indicator_keys(thesis_key)
+    points: list[tuple[date, str | None]] = []
+    for point, readings in history.monthly:
+        lookup = {reading.key: reading for reading in readings}
+        outcomes: list[theses.ThesisIndicator] = []
+        for key in keys:
+            title = config.thesis_indicator_title_de(key)
+            if key in lookup:
+                reading = lookup[key]
+                outcomes.append(
+                    theses.ThesisIndicator(
+                        key=key,
+                        title_de=title,
+                        available=reading.available,
+                        signal=reading.signal,
+                    )
+                )
+                continue
+            chosen: tuple[bool, bool] | None = None
+            for state_date, available, signal in group_states.get(key, ()):
+                if state_date <= point:
+                    chosen = (available, signal)
+                else:
+                    break
+            if chosen is None:
+                outcomes.append(
+                    theses.ThesisIndicator(key=key, title_de=title, available=False, signal=False)
+                )
+            else:
+                outcomes.append(
+                    theses.ThesisIndicator(
+                        key=key, title_de=title, available=chosen[0], signal=chosen[1]
+                    )
+                )
+        stage, _drivers, _limited = theses.danger_stage(outcomes)
+        points.append((point, stage))
+    return tuple(points)
 
 
 def _theses_document(
@@ -1390,8 +919,6 @@ def _theses_document(
         for key in config.thesis_indicator_keys(assessment.key):
             if key in views:
                 rows.append(_thesis_row(views[key], config.THESIS_ROLE_BASIS_DE))
-            elif key == config.THESIS_CROSS_CUTTING_SDI_KEY:
-                rows.append(_sdi_context_row(country_view["sdi"]))
             else:
                 rows.append(_ki_context_row(key, config.thesis_indicator_title_de(key), ki, as_of))
         document[assessment.key] = {
@@ -1407,6 +934,17 @@ def _theses_document(
             "evidence": rows,
             "rule_de": assessment.rule_de,
             "note_de": assessment.note_de,
+            "danger_stage_de": assessment.danger_stage_de,
+            "danger_badge_class": config.STAGE_BADGE_CLASSES.get(
+                assessment.danger_stage_de or "", "unknown"
+            ),
+            "danger_drivers_de": list(assessment.danger_drivers_de),
+            "danger_limited_data": assessment.danger_limited_data,
+            "danger_last_change_de": (
+                assessment.danger_last_change.isoformat()
+                if assessment.danger_last_change is not None
+                else None
+            ),
         }
     return document
 
@@ -1425,25 +963,14 @@ def build_document(
 
     entries = cache.read_series_entries(cache_dir)
     meta = cache.read_meta(cache_dir)
-    report = composite.build_report(cache_dir, as_of)
     histories = {
         country: indicators.country_history(cache_dir, country, as_of)
         for country in config.COUNTRIES
     }
     backtest_document = _backtest_document(cache_dir, as_of, histories)
     ki_schulden = ai_debt.build_ki_schulden(cache_dir, as_of)
-    ki_schulden["notes"] = [
-        note for note in ki_schulden["notes"] if note != config.AI_DEBT_SPREAD_NOTE_DE
-    ]
     country_views = [
-        _country_view(
-            country,
-            report.country(country),
-            histories[country],
-            entries,
-            cache_dir,
-            as_of,
-        )
+        _country_view(country, histories[country], entries, cache_dir, as_of)
         for country in config.COUNTRIES
     ]
     document: dict[str, Any] = {
@@ -1466,28 +993,23 @@ def build_document(
         "ki_schulden": ki_schulden,
     }
     if country_views:
-        board_windows = backtest_document["crises"]
         views = {view["key"]: view for view in country_views[0]["indicators"]}
-        sdi_view = country_views[0]["sdi"]
         indicators_by_thesis = {
-            key: _assessment_indicators(key, views, sdi_view, ki_schulden, as_of)
+            key: _assessment_indicators(key, views, ki_schulden, as_of)
             for key in config.THESIS_KEYS
         }
-        assessments = theses.evaluate_theses(indicators_by_thesis)
+        group_states = ai_debt.size_quarter_states(cache_dir, as_of)
+        stage_histories = {
+            key: _thesis_stage_history(key, histories[config.COUNTRIES[0]], group_states)
+            for key in config.THESIS_KEYS
+        }
+        assessments = theses.evaluate_theses(indicators_by_thesis, stage_histories=stage_histories)
         document["theses"] = _theses_document(
             assessments,
             config.COUNTRIES[0],
             country_views[0],
             ki_schulden,
             as_of,
-        )
-        document["bubble_board"] = _bubble_board(
-            country_views[0],
-            ki_schulden,
-            cache_dir,
-            as_of,
-            board_windows,
-            document["theses"],
         )
     return document
 
@@ -1528,16 +1050,7 @@ def _ki_gap_view(
     else:
         reason_text = "SEC EDGAR derzeit nicht verfügbar"
 
-    spreads = ki.get("spreads", {}).get("series", {})
-    available_parts: list[str] = []
-    if spreads and all(series["available"] for series in spreads.values()):
-        available_parts.append("Kreditspreads")
-    if len(available_parts) == 1:
-        available_text = f"Verfügbar bleibt: {available_parts[0]}."
-    elif available_parts:
-        available_text = f"Verfügbar bleiben: {' und '.join(available_parts)}."
-    else:
-        available_text = ""
+    available_text = ""
 
     count = len(unavailable_sizes)
     total = len(sizes)
@@ -1571,31 +1084,15 @@ def _render_html(document: Mapping[str, Any]) -> str:
         else {}
     )
     if countries:
-        sdi_history = countries[0].get("sdi", {}).get("history") or []
-        if sdi_history:
-            indicator_stands[config.THESIS_CROSS_CUTTING_SDI_KEY] = sdi_history[-1][0]
         ki = document.get("ki_schulden") or {}
         for group_key, size in (ki.get("sizes") or {}).items():
             aggregate = size.get("aggregate") or []
             if isinstance(aggregate, list) and aggregate:
                 indicator_stands[group_key] = aggregate[-1].get("data_stand")
-        spread_series = (ki.get("spreads") or {}).get("series") or {}
-        spread_stands = [
-            str(entry["data_stand"])
-            for entry in spread_series.values()
-            if isinstance(entry.get("data_stand"), str)
-        ]
-        if (
-            spread_series
-            and all(entry.get("available") for entry in spread_series.values())
-            and spread_stands
-        ):
-            indicator_stands["oas_spreads"] = max(spread_stands)
     return environment.get_template("dashboard.html.j2").render(
         js_config=_js_config(),
         ki_schulden=document["ki_schulden"],
         ki_gap=_ki_gap_view(document["ki_schulden"], document.get("gaps", [])),
-        bubble_board=document.get("bubble_board"),
         theses=document.get("theses"),
         indicator_stands=indicator_stands,
         data_stand_de=(document.get("backtest") or {}).get("as_of"),

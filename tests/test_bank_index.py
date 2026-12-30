@@ -15,7 +15,7 @@ from typing import Any
 
 import pytest
 
-from core import cache, composite, config, fetch_fred, indicators, source_ladder
+from core import cache, config, fetch_fred, indicators, source_ladder
 from generators import render
 from scripts import update_dashboard
 
@@ -150,12 +150,18 @@ def _refresh_bkx(
 # --- TC-9.1 -----------------------------------------------------------------
 
 
+def _readings(cache_dir: Path) -> dict[str, indicators.IndicatorReading]:
+    return {
+        reading.key: reading
+        for reading in indicators.country_history(cache_dir, "USA", AS_OF).current
+    }
+
+
 def test_tc_9_1_bank_index_row_has_value_source_weight_and_dash_threshold(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     cache_dir = _seed_full_cache(tmp_path)
-    report = composite.build_report(cache_dir, AS_OF)
-    reading = report.country("USA").reading(config.KEY_BANK_INDEX)
+    reading = _readings(cache_dir)[config.KEY_BANK_INDEX]
     assert reading.available is True
     assert reading.value == pytest.approx(100.0)
     assert reading.signal is False
@@ -169,7 +175,6 @@ def test_tc_9_1_bank_index_row_has_value_source_weight_and_dash_threshold(
     indicator = next(item for item in usa["indicators"] if item["key"] == config.KEY_BANK_INDEX)
     assert indicator["source"] == config.SOURCE_YAHOO
     assert indicator["data_stand"] == "2026-11-30"
-    assert indicator["weight"] == 0.0
     assert indicator["value"] == pytest.approx(100.0)
     assert indicator["signal"] is False
 
@@ -186,41 +191,18 @@ def test_tc_9_1_bank_index_row_has_value_source_weight_and_dash_threshold(
 # --- TC-9.2 -----------------------------------------------------------------
 
 
-def _sdi_dump(cache_dir: Path) -> str:
-    sdi = asdict(composite.build_report(cache_dir, AS_OF).country("USA").sdi)
-    return json.dumps(sdi, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
-
-
-def test_tc_9_2_sdi_is_byte_identical_with_and_without_bank_index(tmp_path: Path) -> None:
+def test_tc_9_2_bank_index_does_not_change_other_readings(tmp_path: Path) -> None:
     with_bkx = _seed_full_cache(tmp_path / "with", include_bank_index=True)
     without_bkx = _seed_full_cache(tmp_path / "without", include_bank_index=False)
 
-    assert _sdi_dump(with_bkx) == _sdi_dump(without_bkx)
-
-    readings_with = {
-        reading.key: asdict(reading)
-        for reading in composite.build_report(with_bkx, AS_OF).country("USA").indicators
-    }
-    readings_without = {
-        reading.key: asdict(reading)
-        for reading in composite.build_report(without_bkx, AS_OF).country("USA").indicators
-    }
+    readings_with = {key: asdict(reading) for key, reading in _readings(with_bkx).items()}
+    readings_without = {key: asdict(reading) for key, reading in _readings(without_bkx).items()}
     assert set(readings_with) == set(readings_without)
     assert readings_with[config.KEY_BANK_INDEX] != readings_without[config.KEY_BANK_INDEX]
     for key, reading in readings_without.items():
         if key == config.KEY_BANK_INDEX:
             continue
         assert readings_with[key] == reading
-
-    debt_weight = sum(
-        spec.weight for spec in config.INDICATOR_SPECS if spec.family == config.FAMILY_DEBT
-    )
-    confirmation_weight = sum(
-        spec.weight for spec in config.INDICATOR_SPECS if spec.family == config.FAMILY_CONFIRMATION
-    )
-    assert debt_weight == pytest.approx(0.80)
-    assert confirmation_weight == pytest.approx(0.20)
-    assert config.INDICATOR_BY_KEY[config.KEY_BANK_INDEX].weight == 0.0
 
 
 # --- TC-9.3 -----------------------------------------------------------------
@@ -255,7 +237,7 @@ def test_tc_9_4_missing_bank_index_is_unavailable_and_run_continues(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     cache_dir = _seed_full_cache(tmp_path, include_bank_index=False)
-    reading = composite.build_report(cache_dir, AS_OF).country("USA").reading(config.KEY_BANK_INDEX)
+    reading = _readings(cache_dir)[config.KEY_BANK_INDEX]
     assert reading.available is False
     assert reading.signal is False
     assert reading.note_de == "nicht verfügbar"
@@ -368,8 +350,6 @@ def test_tc_9_6_bank_index_config_and_spec_pins() -> None:
     assert config.COUNTRY_SERIES["USA"][config.KEY_BANK_INDEX] == ("^BKX",)
 
     spec = config.INDICATOR_BY_KEY[config.KEY_BANK_INDEX]
-    assert spec.family == config.FAMILY_OBSERVATION
-    assert spec.weight == 0.0
     assert spec.threshold_de == "Rückgang ≥ 20 % vom 12-Monats-Höchststand"
     assert spec.has_signal_threshold is True
     assert "Bankindex" in spec.title_de
@@ -381,77 +361,22 @@ def test_tc_9_6_bank_index_config_and_spec_pins() -> None:
         config.KEY_GOV_INTEREST,
     }
     existing = tuple(
-        (item.key, item.family, item.weight, item.threshold_de)
+        (item.key, item.threshold_de)
         for item in config.INDICATOR_SPECS
         if item.key != config.KEY_BANK_INDEX and item.key not in new_observation_keys
     )
     assert existing == (
-        (
-            config.KEY_CREDIT_GAP,
-            config.FAMILY_DEBT,
-            0.30,
-            "> 10 pp",
-        ),
-        (
-            config.KEY_HOUSEHOLD_DEBT,
-            config.FAMILY_DEBT,
-            0.15,
-            "3-J-Anstieg > 10 pp oder 5-J-Anstieg > 15 pp",
-        ),
-        (
-            config.KEY_CORPORATE_DEBT,
-            config.FAMILY_DEBT,
-            0.15,
-            "3-J-Anstieg > 10 pp oder 5-J-Anstieg > 15 pp",
-        ),
-        (
-            config.KEY_DEBT_SERVICE,
-            config.FAMILY_DEBT,
-            0.10,
-            "> 14 %",
-        ),
-        (
-            config.KEY_MARGIN_DEBT,
-            config.FAMILY_DEBT,
-            0.10,
-            "> 2,0 %",
-        ),
-        (
-            config.KEY_YIELD_CURVE,
-            config.FAMILY_CONFIRMATION,
-            0.20,
-            "≤ 0 pp (Inversion)",
-        ),
-        (
-            config.KEY_BANK_FAILURES,
-            config.FAMILY_OBSERVATION,
-            0.00,
-            '> 10/Jahr = „Umverteilung im Gang"',
-        ),
-        (
-            config.KEY_HOUSE_PRICE_GAP,
-            config.FAMILY_OBSERVATION,
-            0.00,
-            "> 11 %",
-        ),
-        (
-            config.KEY_SLOOS_CI,
-            config.FAMILY_OBSERVATION,
-            0.00,
-            "> 20 pp Netto-Straffung",
-        ),
-        (
-            config.KEY_BIS_DSR,
-            config.FAMILY_OBSERVATION,
-            0.00,
-            "> 1,4 pp über langfristigem Mittel",
-        ),
-        (
-            config.KEY_YIELD_10Y2Y,
-            config.FAMILY_OBSERVATION,
-            0.00,
-            "≤ 0 pp (Inversion)",
-        ),
+        (config.KEY_CREDIT_GAP, "> 10 pp"),
+        (config.KEY_HOUSEHOLD_DEBT, "3-J-Anstieg > 10 pp oder 5-J-Anstieg > 15 pp"),
+        (config.KEY_CORPORATE_DEBT, "3-J-Anstieg > 10 pp oder 5-J-Anstieg > 15 pp"),
+        (config.KEY_DEBT_SERVICE, "> 14 %"),
+        (config.KEY_MARGIN_DEBT, "> 2,0 %"),
+        (config.KEY_YIELD_CURVE, "≤ 0 pp (Inversion)"),
+        (config.KEY_BANK_FAILURES, '> 10/Jahr = „Umverteilung im Gang"'),
+        (config.KEY_HOUSE_PRICE_GAP, "> 11 %"),
+        (config.KEY_SLOOS_CI, "> 20 pp Netto-Straffung"),
+        (config.KEY_BIS_DSR, "> 1,4 pp über langfristigem Mittel"),
+        (config.KEY_YIELD_10Y2Y, "≤ 0 pp (Inversion)"),
     )
 
     source = (REPO_ROOT / "core" / "config.py").read_text(encoding="utf-8")

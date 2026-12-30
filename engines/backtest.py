@@ -14,7 +14,7 @@ Window-Beginn beginnt (D-49); die Lead Time ist der Monatsabstand. Episoden ohne
 gültigen Treffer sind Fehlalarme. Nicht prüfbare Krisen
 (keine Schulden-/Kredit-Basis am Window-Beginn, C-003/FR-030) stehen als eigene
 Zeile und zählen nicht in den Recall (D-11); exogene Schocks zählen nicht in den
-Thesen-Backtest, Recall oder Precision (D-49). Composite-Signal ist SDI ≥ 50.
+Thesen-Backtest, Recall oder Precision (D-49).
 """
 
 from __future__ import annotations
@@ -24,10 +24,6 @@ from dataclasses import dataclass
 from datetime import date
 
 from core import cache, config
-
-COMPOSITE_KEY = "sdi"
-COMPOSITE_TITLE_DE = "SDI-Composite"
-COMPOSITE_FAMILY = "Composite"
 
 
 def month_of(day: date) -> date:
@@ -86,7 +82,7 @@ def collapse_episodes(signal_months: Sequence[date]) -> tuple[Episode, ...]:
 class SignalHistory:
     """Eine Signal-Historie: Signalmonate plus Verfügbarkeitsspanne.
 
-    Die Monatswerte kommen aus der Indikatoren-/SDI-Schicht; diese Engine wertet
+    Die Monatswerte kommen aus der Indikatoren-Schicht; diese Engine wertet
     nur aus, ob ein Monat signalisiert. ``available_from``/``available_until``
     markieren die Abdeckung: liegt der Window-Beginn außerhalb, ist die Krise für
     diese Reihe nicht prüfbar und zählt nicht in ihren Recall-Nenner (D-11).
@@ -94,41 +90,15 @@ class SignalHistory:
 
     key: str
     title_de: str
-    family: str
     signal_months: tuple[date, ...]
     available_from: date
     available_until: date
-    is_composite: bool = False
 
     def covers(self, month: date) -> bool:
         """True, wenn die Reihe den Monat abdeckt (Verfügbarkeitsspanne)."""
 
         point = month_of(month)
         return month_of(self.available_from) <= point <= month_of(self.available_until)
-
-
-def composite_history(
-    observations: Sequence[cache.Observation],
-    *,
-    available_from: date,
-    available_until: date,
-) -> SignalHistory:
-    """SDI-Composite als Signalreihe: ein Monat signalisiert bei SDI ≥ 50 (D-11)."""
-
-    months = tuple(
-        observation.date
-        for observation in observations
-        if observation.value >= config.SDI_COMPOSITE_SIGNAL_THRESHOLD
-    )
-    return SignalHistory(
-        key=COMPOSITE_KEY,
-        title_de=COMPOSITE_TITLE_DE,
-        family=COMPOSITE_FAMILY,
-        signal_months=months,
-        available_from=available_from,
-        available_until=available_until,
-        is_composite=True,
-    )
 
 
 @dataclass(frozen=True)
@@ -280,7 +250,6 @@ class SignalMetrics:
 
     key: str
     title_de: str
-    family: str
     episodes: tuple[Episode, ...]
     hits: tuple[Hit, ...]
     false_alarms: tuple[Episode, ...]
@@ -291,12 +260,9 @@ class SignalMetrics:
 
 
 def _has_debt_basis(signals: Sequence[SignalHistory], month: date) -> bool:
-    """Mindestabdeckung: mindestens ein Schulden-/Kreditindikator (FR-030/FR-012)."""
+    """Mindestabdeckung: mindestens eine Signalreihe deckt den Window-Beginn ab."""
 
-    return any(
-        (history.family == config.FAMILY_DEBT or history.is_composite) and history.covers(month)
-        for history in signals
-    )
+    return any(history.covers(month) for history in signals)
 
 
 def evaluate_signals(
@@ -355,7 +321,6 @@ def evaluate_signals(
     return SignalMetrics(
         key=history.key,
         title_de=history.title_de,
-        family=history.family,
         episodes=episodes,
         hits=tuple(hits),
         false_alarms=tuple(false_alarms),
@@ -402,7 +367,6 @@ class BacktestReport:
     as_of: date
     windows: tuple[CrashWindow, ...]
     signals: tuple[SignalMetrics, ...]
-    composite: SignalMetrics | None
     checkable_crises: tuple[str, ...]
     non_checkable: tuple[NonCheckable, ...]
     non_qualifying: tuple[CrashWindow, ...]
@@ -422,13 +386,11 @@ class BacktestReport:
         raise KeyError(crisis_key)
 
     def signal(self, key: str) -> SignalMetrics:
-        """Die Kennzahlen-Zeile einer Signalreihe oder des Composites."""
+        """Die Kennzahlen-Zeile einer Signalreihe."""
 
         for row in self.signals:
             if row.key == key:
                 return row
-        if self.composite is not None and self.composite.key == key:
-            return self.composite
         raise KeyError(key)
 
 
@@ -517,19 +479,9 @@ def run_backtest(
     checkable = set(checkable_crises)
 
     indicator_rows = tuple(
-        evaluate_signals(history, windows, checkable_crises=checkable_crises)
-        for history in signals
-        if not history.is_composite
+        evaluate_signals(history, windows, checkable_crises=checkable_crises) for history in signals
     )
-    composite_source = next((history for history in signals if history.is_composite), None)
-    composite = (
-        evaluate_signals(composite_source, windows, checkable_crises=checkable_crises)
-        if composite_source is not None
-        else None
-    )
-    all_rows: tuple[SignalMetrics, ...] = (
-        (*indicator_rows, composite) if composite is not None else indicator_rows
-    )
+    all_rows: tuple[SignalMetrics, ...] = indicator_rows
 
     non_checkable = tuple(
         NonCheckable(
@@ -591,7 +543,6 @@ def run_backtest(
         as_of=as_of,
         windows=windows,
         signals=indicator_rows,
-        composite=composite,
         checkable_crises=checkable_crises,
         non_checkable=non_checkable,
         non_qualifying=non_qualifying,
@@ -616,7 +567,6 @@ __all__ = [
     "SignalMetrics",
     "add_months",
     "collapse_episodes",
-    "composite_history",
     "derive_crash_window",
     "evaluate_signals",
     "month_distance",

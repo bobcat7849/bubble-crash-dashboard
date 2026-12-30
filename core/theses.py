@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import date
 
 from core import config
 
@@ -42,6 +43,54 @@ class ThesisAssessment:
     missing_note_de: str | None
     rule_de: str
     note_de: str
+    danger_stage_de: str | None
+    danger_drivers_de: tuple[str, ...]
+    danger_limited_data: bool
+    danger_last_change: date | None
+
+
+def danger_stage(
+    outcomes: Sequence[ThesisIndicator],
+) -> tuple[str | None, tuple[str, ...], bool]:
+    """Die Gefahrenstufe einer These (FR-017) aus ihren Indikator-Ausweisen.
+
+    Grün = kein Indikator signalisiert; gelb = mindestens einer, aber weniger als
+    die Hälfte; orange = mindestens die Hälfte, aber nicht alle; rot = alle.
+    Sind weniger als die Hälfte der Basis-Indikatoren verfügbar, bleibt die Stufe
+    höchstens gelb (``limited``), nie still grün.
+    """
+
+    available = [item for item in outcomes if item.available]
+    if not available:
+        return None, (), False
+    signaling = tuple(item.title_de for item in available if item.signal)
+    count, total = len(signaling), len(available)
+    if count == 0:
+        stage = config.STAGE_GREEN
+    elif count == total:
+        stage = config.STAGE_RED
+    elif count * 2 < total:
+        stage = config.STAGE_YELLOW
+    else:
+        stage = config.STAGE_ORANGE
+    limited = total * 2 < len(outcomes)
+    if limited:
+        stage = config.STAGE_YELLOW
+    return stage, signaling, limited
+
+
+def last_stage_change(points: Sequence[tuple[date, str | None]]) -> date | None:
+    """Datum des letzten Stufenwechsels aus der monatlichen Historie."""
+
+    last_date: date | None = None
+    last_stage: str | None = None
+    for point_date, stage in sorted(points, key=lambda item: item[0]):
+        if stage is None:
+            continue
+        if stage != last_stage:
+            last_date = point_date
+            last_stage = stage
+    return last_date
 
 
 def _thesis_nr(key: str) -> int:
@@ -62,6 +111,8 @@ def _verdict(total: int, available: int, signaling: int) -> str:
 def evaluate_thesis(
     thesis_key: str,
     indicators_view: Sequence[ThesisIndicator],
+    *,
+    stage_history: Sequence[tuple[date, str | None]] = (),
 ) -> ThesisAssessment:
     """Eine These aus allen ihr zugeordneten Indikatoren bewerten."""
 
@@ -95,6 +146,15 @@ def evaluate_thesis(
     )
     if missing_note is not None:
         summary_de += f" {missing_note}"
+    outcomes = [
+        lookup.get(key)
+        or ThesisIndicator(
+            key=key, title_de=config.thesis_indicator_title_de(key), available=False, signal=False
+        )
+        for key in thesis_keys
+    ]
+    stage, drivers, limited = danger_stage(outcomes)
+    stage_change = last_stage_change(stage_history) if stage is not None else None
     return ThesisAssessment(
         key=thesis_key,
         nr=_thesis_nr(thesis_key),
@@ -110,16 +170,27 @@ def evaluate_thesis(
         missing_note_de=missing_note,
         rule_de=config.THESIS_RULES_DE[thesis_key],
         note_de=config.THESIS_NOTES_DE[thesis_key],
+        danger_stage_de=stage,
+        danger_drivers_de=drivers,
+        danger_limited_data=limited,
+        danger_last_change=stage_change,
     )
 
 
 def evaluate_theses(
     indicators_by_thesis: Mapping[str, Sequence[ThesisIndicator]],
+    *,
+    stage_histories: Mapping[str, Sequence[tuple[date, str | None]]] | None = None,
 ) -> tuple[ThesisAssessment, ...]:
     """Die drei Thesen-Bewertungen in fester Reihenfolge these_1…these_3."""
 
+    histories = stage_histories or {}
     return tuple(
-        evaluate_thesis(thesis_key, indicators_by_thesis.get(thesis_key, ()))
+        evaluate_thesis(
+            thesis_key,
+            indicators_by_thesis.get(thesis_key, ()),
+            stage_history=histories.get(thesis_key, ()),
+        )
         for thesis_key in config.THESIS_KEYS
     )
 
@@ -127,6 +198,8 @@ def evaluate_theses(
 __all__ = [
     "ThesisAssessment",
     "ThesisIndicator",
+    "danger_stage",
     "evaluate_theses",
     "evaluate_thesis",
+    "last_stage_change",
 ]

@@ -2,7 +2,7 @@
 
 Jede Konstante, die die Methodik-Seite oder den Abruf steuert, lebt hier: Serien mit
 ihrer dokumentierten Verfügbarkeitsgrenze, die Endpunkte, die Retry-Regel der
-keyless-Degrad-Stufe, die gepinnten Markt-Spans sowie die thesenfesten SDI-Gewichte,
+keyless-Degrad-Stufe, die gepinnten Markt-Spans sowie die
 absoluten Literatur-Schwellen, Gefahrenstufen, die Länder-Indikator-Zuordnung
 (#1.3, OQ-003/OQ-004) und die Referenzkrisen samt Backtest-Konstanten (#1.4,
 OQ-002/OQ-007).
@@ -126,29 +126,6 @@ SERIES: tuple[Series, ...] = (
     ),
 )
 
-# FR-029: ICE-BofA-OAS-Kreditspreads über die bestehende FRED-Ladder (D-16).
-# ICE liefert FRED seit 2026-04 nur noch rollierend ~3 Jahre — Start-Pin 2023-12-01.
-SERIES += (
-    Series(
-        "BAMLC0A0CM",
-        FRED,
-        "Kreditspread US-Unternehmensanleihen gesamt (ICE BofA OAS, %)",
-        date(2023, 12, 1),
-    ),
-    Series(
-        "BAMLC0A4CBBB",
-        FRED,
-        "Kreditspread US-Unternehmensanleihen BBB (ICE BofA OAS, %)",
-        date(2023, 12, 1),
-    ),
-    Series(
-        "BAMLH0A0HYM2",
-        FRED,
-        "Kreditspread US-High-Yield-Anleihen (ICE BofA OAS, %)",
-        date(2023, 12, 1),
-    ),
-)
-
 # FR-028–FR-030/FR-029 (design.md D-18): Kreditstress und Staatszinslast als reine
 # Beobachtungsreihen — FB-004: keyless über FRED bzw. Treasury Fiscal Data API.
 TREASURY_INTEREST_SERIES_ID = "TREASURY_INTEREST"
@@ -198,7 +175,7 @@ SERIES += (
 
 SERIES_BY_ID: dict[str, Series] = {series.id: series for series in SERIES}
 
-# --- Indikatoren und SDI (design.md § 5, D-07–D-09; OQ-003/OQ-004-Antworten) ---
+# --- Indikatoren (design.md § 5, D-07–D-09; OQ-003/OQ-004-Antworten) ---------
 
 # Credit-to-GDP-Gap: einseitiger HP-Filter, λ = 1600 (Quartal), Warm-up 40 Quartale (D-07).
 HP_FILTER_LAMBDA = 1600.0
@@ -218,9 +195,6 @@ BANK_INDEX_DRAWDOWN_THRESHOLD_PERCENT = 20.0
 CREDIT_CARD_DELINQUENCY_THRESHOLD_PERCENT = 3.0
 BUSINESS_DELINQUENCY_THRESHOLD_PERCENT = 2.0
 BAA_SPREAD_THRESHOLD_PP = 2.0
-OAS_TOTAL_THRESHOLD_PP = 1.5
-OAS_BBB_THRESHOLD_PP = 2.0
-OAS_HIGH_YIELD_THRESHOLD_PP = 5.0
 AI_GAP_THRESHOLD_USD = 0.0
 AI_NET_DEBT_GROWTH_THRESHOLD_PERCENT = 10.0
 AI_EMISSIONS_THRESHOLD_USD = 0.0
@@ -228,14 +202,6 @@ GOV_INTEREST_GDP_THRESHOLD_PERCENT = 3.0
 HOUSE_PRICE_GAP_SIGNAL_THRESHOLD_PERCENT = 11.0  # BIS-Frühwarn-Referenz (D-51)
 SLOOS_CI_STRENGTHENING_THRESHOLD_PP = 20.0  # IMF WP/08/161 (D-51)
 BIS_DSR_DEVIATION_THRESHOLD_PP = 1.4  # BIS Quarterly Review 2018 (D-51)
-
-# Thesenfeste SDI-Gewichte (OQ-003, D-08). Die Schulden-/Kreditfamilie trägt immer 0,80;
-# die Yield Curve ist reines Bestätigungs-Overlay mit 0,20 und wird nie hochskaliert.
-FAMILY_DEBT = "Schulden/Kredit"
-FAMILY_CONFIRMATION = "Bestätigung"
-FAMILY_OBSERVATION = "Beobachtung"
-SDI_DEBT_FAMILY_WEIGHT = 0.80
-SDI_CONFIRMATION_WEIGHT = 0.20
 
 KEY_CREDIT_GAP = "credit_gap"
 KEY_HOUSEHOLD_DEBT = "household_debt"
@@ -254,15 +220,23 @@ KEY_SLOOS_CI = "sloos_ci"
 KEY_BIS_DSR = "bis_dsr"
 KEY_YIELD_10Y2Y = "yield_10y2y"
 
+# Schulden-/Kredit-Basis: mindestens eine dieser Reihen muss eine Krise am
+# Window-Beginn abdecken, damit sie als prüfbar zählt (Backtest, § 5.4).
+DEBT_BASIS_KEYS: tuple[str, ...] = (
+    KEY_CREDIT_GAP,
+    KEY_HOUSEHOLD_DEBT,
+    KEY_CORPORATE_DEBT,
+    KEY_DEBT_SERVICE,
+    KEY_MARGIN_DEBT,
+)
+
 
 @dataclass(frozen=True)
 class IndicatorSpec:
-    """Ein Methodik-Indikator: Gewicht, Familie, Schwelle und Herkunft (design.md § 5)."""
+    """Ein Methodik-Indikator: Schwelle und Herkunft (design.md § 5)."""
 
     key: str
     title_de: str
-    family: str
-    weight: float
     threshold_de: str
     source_de: str
     unit_de: str = ""
@@ -274,8 +248,6 @@ INDICATOR_SPECS: tuple[IndicatorSpec, ...] = (
     IndicatorSpec(
         KEY_CREDIT_GAP,
         "Credit-to-GDP-Gap",
-        FAMILY_DEBT,
-        0.30,
         "> 10 pp",
         "BIS-Frühwarn-Referenz (design.md § 5, D-09)",
         unit_de="pp",
@@ -284,8 +256,6 @@ INDICATOR_SPECS: tuple[IndicatorSpec, ...] = (
     IndicatorSpec(
         KEY_HOUSEHOLD_DEBT,
         "Haushaltsschuldenquote (3 J/5 J)",
-        FAMILY_DEBT,
-        0.15,
         "3-J-Anstieg > 10 pp oder 5-J-Anstieg > 15 pp",
         "Boom-Screen-Größenordnung der BIS-Gap-Skala (design.md § 5, D-09)",
         unit_de="% des BIP",
@@ -294,8 +264,6 @@ INDICATOR_SPECS: tuple[IndicatorSpec, ...] = (
     IndicatorSpec(
         KEY_CORPORATE_DEBT,
         "Unternehmensschuldenquote (3 J/5 J)",
-        FAMILY_DEBT,
-        0.15,
         "3-J-Anstieg > 10 pp oder 5-J-Anstieg > 15 pp",
         "Boom-Screen-Größenordnung der BIS-Gap-Skala (design.md § 5, D-09)",
         unit_de="% des BIP",
@@ -304,8 +272,6 @@ INDICATOR_SPECS: tuple[IndicatorSpec, ...] = (
     IndicatorSpec(
         KEY_DEBT_SERVICE,
         "Debt-Service-Ratio",
-        FAMILY_DEBT,
-        0.10,
         "> 14 %",
         "Fed-DSR-Release; Niveau vor 2008 (design.md § 5, D-09)",
         unit_de="%",
@@ -314,8 +280,6 @@ INDICATOR_SPECS: tuple[IndicatorSpec, ...] = (
     IndicatorSpec(
         KEY_MARGIN_DEBT,
         "Margin Debt / Marktkapitalisierung",
-        FAMILY_DEBT,
-        0.10,
         "> 2,0 %",
         "Z.1-Serie; Boom-Bereiche 2000/2007 (design.md § 5, D-09)",
         unit_de="%",
@@ -324,8 +288,6 @@ INDICATOR_SPECS: tuple[IndicatorSpec, ...] = (
     IndicatorSpec(
         KEY_YIELD_CURVE,
         "Yield Curve (10y−3m)",
-        FAMILY_CONFIRMATION,
-        0.20,
         "≤ 0 pp (Inversion)",
         "Konvention; nur bestätigend (design.md § 5, FR-030)",
         unit_de="pp",
@@ -334,8 +296,6 @@ INDICATOR_SPECS: tuple[IndicatorSpec, ...] = (
     IndicatorSpec(
         KEY_BANK_FAILURES,
         "Bankausfälle USA (Beobachtung)",
-        FAMILY_OBSERVATION,
-        0.00,
         '> 10/Jahr = „Umverteilung im Gang"',
         "FDIC via FRED; beobachten statt warnen (design.md § 5, D-10)",
         unit_de="/Jahr",
@@ -344,8 +304,6 @@ INDICATOR_SPECS: tuple[IndicatorSpec, ...] = (
     IndicatorSpec(
         KEY_BANK_INDEX,
         "Bankindex (^BKX)",
-        FAMILY_OBSERVATION,
-        0.00,
         "Rückgang ≥ 20 % vom 12-Monats-Höchststand",
         "Yahoo Finance Chart API; KBW Bank Index (design.md D-17, FR-029)",
         unit_de="Punkte",
@@ -354,8 +312,6 @@ INDICATOR_SPECS: tuple[IndicatorSpec, ...] = (
     IndicatorSpec(
         KEY_CREDIT_CARD_DELINQUENCY,
         "Kreditkarten-Delinquenzrate (Beobachtung)",
-        FAMILY_OBSERVATION,
-        0.00,
         "> 3,0 %",
         "FRED (Fed, DRCCLACBS); Beobachtung (design.md D-18, FR-029)",
         unit_de="%",
@@ -364,8 +320,6 @@ INDICATOR_SPECS: tuple[IndicatorSpec, ...] = (
     IndicatorSpec(
         KEY_BUSINESS_DELINQUENCY,
         "Unternehmenskredit-Delinquenzrate (Beobachtung)",
-        FAMILY_OBSERVATION,
-        0.00,
         "> 2,0 %",
         "FRED (Fed, DRBLACBS); Beobachtung (design.md D-18, FR-029)",
         unit_de="%",
@@ -374,8 +328,6 @@ INDICATOR_SPECS: tuple[IndicatorSpec, ...] = (
     IndicatorSpec(
         KEY_BAA_SPREAD,
         "Kreditspread Baa (Langzeitserie, Beobachtung)",
-        FAMILY_OBSERVATION,
-        0.00,
         "> 2,0 pp",
         "FRED (Moody's Baa minus 10-Jahres-Treasury, BAA10Y); Beobachtung (design.md D-18, FR-029)",
         unit_de="pp",
@@ -384,8 +336,6 @@ INDICATOR_SPECS: tuple[IndicatorSpec, ...] = (
     IndicatorSpec(
         KEY_GOV_INTEREST,
         "Staatszinslast 12 Monate (Beobachtung)",
-        FAMILY_OBSERVATION,
-        0.00,
         "> 3,0 % des BIP",
         "U.S. Treasury Fiscal Data (keyless); Zinsausgaben 12M, Anteil BIP und "
         "effektiver Zins in der Notiz (design.md D-18, FR-028–FR-030)",
@@ -395,8 +345,6 @@ INDICATOR_SPECS: tuple[IndicatorSpec, ...] = (
     IndicatorSpec(
         KEY_HOUSE_PRICE_GAP,
         "Realer Hauspreis-Gap (BIS)",
-        FAMILY_OBSERVATION,
-        0.00,
         "> 11 %",
         "BIS via FRED (QUSR628BIS); einseitiger HP-Filter (design.md D-51)",
         unit_de="%",
@@ -405,8 +353,6 @@ INDICATOR_SPECS: tuple[IndicatorSpec, ...] = (
     IndicatorSpec(
         KEY_SLOOS_CI,
         "SLOOS-Kreditstandards C&I (große/mittlere Firmen)",
-        FAMILY_OBSERVATION,
-        0.00,
         "> 20 pp Netto-Straffung",
         "FRED (SLOOS, DRTSCILM; design.md D-51)",
         unit_de="pp",
@@ -415,8 +361,6 @@ INDICATOR_SPECS: tuple[IndicatorSpec, ...] = (
     IndicatorSpec(
         KEY_BIS_DSR,
         "BIS-Debt-Service-Ratio (Abweichung vom Mittel)",
-        FAMILY_OBSERVATION,
-        0.00,
         "> 1,4 pp über langfristigem Mittel",
         "BIS Data Portal (Q.US.P; design.md D-51)",
         unit_de="pp",
@@ -425,8 +369,6 @@ INDICATOR_SPECS: tuple[IndicatorSpec, ...] = (
     IndicatorSpec(
         KEY_YIELD_10Y2Y,
         "Zinsdifferenz 10y−2y (Robustheitscheck)",
-        FAMILY_OBSERVATION,
-        0.00,
         "≤ 0 pp (Inversion)",
         "FRED (T10Y2Y); Robustheitscheck (design.md D-51)",
         unit_de="pp",
@@ -436,15 +378,21 @@ INDICATOR_SPECS: tuple[IndicatorSpec, ...] = (
 
 INDICATOR_BY_KEY: dict[str, IndicatorSpec] = {spec.key: spec for spec in INDICATOR_SPECS}
 
-# Gefahrenstufen [0,25) grün, [25,50) gelb, [50,75) orange, [75,100] rot (design.md § 5).
+# Gefahrenstufen je These (FR-017): grün = 0 signalisieren, gelb = mindestens 1,
+# aber weniger als die Hälfte, orange = mindestens die Hälfte, aber nicht alle,
+# rot = alle. Weniger als die Hälfte der Basis verfügbar ⇒ höchstens gelb.
 STAGE_GREEN = "grün"
 STAGE_YELLOW = "gelb"
 STAGE_ORANGE = "orange"
 STAGE_RED = "rot"
 STAGE_ORDER: tuple[str, ...] = (STAGE_GREEN, STAGE_YELLOW, STAGE_ORANGE, STAGE_RED)
-# Obere Kanten der ersten drei Stufen (exklusiv); die vierte Stufe ist nach oben offen.
-# Die Methodik-Seite rendert dieselben Grenzen (#1.5, D-14).
-STAGE_BOUNDS: tuple[float, ...] = (25.0, 50.0, 75.0)
+STAGE_BADGE_CLASSES: dict[str, str] = {
+    STAGE_GREEN: "green",
+    STAGE_YELLOW: "yellow",
+    STAGE_ORANGE: "orange",
+    STAGE_RED: "red",
+}
+DANGER_LIMITED_NOTE_DE = "eingeschränkte Datenbasis"
 
 # Indikator-Serien je Land (design.md § 3, § 5); leere Tupel = „nicht verfügbar".
 # Scope laut Anforderungsänderung 2026-12-13: nur USA (OQ-006 resolved).
@@ -484,8 +432,6 @@ CRASH_DRAWDOWN_MONTHS = 12
 # Treffer nur bei Signal-Episode 3 bis 24 Monate vor Window-Beginn (D-49).
 SIGNAL_WINDOW_MONTHS = 24
 MIN_LEAD_MONTHS = 3
-# Composite-Signal für den Backtest: SDI ≥ 50 (design.md § 5, D-11).
-SDI_COMPOSITE_SIGNAL_THRESHOLD = 50.0
 # OQ-007 resolved 2026-12-29: 2022 ist standardmäßig aus (D-49).
 INCLUDE_2022 = False
 OPTIONAL_FLAG_2022 = "include_2022"
@@ -867,19 +813,6 @@ AI_DEBT_EMISSIONS_SOURCE_DE = (
     "Langfristschulden"
 )
 
-AI_DEBT_SPREADS_TITLE_DE = "Kreditspreads (ICE BofA OAS)"
-AI_DEBT_SPREADS_DEFINITION_DE = (
-    "Drei OAS-Serien (gesamt, BBB, High Yield), täglicher Schlusskurs in Prozentpunkten — "
-    "keine Schwelle, kein Signal"
-)
-AI_DEBT_SPREADS_SOURCE_DE = (
-    "FRED (ICE BofA OAS) über die D-02-Ladder (keyed primär, keyless Degrad)"
-)
-AI_DEBT_SPREADS_IDS: tuple[str, ...] = ("BAMLC0A0CM", "BAMLC0A4CBBB", "BAMLH0A0HYM2")
-
-AI_DEBT_SPREAD_NOTE_DE = (
-    "Spread-Historie rollierend ~3 Jahre seit 2026-04 (ICE-Lieferung); nie rückwärts geschätzt."
-)
 AI_DEBT_COREWEAVE_NOTE_DE = (
     "CoreWeave erst ab 2024-12-31 (erstes 10-K 2026-03-02); Aggregate davor laufen "
     "ohne CoreWeave, namentlich ausgewiesen."
@@ -888,10 +821,6 @@ AI_DEBT_FISCAL_NOTE_DE = (
     "Fiscal-Quartale sind über ihr Enddatum den Kalenderquartalen zugeordnet "
     "(MSFT/ORCL verschieben sich um 1–2 Quartale — Limitation)."
 )
-AI_DEBT_DEMARCATION_NOTE_DE = (
-    "Reine Beobachtung: Gewicht 0,00, nie SDI-Treiber, keine Schwelle, kein "
-    "Backtest-Fitting (§ 5, D-16)."
-)
 AI_DEBT_LIMITATION_NOTE_DE = (
     "Kurzfristschulden und Short-Term-Investments bleiben bewusst außen vor "
     "(schmale, dokumentierte Definition der Nettoverschuldung)."
@@ -899,59 +828,10 @@ AI_DEBT_LIMITATION_NOTE_DE = (
 
 AI_DEBT_GAP_BRIDGE_TITLE_DE = "Brücke Capex − operativer Cashflow (letztes Quartal)"
 
-# --- Kreditblasen-Board und These-Prüfung (design.md D-18, FR-025) ----------
-# Alle Anzeige-Strings des Boards leben hier (D-14); Perzentile und
-# Schwellenabstände sind reine Einordnung und ändern nie ein Signal.
+# --- These-Prüfung und Anzeige-Konstanten (design.md D-18, FR-025) ----------
 
-BUBBLE_BOARD_TITLE_DE = "Kreditblase USA"
-BUBBLE_BOARD_SUMMARY_TITLE_DE = "Lage in einem Satz"
 PERCENTILE_MIN_OBSERVATIONS = 24
-BUBBLE_BOARD_NOTE_DE = (
-    "Perzentile und Schwellenabstände sind reine Einordnung: kein Signal, nicht kalibriert, "
-    f"keine Backtest-Grundlage; Perzentile erst ab {PERCENTILE_MIN_OBSERVATIONS} Monatswerten."
-)
-BUBBLE_BOARD_CLAIMS_TITLE_DE = "Übersicht der Lage zu den drei Thesen"
-BUBBLE_BOARD_CLAIMS_THESIS_COLUMN_DE = "These / Lage"
-BUBBLE_BOARD_CLAIM_EXPANSION_DE = "Schulden wachsen übermäßig"
-BUBBLE_BOARD_CLAIM_SERVICE_DE = "Schulden nicht mehr bedienbar"
-BUBBLE_BOARD_CLAIM_BANKS_DE = "Banken gehen bankrott"
-BUBBLE_BOARD_CLAIM_BURST_DE = "Die Blase platzt früher oder später"
-BUBBLE_BOARD_CLAIM_THESIS_1_DE = "These 1"
-BUBBLE_BOARD_CLAIM_THESIS_2_PRE_DE = "These 2, Vorlauf"
-BUBBLE_BOARD_CLAIM_THESIS_2_EVENT_DE = "These 2, Ereignis"
-BUBBLE_BOARD_CLAIM_THESIS_3_DE = "These 3"
-BUBBLE_BOARD_CLAIM_CONFIRMING_DE = "bestätigend"
-BUBBLE_BOARD_CLAIM_BURST_REFERENCE_DE = "siehe Backtest und Bewertung von These 3"
-BUBBLE_BOARD_LAYERS: tuple[tuple[str, str, str], ...] = (
-    (
-        "ausweitung",
-        "Ausweitung",
-        "Kredit wächst schneller als die Wirtschaft; steigende Schuldenquoten (3 J/5 J).",
-    ),
-    (
-        "bestand",
-        "Bestand",
-        "Schuldenstand der privaten Sektoren in % des BIP und der Bundesschuldenstand absolut.",
-    ),
-    (
-        "last",
-        "Last",
-        "Zins- und Tilgungslast: DSR, Margin Debt, Staatszinslast und Kreditstress.",
-    ),
-    (
-        "stress",
-        "Stress und Banken",
-        "Yield Curve, Kreditspreads, Bankausfälle, Bankindex und sein Drawdown.",
-    ),
-)
-BUBBLE_BOARD_OBSERVATION_LABEL_DE = "Beobachtung (Gewicht 0)"
-BUBBLE_BOARD_BANK_CONTEXT_TITLE_DE = "Bankstress im Kontext"
-BUBBLE_BOARD_BANK_DRAWDOWN_DE = "Drawdown vom Höchststand"
-BUBBLE_BOARD_BANK_RELATIVE_DE = "Relativstärke zu ^GSPC (1 Jahr)"
-BUBBLE_BOARD_BANK_FAILURES_DE = "Bankausfälle im Vergleich zum historischen Median"
-BUBBLE_BOARD_NO_DATA_DE = "nicht verfügbar"
-BUBBLE_BOARD_PERCENTILE_LABEL_DE = "Perzentil der Historie"
-BUBBLE_BOARD_CARD_GROWTH_DE = "3-J-/5-J-Anstieg"
+NO_DATA_DE = "nicht verfügbar"
 
 # --- Kapitelstruktur, Thesen und Bewertung (design.md § 13, D-20–D-25) -----
 
@@ -1028,7 +908,6 @@ THESIS_OBSERVATION_INDICATORS: dict[str, tuple[str, ...]] = {
     "these_2": (),
     "these_3": (),
 }
-THESIS_CROSS_CUTTING_INDICATORS: tuple[str, ...] = ()
 THESIS_OBSERVATION_GROUPS: dict[str, tuple[tuple[str, str], ...]] = {
     "these_1": (
         (AI_DEBT_GAP_KEY, AI_DEBT_GAP_TITLE_DE),
@@ -1043,15 +922,10 @@ THESIS_ROBUSTNESS_INDICATORS: dict[str, tuple[str, ...]] = {
     "these_2": (),
     "these_3": (KEY_YIELD_10Y2Y,),
 }
-THESIS_CROSS_CUTTING_SDI_KEY = "sdi"
-THESIS_CROSS_CUTTING_SDI_TITLE_DE = "SDI/Gefahrenstatus"
-THESIS_CROSS_CUTTING_SDI_NOTE_DE = "thesenfest gewichtet · Composite-Signal ≥ 50 (D-08, § 5)"
-
 THESIS_GROUP_THRESHOLD_DE: dict[str, str] = {
     AI_DEBT_GAP_KEY: "> 0 Mrd. USD",
     AI_DEBT_NET_DEBT_KEY: "Anstieg > 10 % gegenüber Vorjahresquartal",
     AI_DEBT_EMISSIONS_KEY: "> 0 Mrd. USD",
-    "oas_spreads": "gesamt > 1,5 pp, BBB > 2,0 pp oder High Yield > 5,0 pp",
 }
 
 
@@ -1065,9 +939,6 @@ def thesis_indicator_keys(thesis_key: str) -> tuple[str, ...]:
     for group_key, _title in THESIS_OBSERVATION_GROUPS.get(thesis_key, ()):
         if group_key not in keys:
             keys.append(group_key)
-    for key in THESIS_CROSS_CUTTING_INDICATORS:
-        if key not in keys:
-            keys.append(key)
     return tuple(keys)
 
 
@@ -1082,7 +953,7 @@ def backtest_indicator_keys(thesis_key: str) -> tuple[str, ...]:
 
 
 def thesis_indicator_title_de(key: str) -> str:
-    """Titel eines Thesis-Indikators inkl. Gruppen und SDI (FR-028–FR-030)."""
+    """Titel eines Thesis-Indikators inkl. Gruppen (FR-028–FR-030)."""
 
     spec = INDICATOR_BY_KEY.get(key)
     if spec is not None:
@@ -1091,8 +962,6 @@ def thesis_indicator_title_de(key: str) -> str:
         for group_key, group_title in groups:
             if group_key == key:
                 return group_title
-    if key == THESIS_CROSS_CUTTING_SDI_KEY:
-        return THESIS_CROSS_CUTTING_SDI_TITLE_DE
     return key
 
 
@@ -1137,9 +1006,6 @@ BACKTEST_KI_REFERENCE_DE = (
     "KI-Größen: nicht backtestbar — die Historie beginnt 2006/2009 und deckt die "
     "Referenzkrisen nicht ab; Details im KI-Schulden-Block unten."
 )
-BACKTEST_OAS_REFERENCE_DE = (
-    "OAS-Kreditspreads: Beobachtung ohne Signalreihe — Details im Kreditspreads-Block unten."
-)
 BACKTEST_CROSS_REFERENCE_TEMPLATE_DE = "{title_de}: Signalreihe bei {label_de}"
 BACKTEST_ROLE_NOT_ASSIGNED_DE = "nicht dieser These zugeordnet"
 
@@ -1147,8 +1013,8 @@ BACKTEST_ROLE_NOT_ASSIGNED_DE = "nicht dieser These zugeordnet"
 # einfachen Worten, der nennt, was der Eintrag misst oder ist (nur bestehende
 # Definitionen, Titel, Schwellen, Quellen, Glossar) und welchen Zusammenhang er
 # mit der jeweiligen These hat. Schlüssel je These sind die Spec-Keys aus
-# INDICATOR_SPECS (inkl. Robustheits- und Beobachtungs-Indikatoren), die
-# Gruppen-Keys aus THESIS_OBSERVATION_GROUPS und der SDI-Key.
+# INDICATOR_SPECS (inkl. Robustheits-Indikatoren) und die Gruppen-Keys aus
+# THESIS_OBSERVATION_GROUPS.
 BACKTEST_CONTEXT_SENTENCES_DE: dict[str, dict[str, str]] = {
     "these_1": {
         KEY_CREDIT_GAP: (
@@ -1220,15 +1086,6 @@ BACKTEST_CONTEXT_SENTENCES_DE: dict[str, dict[str, str]] = {
             "Die Anleiheemissionen messen den Quartalsanstieg der Langfristschulden der "
             "KI-Firmen; sie sind Urteilsbasis für diese These, aber nicht backtestbar "
             "(Historie zu kurz)."
-        ),
-        "oas_spreads": (
-            "Die Kreditspreads (ICE BofA OAS) messen den Zinsabstand dreier OAS-Serien "
-            "(gesamt, BBB, High Yield) für US-Unternehmensanleihen; in dieser These stehen "
-            "sie nur der Vollständigkeit halber."
-        ),
-        THESIS_CROSS_CUTTING_SDI_KEY: (
-            "Der Schuldendruck-Index fasst die Indikatoren thesenfest gewichtet zu einem "
-            "Score je Land zusammen; er ist thesenübergreifend und steht hier als Kontext."
         ),
     },
     "these_2": {
@@ -1311,15 +1168,6 @@ BACKTEST_CONTEXT_SENTENCES_DE: dict[str, dict[str, str]] = {
             "Die Anleiheemissionen messen den Quartalsanstieg der Langfristschulden der "
             "KI-Firmen; in dieser These stehen sie nur der Vollständigkeit halber."
         ),
-        "oas_spreads": (
-            "Die Kreditspreads (ICE BofA OAS) messen den Zinsabstand dreier OAS-Serien "
-            "(gesamt, BBB, High Yield) für US-Unternehmensanleihen; sie sind in dieser These "
-            "Beobachtung im Kontext."
-        ),
-        THESIS_CROSS_CUTTING_SDI_KEY: (
-            "Der Schuldendruck-Index fasst die Indikatoren thesenfest gewichtet zu einem "
-            "Score je Land zusammen; er ist thesenübergreifend und steht hier als Kontext."
-        ),
     },
     "these_3": {
         KEY_CREDIT_GAP: (
@@ -1390,15 +1238,6 @@ BACKTEST_CONTEXT_SENTENCES_DE: dict[str, dict[str, str]] = {
         AI_DEBT_EMISSIONS_KEY: (
             "Die Anleiheemissionen messen den Quartalsanstieg der Langfristschulden der "
             "KI-Firmen; in dieser These stehen sie nur der Vollständigkeit halber."
-        ),
-        "oas_spreads": (
-            "Die Kreditspreads (ICE BofA OAS) messen den Zinsabstand dreier OAS-Serien "
-            "(gesamt, BBB, High Yield) für US-Unternehmensanleihen; in dieser These stehen "
-            "sie nur der Vollständigkeit halber."
-        ),
-        THESIS_CROSS_CUTTING_SDI_KEY: (
-            "Der Schuldendruck-Index fasst die Indikatoren thesenfest gewichtet zu einem "
-            "Score je Land zusammen; er ist thesenübergreifend und steht hier als Kontext."
         ),
     },
 }

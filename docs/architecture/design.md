@@ -2,7 +2,7 @@
 
 Stand: 2026-12-30. Grundlage: [requirements.md](../requirements.md) (FR/NFR/C),
 [glossary.md](../glossary.md), [open_questions.md](../open_questions.md).
-Entscheidungs-IDs (D-01…D-53) sind im Register (§ 10) nachgeschlagen.
+Entscheidungs-IDs (D-01…D-56) sind im Register (§ 10) nachgeschlagen.
 
 ## 1. Ziel und Scope
 
@@ -25,9 +25,7 @@ update.yml (Push auf main ohne site/data, Cron, workflow_dispatch)
   → source_ladder.py   frisch → stale → fehlend (D-04) → cache/ (CSV + meta.json, git-ignored)
   → indicators.py      (cache, Stichtag) → Indikator-Readings und Signal-Historien
   → ai_debt.py         KI-Korb-Größen (Finanzierungslücke, Nettoverschuldung, Emissionen)
-                       und OAS-Kreditspreads
-  → composite.py       SDI-Legacy (D-08; ohne Anforderung seit der Composite-Score-Streichung)
-  → theses.py          Thesen-Bewertung (FR-027) aus den zugeordneten Indikatoren
+  → theses.py          Thesen-Bewertung (FR-027) und Gefahrenstatus je These (FR-017)
   → backtest.py        Crash-Fenster, Treffer, Fehlalarme, Precision/Recall (FR-013–FR-015)
   → render.py          site/dashboard.html + site/index.html + site/data/dashboard_data.json
   → Pages-Artifact → deploy-pages → monatlicher Snapshot-Commit (D-12, D-46)
@@ -56,11 +54,11 @@ D-15).
 | Referenzindizes | Yahoo `^GSPC`, `^IXIC`; Stooq `^spx`, `^ndq` als Fallback | täglich | gepinnte Spans, Browser-UA, Density-Guard (D-05) |
 | Bankindex | Yahoo `^BKX` | täglich, ab 1993-02-22 | kein Stooq-Symbol (D-17) |
 | KI-Korb | SEC EDGAR `data.sec.gov/api/xbrl/companyfacts/CIK##########.json`, 6 Firmen | Q, ab ~2009 | Tag-Matrix und Quartalslogik s. § 5.3; Alpha-Vantage-Fallback |
-| OAS-Kreditspreads | FRED `BAMLC0A0CM`, `BAMLC0A4CBBB`, `BAMLH0A0HYM2` | täglich, rollierend ~3 Jahre (Start 2023-12-01) | ICE-Lieferung, nie rückwärts geschätzt |
 
 FRED keyed primär, keyless nur Degrad mit Lücken-Ausweis (D-02). Marktdaten Yahoo primär,
 Stooq best-effort; die antwortende Quelle steht je Abruf in `meta.json` (D-05). Kaltlauf-Budget:
-22 Abrufe (13 FRED, 3 Yahoo, 6 SEC), plus bis zu 12 Alpha-Abrufe nur im Fallback (NFR-002).
+22 Serien (15 FRED, 3 Yahoo, 1 BIS, 3 Treasury) plus 6 SEC-companyfacts, dazu bis zu 12
+Alpha-Abrufe nur im Fallback (NFR-002).
 `cache/` wird nie committet; veröffentlicht werden nur `dashboard.html`, `index.html` und
 `data/dashboard_data.json` (C-008, NFR-006).
 
@@ -78,9 +76,8 @@ bubble-crash-dashboard/
 │   ├── source_ladder.py           # frisch → stale → fehlend (D-04)
 │   ├── cache.py                   # cache/-CSV + meta.json (Format-Eigentümer)
 │   ├── indicators.py              # (cache, Stichtag) → Readings, Signale, Signal-Historien
-│   ├── ai_debt.py                 # KI-Korb-Größen und OAS-Spreads (rein, D-16)
-│   ├── composite.py               # SDI-Legacy (Gewichte, Stufen, Treiber) — s. § 9
-│   └── theses.py                  # Urteilslogik FR-027 (rein, ohne Engine-Import)
+│   ├── ai_debt.py                 # KI-Korb-Größen und ihre Quartalsstände (rein, D-16)
+│   └── theses.py                  # Urteilsregel FR-027 und Gefahrenstatus FR-017 (rein)
 ├── engines/backtest.py            # Crash-Window, Signale, Precision/Recall, Ratings
 ├── generators/render.py           # Jinja → site/dashboard.html, site/index.html, site/data/dashboard_data.json
 ├── templates/dashboard.html.j2    # Single-File: CSS inline, etwas Client-JS für Backtest/Snapshots
@@ -91,39 +88,40 @@ bubble-crash-dashboard/
 ```
 
 Schicht-Contract (lint-imports): `scripts → generators → engines → core`; in `core` liegen
-`config`/`cache` unten, darauf die Fetcher, `indicators`, `composite`. Ein Fetch-Fehler wird zur
+`config`/`cache` unten, darauf die Fetcher und `indicators`. Ein Fetch-Fehler wird zur
 Lücke, nie zum Abbruch; nur ein Totalausfall beendet den Lauf mit Exit 1 (D-04).
 
 ## 5. Regeln
 
-### 5.1 Indikatoren, Familien, Schwellen
+### 5.1 Indikatoren und Schwellen
 
-`config.INDICATOR_SPECS` hält jeden Indikator mit Familie, Gewicht, Schwelle und Quelle
-(`IndicatorSpec`); Schwellen sind absolute Literaturwerte, nie am Backtest kalibriert (D-09).
+`config.INDICATOR_SPECS` hält jeden Indikator mit Schwelle und Quelle (`IndicatorSpec`);
+Schwellen sind absolute Literaturwerte, nie am Backtest kalibriert (D-09).
 
-| Key | Titel | Familie / Gewicht | Signal-Schwelle |
-|---|---|---|---|
-| `credit_gap` | Credit-to-GDP-Gap | Schulden/Kredit 0,30 | > 10 pp |
-| `household_debt` | Haushaltsschuldenquote (3 J/5 J) | Schulden/Kredit 0,15 | 3-J-Anstieg > 10 pp oder 5-J-Anstieg > 15 pp |
-| `corporate_debt` | Unternehmensschuldenquote (3 J/5 J) | Schulden/Kredit 0,15 | wie Haushalte |
-| `debt_service` | Debt-Service-Ratio | Schulden/Kredit 0,10 | > 14 % |
-| `margin_debt` | Margin Debt / Marktkapitalisierung | Schulden/Kredit 0,10 | > 2,0 % |
-| `yield_curve` | Yield Curve (10y−3m) | Bestätigung 0,20 | ≤ 0 pp (Inversion) |
-| `bank_failures` | Bankausfälle USA | Beobachtung 0 | > 10/Jahr = „Umverteilung im Gang" |
-| `bank_index` | Bankindex (^BKX) | Beobachtung 0 | Rückgang ≥ 20 % vom 12-Monats-Höchststand |
-| `credit_card_delinquency` | Kreditkarten-Delinquenzrate | Beobachtung 0 | > 3,0 % |
-| `business_delinquency` | Unternehmenskredit-Delinquenzrate | Beobachtung 0 | > 2,0 % |
-| `baa_spread` | Kreditspread Baa | Beobachtung 0 | > 2,0 pp |
-| `gov_interest` | Staatszinslast 12 Monate | Beobachtung 0 | > 3,0 % des BIP |
-| `house_price_gap` | Realer Hauspreis-Gap (BIS) | Beobachtung 0 | > 11 % |
-| `sloos_ci` | SLOOS-Kreditstandards C&I | Beobachtung 0 | > 20 pp Netto-Straffung |
-| `bis_dsr` | BIS-Debt-Service-Ratio | Beobachtung 0 | > 1,4 pp über langfristigem Mittel |
-| `yield_10y2y` | Zinsdifferenz 10y−2y | Beobachtung 0 | ≤ 0 pp (Inversion); nur Robustheitscheck |
+| Key | Titel | Signal-Schwelle |
+|---|---|---|
+| `credit_gap` | Credit-to-GDP-Gap | > 10 pp |
+| `household_debt` | Haushaltsschuldenquote (3 J/5 J) | 3-J-Anstieg > 10 pp oder 5-J-Anstieg > 15 pp |
+| `corporate_debt` | Unternehmensschuldenquote (3 J/5 J) | wie Haushalte |
+| `debt_service` | Debt-Service-Ratio | > 14 % |
+| `margin_debt` | Margin Debt / Marktkapitalisierung | > 2,0 % |
+| `yield_curve` | Yield Curve (10y−3m) | ≤ 0 pp (Inversion) |
+| `bank_failures` | Bankausfälle USA | > 10/Jahr = „Umverteilung im Gang" |
+| `bank_index` | Bankindex (^BKX) | Rückgang ≥ 20 % vom 12-Monats-Höchststand |
+| `credit_card_delinquency` | Kreditkarten-Delinquenzrate | > 3,0 % |
+| `business_delinquency` | Unternehmenskredit-Delinquenzrate | > 2,0 % |
+| `baa_spread` | Kreditspread Baa | > 2,0 pp |
+| `gov_interest` | Staatszinslast 12 Monate | > 3,0 % des BIP |
+| `house_price_gap` | Realer Hauspreis-Gap (BIS) | > 11 % |
+| `sloos_ci` | SLOOS-Kreditstandards C&I | > 20 pp Netto-Straffung |
+| `bis_dsr` | BIS-Debt-Service-Ratio | > 1,4 pp über langfristigem Mittel |
+| `yield_10y2y` | Zinsdifferenz 10y−2y | ≤ 0 pp (Inversion); nur Robustheitscheck |
 
 KI-Gruppen aus dem `ki_schulden`-Dokument (keine `IndicatorSpec`, kein Monatsraster):
 `financing_gap` (> 0 Mrd. USD), `net_debt` (Anstieg > 10 % gegenüber Vorjahresquartal),
-`emissions` (> 0 Mrd. USD); `oas_spreads` (gesamt > 1,5 pp, BBB > 2,0 pp, High Yield > 5,0 pp)
-ist reine Anzeige.
+`emissions` (> 0 Mrd. USD). `DEBT_BASIS_KEYS` (credit_gap, household_debt, corporate_debt,
+debt_service, margin_debt) spannt die monatliche Historie auf und bestimmt, ab wann eine Krise
+prüfbar ist.
 
 ### 5.2 Thesen, Zuordnung, Urteilsregel
 
@@ -140,7 +138,7 @@ Robustheitschecks für die Backtest-Anzeige.
 Nicht zugeordnet (weiter berechnet, im JSON): `credit_gap`, `household_debt`, `corporate_debt`,
 `debt_service`, `credit_card_delinquency`, `gov_interest`. Die drei KI-Größen hängen als
 `THESIS_OBSERVATION_GROUPS["these_1"]` an These 1 und werden je Quartal aus dem KI-Korb
-berechnet (`render._ki_context_row`); die OAS-Gruppe ist keiner These zugeordnet.
+berechnet (`render._ki_context_row`).
 
 **Urteilsregel** (`core/theses.py`, für alle Thesen gleich): gestärkt, wenn alle zugeordneten
 Indikatoren verfügbar sind und alle signalisieren; widerlegt, wenn alle verfügbar sind und
@@ -148,6 +146,14 @@ keines signalisiert; abgeschwächt bei Mischung oder unvollständiger Basis mit 
 verfügbaren Indikator; nicht beurteilbar, wenn kein Indikator verfügbar ist (FR-027).
 „Verfügbar/signalisiert" je KI-Gruppe: `_ki_context_row` prüft die Aggregatswerte gegen die
 Gruppen-Schwellen; fehlt eine Zelle, gilt die Gruppe als nicht verfügbar (FR-004).
+
+**Gefahrenstatus je These** (FR-017, `theses.danger_stage`): dieselbe Urteilsbasis wie FR-027.
+Grün = 0 signalisieren; gelb = mindestens 1, aber weniger als die Hälfte; orange = mindestens
+die Hälfte, aber nicht alle; rot = alle. Sind weniger als die Hälfte der Basis-Indikatoren
+verfügbar, bleibt die Stufe gelb („eingeschränkte Datenbasis", nie still grün); ohne
+verfügbaren Indikator gibt es keine Stufe. Treiberliste = signalisierende Indikatoren;
+`last_stage_change` kommt aus der monatlichen Rückrechnung (`_thesis_stage_history`,
+KI-Gruppen mit ihrem Quartalsstand fortgeschrieben).
 
 **Indikator vs. Beobachtung vs. Robustheitscheck** (FR-015): Ein Indikator ist eine der These
 zugeordnete Größe mit dokumentierter Schwelle und zählt in Urteil und Gefahrenstatus; ein
@@ -157,7 +163,7 @@ abdeckt (die drei KI-Größen, D-52), bleiben zugeordnet und zählen in die Bewe
 Backtest weist sie als „nicht backtestbar (Historie zu kurz)" aus (`BACKTEST_NOT_BACKTESTABLE_DE`)
 — ohne Auslassung, ohne Fehlalarm, ohne Rating-Zeile.
 
-### 5.3 KI-Korb und Kreditspreads
+### 5.3 KI-Korb
 
 **Korb** (D-16, ohne Nvidia): Alphabet (CIK 1652044, FYE 12-31), Amazon (1018724, 12-31),
 Meta (1326801, 12-31), Microsoft (789019, 06-30), Oracle (1341439, 05-31), CoreWeave (1769628,
@@ -179,8 +185,8 @@ Limitation ausgewiesen); Anleiheemissionen = QoQ-Anstieg der Langfristschulden (
 benachbarte Kalenderquartale, sonst „—"). Korbaggregate summieren nur verfügbare Firmen und
 nennen fehlende namentlich; Fiscal-Quartale liegen über ihr Enddatum im Kalenderquartal.
 Das Dashboard zeigt je Firma die letzten 8 Quartale (`AI_DEBT_HISTORY_QUARTERS`).
-
-**OAS-Kreditspreads**: drei Serien mit Wert, Verlauf, Datenstand; nur Anzeige (Kapitel 2).
+`ai_debt.size_quarter_states` liefert je Größe die Quartalsstände (Datum, verfügbar, Signal)
+für die monatliche Stufengeschichte.
 
 ### 5.4 Backtest (FR-013–FR-015)
 
@@ -200,7 +206,7 @@ Das Dashboard zeigt je Firma die letzten 8 Quartale (`AI_DEBT_HISTORY_QUARTERS`)
   Monaten; alles andere ist kein Treffer.
 - **Fehlalarm/Precision/Recall**: Fehlalarm = Episode ohne gültigen Treffer; Precision =
   Treffer-Episoden / alle Episoden; Recall = Krisen mit ≥ 1 gültigem Treffer / prüfbare
-  Krisen; nicht prüfbare Krisen (fehlende Schulden-/Kredit-Basis am Window-Beginn, C-003) sind
+  Krisen; nicht prüfbare Krisen (keine Signalreihe deckt den Window-Beginn ab, C-003) sind
   eine eigene Zeile und zählen nicht in den Recall.
 - **Streichregel** (D-49, mit Ausnahme D-52): Eine Reihe ohne mindestens einen gültigen
   Treffer entfällt aus Zuordnung, Bewertung und Backtest; die KI-Größen sind davon
@@ -208,27 +214,29 @@ Das Dashboard zeigt je Firma die letzten 8 Quartale (`AI_DEBT_HISTORY_QUARTERS`)
 
 ### 5.5 Datenvertrag `dashboard_data.json`
 
-`render.SCHEMA_VERSION = 4`; deterministisch (sortierte Keys, feste Dezimalprägung, D-15).
+`render.SCHEMA_VERSION = 5`; deterministisch (sortierte Keys, feste Dezimalprägung, D-15).
 Top-Level-Schlüssel:
 
 | Schlüssel | Inhalt |
 |---|---|
-| `schema` | 4 |
+| `schema` | 5 |
 | `generated_at`, `mode`, `fetched_at` | Stichtag (ISO), Datenmodus (`keyed`/`keyless`), Abrufzeitpunkt |
 | `gaps` | Lücken je Serie: `series`, `period_start`, `period_end`, `reason`, `line` |
-| `countries[]` | `country`, `indicators[]` (Wert, Signal, Schwelle, Abstand, Perzentil, Verlauf, Datenstand, Quelle), `sdi` (Legacy, § 9) |
+| `countries[]` | `country`, `indicators[]` (Wert, Signal, Schwelle, Abstand, Perzentil, Verlauf, Datenstand, Quelle) |
 | `backtest` | `as_of`, `crises[]` (Qualifikation, Fenster, Anker, Abweichung), `countries[].overall_precision/recall`, `indicator_ratings[]` |
-| `ki_schulden` | `sizes` (je Größe: Aggregat, Firmen, Lücke, Quelle, Definition), `spreads`, `notes`, Hinweise |
-| `bubble_board` | Board-Daten (Lagen, Claims, Bankkontext, Zusammenfassung) — nur JSON, nicht gerendert |
-| `theses` | `country`, `these_1`…`these_3` (Statement, Urteil, Basis, Belegzeilen, Lücken, Regel, Hinweis) |
+| `ki_schulden` | `sizes` (je Größe: Aggregat, Firmen, Lücke, Quelle, Definition), `notes`, Hinweise |
+| `theses` | `country`, `these_1`…`these_3` (Statement, Urteil, Basis, Belegzeilen, Lücken, Regel, Hinweis, Gefahrenstatus) |
 
 `backtest.countries[].indicator_ratings` ist die kanonische Metrik-Menge (je Zeile `key`,
 `title_de`, `kind`, `theses`, Kennzahlen, `hits`/`false_alarms`/`omissions`/`checkable_crises`);
 Duplikate wie `signals`, `composite`, `false_alarms`, `omissions`, `summary_de` je Land gibt es
 nicht (D-30). Jedes `theses`-Feld hat einen Verbraucher (D-36): je These `key`, `nr`,
 `statement_de`, `verdict_de`, `badge_class`, `basis_de`, `missing_note_de`, `evidence`
-(Belegzeilen der Urteilsbasis), `rule_de`, `note_de`; dazu `country`. Der Vertrag steht unter
-Regressionsschutz; Änderungen erhöhen `SCHEMA_VERSION`.
+(Belegzeilen der Urteilsbasis), `rule_de`, `note_de`, `danger_stage_de`, `danger_badge_class`,
+`danger_drivers_de`, `danger_limited_data`, `danger_last_change_de`; dazu `country`.
+Mit Schema 5 entfallen `bubble_board` und `countries[].sdi`; `ki_schulden` führt nur noch
+`sizes` (D-54/D-55/D-56). Der Vertrag steht unter Regressionsschutz; Änderungen erhöhen
+`SCHEMA_VERSION`.
 
 ## 6. Dashboard (FR-018, FR-025)
 
@@ -239,22 +247,20 @@ byteidentische Kopie `index.html` für die Root-URL; die Daten lädt Client-JS a
 Navigation mit den vollen Kapiteltiteln. Kein Methodik-Bereich, kein Footer, keine Stamp-Zeile.
 
 Je Kapitel: These wörtlich (FR-026); `h3 Backtest` (JS füllt `these-N-backtest`); `h3 Bewertung`
-(Jinja: Bewertungsland, Datenstand, Urteil-Badge, Basiszeile, Lücken-Note, Indikatorentabelle
+(Jinja: Bewertungsland, Datenstand, Urteil-Badge, Basiszeile, Lücken-Note, Gefahrenstatus
+(Stufe, Treiber, letzter Stufenwechsel, ggf. „eingeschränkte Datenbasis"), Indikatorentabelle
 mit Indikator/Wert/Signal/Schwellenabstand und Datenstand). Danach:
 
 - **Kapitel 1**: KI-Schulden-Blöcke — Lückenbox (`ki_gap`), je Größe eine Karte mit
   Definition, Herkunft, Korbquartal-Tabelle (Wert, Datenstand, Quelle, fehlende Firmen,
   Balken) und bei `financing_gap` die Capex/OCF-Brücke je Firma (D-16).
-- **Kapitel 2**: OAS-Kreditspreads — Definition, Herkunft, Note, je Serie Wert, Datenstand,
-  Sparkline, Beobachtungszahl.
 
 **Backtest-Tabelle** (JS `thesisRatingGroup`): Zeilen aus `backtest_tables` (config-Komposition,
 D-38/D-41), Spalten Rolle · Precision/Recall · Episoden-Bilanz · Signalverlauf; `hits` mit Krise
 und Lead Time; Crash-Fenster-Tabelle nur in These 3; KI-Gruppenzeilen „nicht backtestbar
-(Historie zu kurz)" (`BACKTEST_KI_REFERENCE_DE`), OAS-Referenzzeilen nur bei Zuordnung;
-Sparkline-Domain je Tabelle über Indikatoren und qualifizierende Fenster; `bindSparkTips()`
-läuft nach allen Fills. Jede Backtest-Zeile trägt einen Erklärungssatz aus
-`BACKTEST_CONTEXT_SENTENCES_DE`.
+(Historie zu kurz)" (`BACKTEST_KI_REFERENCE_DE`); Sparkline-Domain je Tabelle über Indikatoren
+und qualifizierende Fenster; `bindSparkTips()` läuft nach allen Fills. Jede Backtest-Zeile
+trägt einen Erklärungssatz aus `BACKTEST_CONTEXT_SENTENCES_DE`.
 
 Seitengewicht ≤ 500 KB (NFR-006/TC-3.5). Die sichtbaren Strings kommen aus `config` (D-14).
 
@@ -283,35 +289,24 @@ Fake-Transport (kein Netz in CI).
 - **Indikatoren/Kanten**: handgerechnete Mini-Serien, Schwellenkanten (halboffen), einseitiger
   HP-Canary, Hauspreis-Gap λ = 400 000, BIS-DSR-Mittel, Lookahead-Wächter.
 - **Thesen**: Urteilsregel aus handgebauten Readings (gestärkt/abgeschwächt/widerlegt/nicht
-  beurteilbar), Zuordnungs-Invarianten, KI-Gruppenschwellen, Robustheitscheck nicht Urteilsbasis.
+  beurteilbar), Gefahrenstufen-Grenzen je These (inkl. „nie still grün" und Stufenwechsel-Datum),
+  Zuordnungs-Invarianten, KI-Gruppenschwellen, Robustheitscheck nicht Urteilsbasis.
 - **Backtest**: Crash-Fenster, Treffer/Lead-Time (3–24), Fehlalarm, Auslassung, nicht prüfbare
   und exogene Krisen, `include_2022`-Flag, Shift-Canary.
 - **KI-Korb**: synthetische companyfacts-Fixtures (YTD-only-Spans, 8-K/TTM-Müll, Duplikate),
   De-Kumulation, Q4 = FY − 9-Monats-YTD, Alpha-Grenzfälle, Aggregate über verfügbare Firmen.
 - **Ladder/Fetcher**: 200/403/Müll/Timeout, keyless-Retry → Lücke, `meta.json`-Form, Modus.
-- **Render/Vertrag**: deterministische JSON-Struktur und Feldmengen (Schema 4), deutsche
+- **Render/Vertrag**: deterministische JSON-Struktur und Feldmengen (Schema 5), deutsche
   Strings aus config (gepatchte Konstanten erscheinen), `<details>`-Struktur, Seitengewicht,
   Artifact nur `site/`, Snapshot-Commit in tmp-git, `--publish`-Meldung.
 - **Hygiene**: `test_hardening` prüft FR-Matrix gegen `docs/traceability.md` (jede FR hat
   Ticket und existierenden TC), FR-Anzahl und Repo-Größe; `docs_gate.py` prüft Links/Anker/IDs.
 
-## 9. Offene Design-Punkte und Risiken
+## 9. Offene Risiken
 
-- **FR-017 Gefahrenstatus je These ist nicht umgesetzt.** FR-017 verlangt je These vier Stufen
-  aus denselben Indikatoren wie FR-027, mit Treiberliste und Datum des letzten Stufenwechsels.
-  Der bisherige landesweite SDI (D-08) wurde mit dem gestrichenen Composite-Score aus den
-  Anforderungen entfernt und wird nur noch in `composite.py` berechnet (`countries[].sdi`,
-  `countries[].sdi.history`);
-  die Anzeige fehlt seit D-43. Offen: Stufenlogik, Treiberliste, Stufendatum, Anzeige.
-- **OAS-Kreditspreads ohne Anforderung.** Der Block in Kapitel 2 (`ki_schulden.spreads`) ist
-  angezeigt, aber in FR-028–FR-030 nicht genannt; seit der FR-Bereinigung vom 2026-12-29
-  fehlt die Quelle (Entscheidung: löschen oder Anforderung ergänzen).
-- **`bubble_board` ohne Anzeige.** Das Board-Objekt wird erzeugt und im JSON geführt, aber
-  nicht mehr gerendert (D-39/D-43); damit hat es keine sichtbare Funktion — Entscheidung steht
-  aus.
 - **Datenlagen**: FRED/BIS vor ~1990 begrenzt (C-003), DSR real erst ab 2005, T10Y3M ab 1982,
-  Margin-Proxy grob (C-007), revidierte Endstände (C-006), OAS nur ~3 Jahre, CoreWeave ab
-  2024, XBRL-Tag-Vielfalt mit Kandidatenlisten.
+  Margin-Proxy grob (C-007), revidierte Endstände (C-006), CoreWeave ab 2024, XBRL-Tag-Vielfalt
+  mit Kandidatenlisten.
 - **SEC-Rate-Limit** (403): Ladder degradiert zur Lücke, Alpha Vantage als Fallback (Limit 25/Tag,
   1 Abruf/s). **Stooq** ist praktisch tot (C-005); Yahoo primär, inoffiziell und rate-limitiert.
 - **Datenqualität der KI-Größen**: schmale Nettoverschuldungs-Definition, Fiscal-Quartale 1–2
@@ -328,7 +323,7 @@ Fake-Transport (kein Netz in CI).
 | D-05 | Marktdaten Yahoo primär (Spans, UA, Density-Guard), Stooq best-effort, Quelle je Abruf | gültig |
 | D-06 | Crash-Window: Drawdown ≥ 20 % in 12 Monaten aus Kursen, Ankerabgleich statt stiller Korrektur | gültig |
 | D-07 | Credit-Gap lokal nach BIS: einseitiger HP-Filter λ = 1600, Warm-up 40 Quartale | gültig |
-| D-08 | SDI thesenfest: Schulden/Kredit 0,80, Yield 0,20; Stufen, Renormierung, „nie still grün" | ohne Anforderung (Composite-Score gestrichen); Legacy, Ablösung durch FR-017 offen |
+| D-08 | SDI thesenfest: Schulden/Kredit 0,80, Yield 0,20; Stufen, Renormierung, „nie still grün" | abgelöst durch D-54 |
 | D-09 | Absolute Literatur-Schwellen, nicht am Backtest kalibriert | gültig |
 | D-10 | Bankausfälle als Ergebnis-Kennzahl (> 10/Jahr), nie SDI-Treiber | gültig |
 | D-11 | Backtest-Mechanik: Monatsraster, Release-Lag, Episoden, Fehlalarm | teilweise abgelöst durch D-49 |
@@ -336,9 +331,9 @@ Fake-Transport (kein Netz in CI).
 | D-13 | Repo-Layout core/engines/generators/scripts/templates/tests | gültig |
 | D-14 | Deutsch, eine `dashboard.html` mit CSS inline, relative Pfade, Anzeige aus config | gültig (Methodik-Sektion entfallen) |
 | D-15 | Determinismus: sortierte Keys, feste Dezimalprägung, byte-identisch über denselben Cache | gültig |
-| D-16 | KI-Korb (6 Firmen), SEC-Tag-Matrix, Quartalslogik, abgeleitete Größen, Alpha-Fallback, OAS | gültig (Dealliste entfallen D-53; Schwellen/Urteil D-39/D-52) |
-| D-17 | Bankindex `^BKX` über Yahoo, Familie Beobachtung | gültig (Schwelle durch D-39) |
-| D-18 | Kreditblasen-Board, Staatszinslast (Treasury API), Kreditstress-Reihen, Perzentil ab 24 Monaten | teilweise (Board nur JSON) |
+| D-16 | KI-Korb (6 Firmen), SEC-Tag-Matrix, Quartalslogik, abgeleitete Größen, Alpha-Fallback | gültig (Dealliste D-53, OAS D-55 entfernt; Schwellen/Urteil D-39/D-52) |
+| D-17 | Bankindex `^BKX` über Yahoo | gültig (Schwelle durch D-39) |
+| D-18 | Kreditblasen-Board, Staatszinslast (Treasury API), Kreditstress-Reihen, Perzentil ab 24 Monaten | teilweise (Board durch D-56 entfernt) |
 | D-19 | Ein-/ausklappbare `<details>`-Sektionen | abgelöst (D-20/D-27/D-34/D-50) |
 | D-20 | Kapitelstruktur mit Übersicht | abgelöst (D-27/D-37/D-50) |
 | D-21 | Thesen-Zuordnung zentral in config, Mehrfachzuordnung erlaubt | Konzept gültig; Zuordnungen durch D-49/D-51/D-52 ersetzt |
@@ -356,7 +351,7 @@ Fake-Transport (kein Netz in CI).
 | D-33 | Titel ohne „Kapitel", Kapitel 1 entschlankt, Footer entfällt | teilweise (Titel/Footer gültig, Kapitel 1 entfällt D-50) |
 | D-34 | Keine Summary-Hinweistexte; Nav mit vollen Titeln | gültig |
 | D-35 | Backtest und Bewertung je These in einem Kapitel; keine Stamp-Zeile | gültig (3 Kapitel seit D-50) |
-| D-36 | Thesen-JSON entschlackt, SCHEMA_VERSION 4, kein Feld ohne Verbraucher | gültig |
+| D-36 | Thesen-JSON entschlackt, SCHEMA_VERSION 4, kein Feld ohne Verbraucher | gültig (Schema 5 durch D-54) |
 | D-37 | Fünf Sektionen, verschmolzene Thesen-Karten | abgelöst (D-42/D-50) |
 | D-38 | Backtest-Tabellen vollständig (18 Einträge je These) | abgelöst (D-41/D-49) |
 | D-39 | Alle zugeordneten Indikatoren tragen Schwellen und bilden das Urteil (einheitliche Regel) | Urteilsregel gültig; Zuordnungen durch D-49/D-51/D-52 geändert |
@@ -373,6 +368,9 @@ Fake-Transport (kein Netz in CI).
 | D-51 | Leading-Indikatoren Hauspreis-Gap, SLOOS, BIS-DSR; BIS-Quelle; Robustheitscheck 10y−2y | gültig |
 | D-52 | KI-Größen (Finanzierungslücke, Nettoverschuldung, Emissionen) zählen zu These 1; nicht backtestbar | gültig |
 | D-53 | Kuratierte KI-Dealliste entfernt | gültig |
+| D-54 | FR-017 umgesetzt: Gefahrenstatus je These (Anteil signalisierender Basis-Indikatoren, Treiber, Stufendatum); SDI-Legacy entfernt, Schema 5 | gültig |
+| D-55 | OAS-Kreditspreads ohne Anforderung entfernt (Serien, Abschnitt, Anzeige, Tests) | gültig |
+| D-56 | `bubble_board` ohne Anzeige entfernt (Renderer, JSON-Feld, Konstanten, Tests) | gültig |
 
 Historische Fassungen und Begründungen stehen in der Git-Historie; dieses Register führt nur den
 aktuellen Charakter jeder Entscheidung.

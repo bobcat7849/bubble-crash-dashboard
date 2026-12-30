@@ -18,7 +18,6 @@ from pathlib import Path
 import pytest
 
 from core import cache, config, indicators, source_ladder, theses
-from engines import backtest
 from generators import render
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -212,7 +211,7 @@ def test_tc_13_3_theses_contract_in_html_and_json(tmp_path: Path) -> None:
     html = result.html_path.read_text(encoding="utf-8")
     data = json.loads(result.json_path.read_text(encoding="utf-8"))
 
-    assert data["schema"] == 4
+    assert data["schema"] == 5
 
     common_fields = {
         "key",
@@ -222,6 +221,11 @@ def test_tc_13_3_theses_contract_in_html_and_json(tmp_path: Path) -> None:
         "badge_class",
         "rule_de",
         "note_de",
+        "danger_stage_de",
+        "danger_badge_class",
+        "danger_drivers_de",
+        "danger_limited_data",
+        "danger_last_change_de",
     }
     removed_fields = {
         "summary_de",
@@ -287,7 +291,6 @@ def test_tc_13_4_indicator_assignment_invariants() -> None:
     ):
         for keys in mapping.values():
             assigned.update(keys)
-    assigned.update(config.THESIS_CROSS_CUTTING_INDICATORS)
     assert assigned == {
         config.KEY_MARGIN_DEBT,
         config.KEY_HOUSE_PRICE_GAP,
@@ -329,7 +332,6 @@ def test_tc_13_4_indicator_assignment_invariants() -> None:
     assert config.KEY_YIELD_10Y2Y not in config.thesis_indicator_keys("these_3")
     assert config.KEY_YIELD_10Y2Y in config.backtest_indicator_keys("these_3")
     assert all(not keys for keys in config.THESIS_OBSERVATION_INDICATORS.values())
-    assert config.THESIS_CROSS_CUTTING_INDICATORS == ()
     assert [key for key, _ in config.THESIS_OBSERVATION_GROUPS["these_1"]] == [
         config.AI_DEBT_GAP_KEY,
         config.AI_DEBT_NET_DEBT_KEY,
@@ -357,8 +359,6 @@ def _reading(
     return indicators.IndicatorReading(
         key=key,
         title_de=spec.title_de,
-        family=spec.family,
-        weight=spec.weight,
         available=available,
         signal=signal and available,
         value=1.0 if available else None,
@@ -483,7 +483,6 @@ def test_tc_13_5_thesis_row_status_uses_threshold_and_board_stays_unchanged() ->
         "title_de": bank_spec.title_de,
         "available": True,
         "signal": False,
-        "family": bank_spec.family,
         "value_display_de": "1 /Jahr",
         "threshold_distance_de": "noch 9 bis > 10/Jahr",
         "percentile_display_de": "zu kurze Historie",
@@ -494,7 +493,6 @@ def test_tc_13_5_thesis_row_status_uses_threshold_and_board_stays_unchanged() ->
     }
     row = render._thesis_row(bank_view, config.THESIS_ROLE_BASIS_DE)
     assert row["signal_de"] == "kein Signal"
-    assert render._board_tile(bank_view)["status_de"] == "kein Signal"
 
     observation_spec = config.INDICATOR_BY_KEY[config.KEY_BANK_INDEX]
     observation_view = {
@@ -502,7 +500,6 @@ def test_tc_13_5_thesis_row_status_uses_threshold_and_board_stays_unchanged() ->
         "title_de": observation_spec.title_de,
         "available": True,
         "signal": False,
-        "family": observation_spec.family,
         "value_display_de": "100,00 Punkte",
         "threshold_distance_de": "Rückgang 5,0 % vom 12-Monats-Hoch",
         "note_de": None,
@@ -648,7 +645,6 @@ def test_tc_13_7_indicator_ratings_rows_order_and_observations(tmp_path: Path) -
     assert forbidden.isdisjoint({row["key"] for row in ratings})
     assert "indicator_ratings_note_de" not in country_backtest
     assert config.BACKTEST_KI_REFERENCE_DE in html
-    assert config.BACKTEST_OAS_REFERENCE_DE in html
     assert config.BACKTEST_NO_SIGNAL_ROW_DE in html
     assert "function thesisRatingGroup" in html
     assert "indicator_ratings" in html
@@ -676,23 +672,11 @@ def test_tc_13_17_group_thresholds_and_sdi_signal() -> None:
                 ],
             },
         },
-        "spreads": {
-            "series": {
-                config.AI_DEBT_SPREADS_IDS[0]: {"available": True, "value": 1.0},
-                config.AI_DEBT_SPREADS_IDS[1]: {"available": True, "value": 2.1},
-                config.AI_DEBT_SPREADS_IDS[2]: {"available": True, "value": 3.0},
-            }
-        },
     }
     gap = render._ki_context_row(config.AI_DEBT_GAP_KEY, "Finanzierungslücke", ki, as_of)
     assert gap["signal"] is True and gap["signal_de"] == "Signal"
     debt = render._ki_context_row(config.AI_DEBT_NET_DEBT_KEY, "Nettoverschuldung", ki, as_of)
     assert debt["signal"] is True and debt["signal_de"] == "Signal"
-    oas = render._ki_context_row("oas_spreads", "Kreditspreads (ICE BofA OAS)", ki, as_of)
-    assert oas["signal"] is True
-    assert render._sdi_context_row({"score": 50.0, "stage": "orange"})["signal"] is True
-    assert render._sdi_context_row({"score": 49.9, "stage": "gelb"})["signal"] is False
-    assert render._sdi_context_row({"score": None, "stage": "nicht verfügbar"})["signal"] is False
 
 
 def test_tc_13_7_ki_context_row_never_appends_unit_to_unavailable_value() -> None:
@@ -704,14 +688,13 @@ def test_tc_13_7_ki_context_row_never_appends_unit_to_unavailable_value() -> Non
                 "aggregate": [{"value": "—", "value_display_de": "—"}],
             }
         },
-        "spreads": {"series": {}},
     }
     row = render._ki_context_row(
         config.AI_DEBT_GAP_KEY,
         config.AI_DEBT_GAP_TITLE_DE,
         unavailable_ki,
     )
-    assert row["value_display_de"] == config.BUBBLE_BOARD_NO_DATA_DE
+    assert row["value_display_de"] == config.NO_DATA_DE
     assert "USD" not in row["value_display_de"]
 
     numeric_ki = {
@@ -722,7 +705,6 @@ def test_tc_13_7_ki_context_row_never_appends_unit_to_unavailable_value() -> Non
                 "aggregate": [{"value": 5.0, "value_display_de": "5"}],
             }
         },
-        "spreads": {"series": {}},
     }
     numeric_row = render._ki_context_row(
         config.AI_DEBT_GAP_KEY,
@@ -735,99 +717,28 @@ def test_tc_13_7_ki_context_row_never_appends_unit_to_unavailable_value() -> Non
 # --- TC-13.8: Board D-23 -----------------------------------------------------
 
 
-def test_tc_13_8_board_claims_title_rows_and_burst_row(tmp_path: Path) -> None:
+def test_tc_13_8_board_removed_from_document_and_html(tmp_path: Path) -> None:
     result = _render(tmp_path)
     document = result.document
     html = result.html_path.read_text(encoding="utf-8")
-    board = document["bubble_board"]
 
-    assert config.BUBBLE_BOARD_CLAIMS_TITLE_DE == "Übersicht der Lage zu den drei Thesen"
-    assert config.BUBBLE_BOARD_CLAIMS_THESIS_COLUMN_DE == "These / Lage"
-    assert board["claims_title_de"] == config.BUBBLE_BOARD_CLAIMS_TITLE_DE
-    assert board["claims_column_de"] == config.BUBBLE_BOARD_CLAIMS_THESIS_COLUMN_DE
-    assert config.BUBBLE_BOARD_CLAIMS_TITLE_DE not in html
-    assert config.BUBBLE_BOARD_CLAIMS_THESIS_COLUMN_DE not in html
-    assert len(board["claims"]) == 4
-    assert [claim["title_de"] for claim in board["claims"]] == [
-        config.BUBBLE_BOARD_CLAIM_EXPANSION_DE,
-        config.BUBBLE_BOARD_CLAIM_SERVICE_DE,
-        config.BUBBLE_BOARD_CLAIM_BANKS_DE,
-        config.BUBBLE_BOARD_CLAIM_BURST_DE,
-    ]
-    assert [claim["thesis_de"] for claim in board["claims"]] == [
-        config.BUBBLE_BOARD_CLAIM_THESIS_1_DE,
-        config.BUBBLE_BOARD_CLAIM_THESIS_2_PRE_DE,
-        config.BUBBLE_BOARD_CLAIM_THESIS_2_EVENT_DE,
-        config.BUBBLE_BOARD_CLAIM_THESIS_3_DE,
-    ]
-
-    windows = document["backtest"]["crises"]
-    burst = board["claims"][3]
-    thesis3 = document["theses"]["these_3"]
-    assert burst["status_de"] == thesis3["verdict_de"]
-    assert burst["badge_class"] == thesis3["badge_class"]
-    assert config.BUBBLE_BOARD_CLAIM_BURST_REFERENCE_DE == (
-        "siehe Backtest und Bewertung von These 3"
-    )
-    assert config.BUBBLE_BOARD_CLAIM_CONFIRMING_DE in burst["detail_de"]
-    assert config.BUBBLE_BOARD_CLAIM_BURST_REFERENCE_DE in burst["detail_de"]
-
-    for claim in board["claims"]:
-        status = claim["status_de"]
-        if status in config.THESIS_VERDICT_BADGE_CLASSES:
-            expected_badge = config.THESIS_VERDICT_BADGE_CLASSES[status]
-        elif status in ("Signal", "Ereignis"):
-            expected_badge = "red"
-        elif status in ("kein Signal", "kein Ereignis"):
-            expected_badge = "green"
-        elif status in (
-            config.BUBBLE_BOARD_NO_DATA_DE,
-            config.THESIS_3_NO_COURSE_DATA_DE,
-        ):
-            expected_badge = "unknown"
-        else:
-            expected_badge = "orange"
-        assert claim["badge_class"] == expected_badge
-
-    partial_windows = [dict(window) for window in windows]
-    for window in partial_windows:
-        if window["peak_date"] is not None:
-            window["qualifies"] = False
-            break
-    partial_board = render._bubble_board(
-        document["countries"][0],
-        document["ki_schulden"],
-        tmp_path / "cache",
-        AS_OF,
-        partial_windows,
-    )
-    partial_claim = partial_board["claims"][3]
-    assert partial_claim["status_de"] == config.VERDICT_NICHT_BEURTEILBAR_DE
-    assert partial_claim["badge_class"] == "unknown"
-
-    assert "SDI" in board["summary_de"]
-    assert "Perzentil der Historie" in board["summary_de"]
-    assert "KI-Schulden" in board["summary_de"]
-    assert [layer["key"] for layer in board["layers"]] == [
-        "ausweitung",
-        "bestand",
-        "last",
-        "stress",
-    ]
-    assert board["bank_context"]["title_de"] == config.BUBBLE_BOARD_BANK_CONTEXT_TITLE_DE
-    assert len(board["bank_context"]["rows"]) == 3
+    assert "bubble_board" not in document
     assert 'id="kreditblase"' not in html
     assert 'id="anhang"' not in html
+    assert "Kreditblase USA" not in html
 
 
-def test_tc_13_8_board_burst_row_follows_thesis3_verdict(tmp_path: Path) -> None:
+def test_tc_13_8_thesis3_verdict_disclosed_without_board(tmp_path: Path) -> None:
     result = _render(tmp_path, "site_no_index", include_index=False)
-    board = result.document["bubble_board"]
-    burst = board["claims"][3]
+    assert "bubble_board" not in result.document
     thesis3 = result.document["theses"]["these_3"]
-    assert burst["status_de"] == thesis3["verdict_de"]
-    assert burst["badge_class"] == thesis3["badge_class"]
-    assert config.THESIS_3_HISTORICAL_SUFFIX_DE not in burst["status_de"]
+    assert thesis3["verdict_de"] in (
+        config.VERDICT_GESTAERKT_DE,
+        config.VERDICT_ABGESCHWAECHT_DE,
+        config.VERDICT_WIDERLEGT_DE,
+        config.VERDICT_NICHT_BEURTEILBAR_DE,
+    )
+    assert thesis3["badge_class"] == config.THESIS_VERDICT_BADGE_CLASSES[thesis3["verdict_de"]]
 
 
 # --- TC-13.9: JSON-Vertrag und Determinismus --------------------------------
@@ -847,7 +758,7 @@ def test_tc_13_9_json_contract_sorted_keys_and_byte_identical_runs(tmp_path: Pat
     data = json.loads(raw_json)
     expected = json.dumps(data, sort_keys=True, ensure_ascii=False, separators=(",", ":")) + "\n"
     assert raw_json == expected
-    assert data["schema"] == 4
+    assert data["schema"] == 5
     assert [key for key in data["theses"] if key.startswith("these_")] == list(config.THESIS_KEYS)
     assigned_specs = [
         spec.key
@@ -988,7 +899,7 @@ def test_tc_13_11_thesis_chapters_combine_backtest_then_rating(tmp_path: Path) -
     assert "primaryRows" not in html
     assert "referenceRows" not in html
     assert "KI_REFERENCE" in html
-    assert "OAS_REFERENCE" in html
+    assert "OAS_REFERENCE" not in html
     assert 'if (thesisKey === "these_3")' in html
     assert "crisisTable(crises)" in html
     assert html.count("+ crisisTable(crises)") == 1
@@ -996,9 +907,7 @@ def test_tc_13_11_thesis_chapters_combine_backtest_then_rating(tmp_path: Path) -
     assert "function metricsTable" not in html
     assert "function indicatorRatingsTable" not in html
     assert config.BACKTEST_KI_REFERENCE_DE in html
-    assert config.BACKTEST_OAS_REFERENCE_DE in html
     assert html.count(config.BACKTEST_KI_REFERENCE_DE) == 1
-    assert html.count(config.BACKTEST_OAS_REFERENCE_DE) == 1
     assert "SDI-Verlauf im Anhang" not in html
     assert "<h3>Fehlalarme</h3>" not in html
 
@@ -1024,15 +933,13 @@ def test_tc_13_12_appendix_content_lives_in_thesis_chapters_and_js_config(
     assert "Gefahrenstatus USA" not in headings1
     assert document["ki_schulden"]["title_de"] not in html
     assert 'id="laender-inhalt"' not in html
-    assert config.BUBBLE_BOARD_TITLE_DE not in chapter1
-    assert config.BUBBLE_BOARD_CLAIMS_TITLE_DE not in chapter1
+    assert "Kreditblase USA" not in chapter1
+    assert "Kreditspreads" not in html
 
     headings2 = [
         " ".join(text.split()) for text in re.findall(r"<h3>(.*?)</h3>", chapter2, re.DOTALL)
     ]
-    assert document["ki_schulden"]["spreads"]["title_de"] in headings2
-    assert config.AI_DEBT_SPREADS_DEFINITION_DE in chapter2
-    assert config.AI_DEBT_SPREADS_IDS[0] in chapter2
+    assert "Kreditspreads" not in headings2
 
     headings3 = [
         " ".join(text.split()) for text in re.findall(r"<h3>(.*?)</h3>", chapter3, re.DOTALL)
@@ -1053,10 +960,7 @@ def test_tc_13_12_appendix_content_lives_in_thesis_chapters_and_js_config(
     assert "report.limitations" not in html
 
     js_config = render._js_config()
-    assert set(js_config) == {"composite_threshold", "backtest_tables"}
-    assert js_config["composite_threshold"] == render._de_plain(
-        config.SDI_COMPOSITE_SIGNAL_THRESHOLD
-    )
+    assert set(js_config) == {"backtest_tables"}
     assert list(js_config["backtest_tables"]) == list(config.THESIS_KEYS)
 
 
@@ -1118,11 +1022,7 @@ def test_tc_13_13_thesis_chapters_have_badge_indicators_rule_once(
         assert "Belegzeilen" not in chapter
         assert "Kontext (Beobachtung, kein Urteil)" not in chapter
         rating_part = chapter.split(f"<h3>{config.THESIS_RATING_TITLE_DE}</h3>", 1)[1]
-        if chapter_key in ("kapitel-1", "kapitel-3"):
-            rating_part = rating_part.split("</table>", 1)[0] + "</table>"
-        else:
-            next_heading = document["ki_schulden"]["spreads"]["title_de"]
-            rating_part = rating_part.split(f"<h3>{next_heading}</h3>", 1)[0]
+        rating_part = rating_part.split("</table>", 1)[0] + "</table>"
         assert rating_part.count("<table") == 1
         assert rating_part.count("<tr") == len(thesis["evidence"]) + 1
         rating_text = html_lib.unescape(rating_part)
@@ -1149,10 +1049,9 @@ def test_tc_13_13_thesis_chapters_have_badge_indicators_rule_once(
 def test_tc_13_14_json_contract_dedupes_and_keeps_canonical_fields(tmp_path: Path) -> None:
     result = _render(tmp_path)
     document = result.document
-    raw_json = result.json_path.read_text(encoding="utf-8")
     backtest = document["backtest"]
 
-    assert document["schema"] == 4
+    assert document["schema"] == 5
     assert "limitations" not in backtest
     assert "falsification" not in backtest
     assert backtest["crises"]
@@ -1189,9 +1088,8 @@ def test_tc_13_14_json_contract_dedupes_and_keeps_canonical_fields(tmp_path: Pat
     assert config.KEY_GOV_INTEREST not in {row["key"] for row in country_ratings}
 
     ki = document["ki_schulden"]
-    assert config.AI_DEBT_SPREAD_NOTE_DE in ki["spreads"]["note_de"]
-    assert config.AI_DEBT_SPREAD_NOTE_DE not in ki["notes"]
-    assert raw_json.count(config.AI_DEBT_SPREAD_NOTE_DE) == 1
+    assert "spreads" not in ki
+    assert "deals" not in ki
 
     assert document["theses"]["country"] == config.COUNTRIES[0]
     assert set(document) == {
@@ -1203,7 +1101,6 @@ def test_tc_13_14_json_contract_dedupes_and_keeps_canonical_fields(tmp_path: Pat
         "countries",
         "backtest",
         "ki_schulden",
-        "bubble_board",
         "theses",
     }
 
@@ -1235,7 +1132,6 @@ def test_tc_13_15_backtest_tables_list_all_entries_with_roles_sentences_and_spar
             group_titles.setdefault(group_key, group_title)
     canonical_keys = [spec.key for spec in config.INDICATOR_SPECS] + list(group_titles)
     assert len(canonical_keys) == 19
-    assert config.THESIS_CROSS_CUTTING_SDI_KEY not in canonical_keys
     assert list(tables) == list(config.THESIS_KEYS)
 
     assert set(config.BACKTEST_CONTEXT_SENTENCES_DE) == set(config.THESIS_KEYS)
@@ -1265,12 +1161,7 @@ def test_tc_13_15_backtest_tables_list_all_entries_with_roles_sentences_and_spar
             elif key in group_titles:
                 assert row["title_de"] == group_titles[key]
                 assert row["role_de"] == config.THESIS_ROLE_KI_OBSERVATION_DE
-                assert row["reference"] == ("oas" if key == "oas_spreads" else "ki")
-            else:
-                assert key == config.THESIS_CROSS_CUTTING_SDI_KEY
-                assert row["title_de"] == backtest.COMPOSITE_TITLE_DE
-                assert row["role_de"] == config.THESIS_ROLE_CROSS_CUTTING_DE
-                assert row["reference"] is None
+                assert row["reference"] == "ki"
             if key in spec_titles:
                 assigned = (
                     key in config.THESIS_THRESHOLDED_INDICATORS.get(thesis_key, ())
@@ -1283,7 +1174,6 @@ def test_tc_13_15_backtest_tables_list_all_entries_with_roles_sentences_and_spar
     assert [len(keys) for keys in expected_key_lists] == [5, 8, 2]
     for key_list in expected_key_lists:
         assert config.KEY_GOV_INTEREST not in key_list
-        assert config.THESIS_CROSS_CUTTING_SDI_KEY not in key_list
 
     for marker in (
         "TABLE_HEADER_ROLE",
@@ -1327,7 +1217,7 @@ def test_tc_13_15_backtest_tables_list_all_entries_with_roles_sentences_and_spar
     assert "function countrySection" not in html
 
     thesis_fn = _js_function(html, "thesisRatingGroup")
-    assert 'var SDI_KEY = "sdi";' in html
+    assert 'var SDI_KEY = "sdi";' not in html
     assert "tableRows.forEach" in thesis_fn
     assert "BACKTEST_TABLES[thesisKey]" in thesis_fn
     assert "ratingsByKey[row.key]" in thesis_fn
@@ -1339,14 +1229,11 @@ def test_tc_13_15_backtest_tables_list_all_entries_with_roles_sentences_and_spar
     assert "rating.marker_de" in thesis_fn
     assert "NO_SIGNAL_ROW" in thesis_fn
     assert 'row.reference === "ki"' in thesis_fn
-    assert 'row.reference === "oas"' in thesis_fn
     assert "KI_REFERENCE" in thesis_fn
-    assert "OAS_REFERENCE" in thesis_fn
+    assert "OAS_REFERENCE" not in thesis_fn
     assert "SDI_REFERENCE" not in thesis_fn
-    assert "row.key === SDI_KEY" not in thesis_fn
-    assert "row.key !== SDI_KEY" not in thesis_fn
-    assert "country.sdi.history" in html
-    assert "indicatorsByKey[SDI_KEY]" in html
+    assert "country.sdi.history" not in html
+    assert "indicatorsByKey[SDI_KEY]" not in html
     assert "sparkline(indicator, windows, domain)" in thesis_fn
     assert "sharedDomain(chapterIndicators, windows)" in thesis_fn
     assert "axisSvg(domain)" in thesis_fn
@@ -1382,7 +1269,7 @@ def test_tc_13_16_no_gefahrenstatus_block_and_thesis3_context_mini_table(
     chapter3 = _section_html(html, "kapitel-3")
     rating_part = chapter3.split(f"<h3>{config.THESIS_RATING_TITLE_DE}</h3>", 1)[1]
     assert config.INDICATOR_BY_KEY[config.KEY_YIELD_CURVE].title_de in rating_part
-    assert config.THESIS_CROSS_CUTTING_SDI_TITLE_DE not in rating_part
+    assert "SDI" not in rating_part
     assert config.INDICATOR_BY_KEY[config.KEY_GOV_INTEREST].title_de not in rating_part
     assert rating_part.count("<table") == 1
     assert rating_part.count("<tr") == 2

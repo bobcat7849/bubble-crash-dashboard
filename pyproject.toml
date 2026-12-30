@@ -57,7 +57,6 @@ layers = ["scripts", "generators", "engines", "core"]
 name = "core intern: config/cache unten, Abruf und Indikatoren darüber (design.md § 8)"
 type = "layers"
 layers = [
-    "core.composite",
     "core.indicators",
     "core.source_ladder",
     "core.fetch_alpha",

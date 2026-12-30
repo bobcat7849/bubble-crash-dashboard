@@ -142,8 +142,7 @@ def test_tc_3_1_render_from_fixture_cache_is_complete_and_offline(
     countries = {country["country"]: country for country in data["countries"]}
     assert set(countries) == {"USA"}
     for country in countries.values():
-        sdi = country["sdi"]
-        assert {"score", "stage", "drivers", "last_change_date"} <= set(sdi)
+        assert "sdi" not in country
         assert "indicators" in country
         assert "crash_windows" not in country
         for indicator in country["indicators"]:
@@ -169,7 +168,7 @@ def test_tc_3_1_render_from_fixture_cache_is_complete_and_offline(
         assert "signals" not in country_backtest
     assert "theses" in data
     assert "Schuldendruck-Index" in html
-    assert "SDI" in html
+    assert "SDI" not in html
 
 
 # --- TC-3.2: Keine Methodik-Sektion; Zuordnung folgt dem Code ---------------
@@ -238,7 +237,6 @@ def test_tc_3_4_german_strings_and_limitations_are_visible(
 
     for text in (
         "Schuldendruck-Index",
-        "SDI",
         "Fehlalarme",
         "Auslassungen",
     ):
@@ -445,7 +443,6 @@ TOP_LEVEL_KEYS = {
     "countries",
     "backtest",
     "ki_schulden",
-    "bubble_board",
     "theses",
 }
 
@@ -470,16 +467,14 @@ def test_tc_3_10_top_level_sections_are_details_with_open_flags_and_summaries(
         assert summary_title(html, section_id) == expected_title
         assert len(re.findall(rf'href="#{re.escape(section_id)}"', html)) >= 1
 
-    assert data["ki_schulden"]["weight_display_de"] in html
     assert "Methodik" not in html
     assert "Gewichte und Signal-Schwellen" not in html
     for header in (
         "Finanzierungslücke",
         "Nettoverschuldung",
         "Anleiheemissionen",
-        "Kreditspreads",
     ):
         assert header in html
 
-    assert data["schema"] == 4
+    assert data["schema"] == 5
     assert set(data) == TOP_LEVEL_KEYS

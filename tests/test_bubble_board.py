@@ -15,7 +15,7 @@ from typing import Any
 
 import pytest
 
-from core import cache, composite, config, fetch_fred, fetch_treasury, source_ladder
+from core import cache, config, fetch_fred, fetch_treasury, indicators, source_ladder
 from generators import render
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -209,15 +209,14 @@ def test_tc_12_1_government_interest_reading_sums_12_months_and_details(
     tmp_path: Path,
 ) -> None:
     cache_dir = _seed_cache(tmp_path)
-    report = composite.build_report(cache_dir, AS_OF)
-    reading = report.country("USA").reading(config.KEY_GOV_INTEREST)
+    reading = {
+        item.key: item for item in indicators.country_history(cache_dir, "USA", AS_OF).current
+    }[config.KEY_GOV_INTEREST]
     assert reading.available is True
     assert reading.value == pytest.approx(1200.0)
     assert reading.signal is True
     assert reading.detail_de == "effektiver Zins 3,64 % · 6,0 % des BIP"
     spec = config.INDICATOR_BY_KEY[config.KEY_GOV_INTEREST]
-    assert spec.family == config.FAMILY_OBSERVATION
-    assert spec.weight == 0.0
     assert spec.threshold_de == "> 3,0 % des BIP"
     assert spec.has_signal_threshold is True
 
@@ -228,39 +227,38 @@ def test_tc_12_1_government_interest_reading_sums_12_months_and_details(
         cache.series_path(broken_dir, config.TREASURY_INTEREST_SERIES_ID),
         [cache.Observation(day, 100.0) for day in _month_ends(2025, 11, 12)[:-1]],
     )
-    broken = (
-        composite.build_report(broken_dir, AS_OF).country("USA").reading(config.KEY_GOV_INTEREST)
-    )
+    broken = {
+        item.key: item for item in indicators.country_history(broken_dir, "USA", AS_OF).current
+    }[config.KEY_GOV_INTEREST]
     assert broken.available is False
     assert "unvollständige Monatsreihe" in (broken.note_de or "")
 
 
-# --- TC-12.2: Beobachtungsreihen lassen den SDI unberührt -------------------
+# --- TC-12.2: Zusatz-Beobachtungen lassen die übrigen Readings unberührt ----
 
 
-def _sdi_dump(reading: composite.SdiResult) -> str:
-    return json.dumps(asdict(reading), sort_keys=True, ensure_ascii=False, separators=(",", ":"))
-
-
-def test_tc_12_2_new_observations_do_not_change_sdi_or_weighted_readings(
+def test_tc_12_2_new_observations_do_not_change_other_readings(
     tmp_path: Path,
 ) -> None:
     with_new = _seed_cache(tmp_path / "with", include_new_observations=True)
     without_new = _seed_cache(tmp_path / "without", include_new_observations=False)
-    report_with = composite.build_report(with_new, AS_OF).country("USA")
-    report_without = composite.build_report(without_new, AS_OF).country("USA")
-    assert _sdi_dump(report_with.sdi) == _sdi_dump(report_without.sdi)
-    weighted_with = {
-        reading.key: asdict(reading)
-        for reading in report_with.indicators
-        if config.INDICATOR_BY_KEY[reading.key].weight > 0.0
+    new_keys = {
+        config.KEY_CREDIT_CARD_DELINQUENCY,
+        config.KEY_BUSINESS_DELINQUENCY,
+        config.KEY_BAA_SPREAD,
+        config.KEY_GOV_INTEREST,
     }
-    weighted_without = {
-        reading.key: asdict(reading)
-        for reading in report_without.indicators
-        if config.INDICATOR_BY_KEY[reading.key].weight > 0.0
+    readings_with = {
+        item.key: asdict(item)
+        for item in indicators.country_history(with_new, "USA", AS_OF).current
+        if item.key not in new_keys
     }
-    assert weighted_with == weighted_without
+    readings_without = {
+        item.key: asdict(item)
+        for item in indicators.country_history(without_new, "USA", AS_OF).current
+        if item.key not in new_keys
+    }
+    assert readings_with == readings_without
     for key in (
         config.KEY_CREDIT_CARD_DELINQUENCY,
         config.KEY_BUSINESS_DELINQUENCY,
@@ -268,8 +266,6 @@ def test_tc_12_2_new_observations_do_not_change_sdi_or_weighted_readings(
         config.KEY_GOV_INTEREST,
     ):
         spec = config.INDICATOR_BY_KEY[key]
-        assert spec.family == config.FAMILY_OBSERVATION
-        assert spec.weight == 0.0
         assert spec.has_signal_threshold is True
         assert config.COUNTRY_SERIES["USA"][key]
 
@@ -291,11 +287,12 @@ def test_tc_12_3_credit_stress_observations_are_read_and_only_valid_indicators_s
     assert config.COUNTRY_SERIES["USA"][config.KEY_BAA_SPREAD] == ("BAA10Y",)
 
     cache_dir = _seed_cache(tmp_path)
-    report = composite.build_report(cache_dir, AS_OF)
-    usa = report.country("USA")
-    assert usa.reading(config.KEY_CREDIT_CARD_DELINQUENCY).value == pytest.approx(2.83)
-    assert usa.reading(config.KEY_BUSINESS_DELINQUENCY).value == pytest.approx(1.27)
-    assert usa.reading(config.KEY_BAA_SPREAD).value == pytest.approx(1.60)
+    readings = {
+        item.key: item for item in indicators.country_history(cache_dir, "USA", AS_OF).current
+    }
+    assert readings[config.KEY_CREDIT_CARD_DELINQUENCY].value == pytest.approx(2.83)
+    assert readings[config.KEY_BUSINESS_DELINQUENCY].value == pytest.approx(1.27)
+    assert readings[config.KEY_BAA_SPREAD].value == pytest.approx(1.60)
 
     result = render.render_dashboard(cache_dir, AS_OF, tmp_path / "site", mode="offline")
     document = result.document
@@ -339,92 +336,47 @@ def test_tc_12_3_credit_stress_observations_are_read_and_only_valid_indicators_s
 # --- TC-12.4: Kreditblasen-Board, Perzentile und Schwellenabstand -----------
 
 
-def test_tc_12_4_bubble_board_has_layers_claims_percentile_summary_and_html(
+def test_tc_12_4_percentiles_and_threshold_distances(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     cache_dir = _seed_cache(tmp_path)
-    site_dir = tmp_path / "site"
-    result = render.render_dashboard(cache_dir, AS_OF, site_dir, mode="offline")
-    board = result.document["bubble_board"]
-    assert board["title_de"] == config.BUBBLE_BOARD_TITLE_DE
-    assert [layer["key"] for layer in board["layers"]] == [
-        "ausweitung",
-        "bestand",
-        "last",
-        "stress",
-    ]
-    assert [claim["title_de"] for claim in board["claims"]] == [
-        config.BUBBLE_BOARD_CLAIM_EXPANSION_DE,
-        config.BUBBLE_BOARD_CLAIM_SERVICE_DE,
-        config.BUBBLE_BOARD_CLAIM_BANKS_DE,
-        config.BUBBLE_BOARD_CLAIM_BURST_DE,
-    ]
-    assert [claim["thesis_de"] for claim in board["claims"]] == [
-        config.BUBBLE_BOARD_CLAIM_THESIS_1_DE,
-        config.BUBBLE_BOARD_CLAIM_THESIS_2_PRE_DE,
-        config.BUBBLE_BOARD_CLAIM_THESIS_2_EVENT_DE,
-        config.BUBBLE_BOARD_CLAIM_THESIS_3_DE,
-    ]
-    assert len(board["claims"]) == 4
-    thesis3 = result.document["theses"]["these_3"]
-    assert board["claims"][3]["status_de"] == thesis3["verdict_de"]
-    assert board["claims"][3]["badge_class"] == thesis3["badge_class"]
-    assert config.BUBBLE_BOARD_CLAIM_CONFIRMING_DE in board["claims"][3]["detail_de"]
-    assert config.BUBBLE_BOARD_CLAIM_BURST_REFERENCE_DE in board["claims"][3]["detail_de"]
-    tiles = {item["key"]: item for layer in board["layers"] for item in layer["items"]}
+    result = render.render_dashboard(cache_dir, AS_OF, tmp_path / "site", mode="offline")
+    assert "bubble_board" not in result.document
     views = {view["key"]: view for view in result.document["countries"][0]["indicators"]}
-    gap_tile = tiles[config.KEY_CREDIT_GAP]
-    assert gap_tile["percentile_display_de"].endswith("Perzentil")
-    assert gap_tile["threshold_distance_de"].startswith("noch ")
-    assert gap_tile["threshold_distance_de"].endswith("pp bis Schwelle")
-    assert tiles[config.KEY_GOV_INTEREST]["detail_de"] == "effektiver Zins 3,64 % · 6,0 % des BIP"
-    assert tiles["TREASURY_DEBT"]["value_display_de"] == "40,00 Bio. USD"
-    assert tiles[config.KEY_CREDIT_CARD_DELINQUENCY]["status_de"] == "kein Signal"
-    assert "SDI" in board["summary_de"]
-    assert "Perzentil der Historie" in board["summary_de"]
-    assert "KI-Schulden" in board["summary_de"]
+    gap_view = views[config.KEY_CREDIT_GAP]
+    assert gap_view["percentile_display_de"].endswith("Perzentil")
+    assert gap_view["threshold_distance_de"].startswith("noch ")
+    assert gap_view["threshold_distance_de"].endswith("pp bis Schwelle")
     assert views[config.KEY_BAA_SPREAD]["percentile"] is None
     assert views[config.KEY_BAA_SPREAD]["percentile_display_de"] == "zu kurze Historie"
-    assert tiles[config.KEY_GOV_INTEREST]["percentile_display_de"] == "zu kurze Historie"
+    assert views[config.KEY_GOV_INTEREST]["percentile_display_de"] == "zu kurze Historie"
     html = result.html_path.read_text(encoding="utf-8")
     assert 'id="kreditblase"' not in html
     assert 'id="anhang"' not in html
-    assert config.BUBBLE_BOARD_TITLE_DE not in html
-    assert config.BUBBLE_BOARD_NOTE_DE not in html
-    assert config.BUBBLE_BOARD_CLAIMS_TITLE_DE not in html
-    assert config.BUBBLE_BOARD_CLAIMS_THESIS_COLUMN_DE not in html
     assert "Perzentil der Historie" not in html
 
     monkeypatch.setattr(config, "GAP_SIGNAL_THRESHOLD_PP", 12.0)
-    patched = render.render_dashboard(cache_dir, AS_OF, tmp_path / "patched", mode="offline")
-    patched_tiles = {
-        item["key"]: item
-        for layer in patched.document["bubble_board"]["layers"]
-        for item in layer["items"]
-    }
-    gap_view = patched.document["countries"][0]["indicators"][0]
+    patched = render.build_document(cache_dir, AS_OF)
+    patched_views = {view["key"]: view for view in patched["countries"][0]["indicators"]}
     expected = f"noch {12.0 - gap_view['value']:.1f}".replace(".", ",")
-    assert patched_tiles[config.KEY_CREDIT_GAP]["threshold_distance_de"].startswith(expected)
+    assert patched_views[config.KEY_CREDIT_GAP]["threshold_distance_de"].startswith(expected)
     assert (
-        patched_tiles[config.KEY_CREDIT_GAP]["threshold_distance_de"]
-        != gap_tile["threshold_distance_de"]
+        patched_views[config.KEY_CREDIT_GAP]["threshold_distance_de"]
+        != gap_view["threshold_distance_de"]
     )
 
 
-# --- TC-12.5: Sparkline-Metadaten, SDI-Verlauf, Krisenvergleich ------------
+# --- TC-12.5: Chart-Metadaten ohne entfernte Blöcke -------------------------
 
 
-def test_tc_12_5_sdi_history_and_chart_metadata_without_gefahrenstatus_block(
+def test_tc_12_5_chart_metadata_without_removed_blocks(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     cache_dir = _seed_cache(tmp_path)
     result = render.render_dashboard(cache_dir, AS_OF, tmp_path / "site", mode="offline")
     country = result.document["countries"][0]
-    assert len(country["sdi"]["history"]) > 10
-    assert all(0.0 <= point[1] <= 100.0 for point in country["sdi"]["history"])
+    assert "sdi" not in country
     assert "crisis_comparison" not in country
-    assert "sdi_history_title_de" not in country
-    assert "sdi_history_note_de" not in country
     second = render.render_dashboard(cache_dir, AS_OF, tmp_path / "site2", mode="offline")
     assert second.document == result.document
     views = {view["key"]: view for view in country["indicators"]}
@@ -433,7 +385,6 @@ def test_tc_12_5_sdi_history_and_chart_metadata_without_gefahrenstatus_block(
     assert views[config.KEY_BANK_FAILURES]["threshold_value"] == float(
         config.BANK_FAILURE_EVENT_THRESHOLD_PER_YEAR
     )
-    assert views[config.KEY_BANK_INDEX]["threshold_value"] is None
     assert views[config.KEY_HOUSEHOLD_DEBT]["growth_display_de"] is not None
     html = result.html_path.read_text(encoding="utf-8")
     for marker in (
@@ -448,6 +399,8 @@ def test_tc_12_5_sdi_history_and_chart_metadata_without_gefahrenstatus_block(
     for marker in (
         "function sdiChart",
         "function crisisComparisonTable",
+        "SDI-Composite",
+        "COMPOSITE_THRESHOLD",
         "Stufenbändern",
         "Wert 12 Monate vor dem Crash-Fenster",
     ):

@@ -27,8 +27,6 @@ class IndicatorReading:
 
     key: str
     title_de: str
-    family: str
-    weight: float
     available: bool
     signal: bool
     value: float | None = None
@@ -53,8 +51,6 @@ def _reading(
     return IndicatorReading(
         key=key,
         title_de=spec.title_de,
-        family=spec.family,
-        weight=spec.weight,
         available=available,
         signal=signal,
         value=value,
@@ -678,8 +674,7 @@ def _read_gov_interest(data: _CountryData, as_of: date) -> IndicatorReading:
 def _history_start(data: _CountryData) -> date | None:
     starts: list[date] = []
     for key, series in data.series.items():
-        spec = config.INDICATOR_BY_KEY[key]
-        if spec.family == config.FAMILY_DEBT and series.observations:
+        if key in config.DEBT_BASIS_KEYS and series.observations:
             starts.append(series.observations[0].date)
     return min(starts) if starts else None
 
@@ -704,7 +699,7 @@ def _month_ends(start: date, end: date) -> list[date]:
 
 @dataclass(frozen=True)
 class CountryHistory:
-    """Aktueller Ausweis eines Landes und seine monatliche SDI-Historie."""
+    """Aktueller Ausweis eines Landes und seine monatliche Indikator-Historie."""
 
     country: str
     as_of: date
