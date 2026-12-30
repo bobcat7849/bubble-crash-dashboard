@@ -28,7 +28,7 @@ FR-013 verlangt je Referenzkrise ein dokumentiertes Crash-Window, aber die Defin
 
 ## OQ-003: Welche Gewichte und Schwellen bilden den Composite-Score und die vier Gefahrenstatus-Stufen?
 
-**Element:** FR-012  
+**Element:** FR-017  
 **Raised by:** /requirements, 2026-12-13  
 **Blocking:** Yes  
 **Status:** Resolved  
@@ -67,7 +67,7 @@ FR-029 deckt nur die USA ab. Mögliche Erweiterung: eine kuratierte, quellenbele
 **Antwort (Nutzer, 2026-12-13):** Nur USA. Japan entfällt, weil die freien Quellen die Indikatoren nicht ausreichend tragen (DSR und Margin Debt fehlen strukturell); weitere Länder nur bei ausreichender Datenlage.  
 **Resolved in:** `docs/requirements.md` (Scope, C-003).  
 
-Die Frage betrifft jede „je Land"-Zeile (FR-028–FR-030, FR-012, FR-017). Readings: (a) USA und Japan — das Minimum, das die Referenzkrisen 1987/2000/2008 und Japan 1990 verlangt. (b) Zusätzlich Eurozone und Großbritannien — BIS-Spiegelung auf FRED vorhanden, eigene Referenzkrisen dort aber weniger deutlich. (c) Nur USA — kleinster Datenapparat, verliert aber Japan 1990 aus dem Backtest (gewählt 2026-12-13).
+Die Frage betrifft jede „je Land"-Zeile (FR-028–FR-030, FR-017). Readings: (a) USA und Japan — das Minimum, das die Referenzkrisen 1987/2000/2008 und Japan 1990 verlangt. (b) Zusätzlich Eurozone und Großbritannien — BIS-Spiegelung auf FRED vorhanden, eigene Referenzkrisen dort aber weniger deutlich. (c) Nur USA — kleinster Datenapparat, verliert aber Japan 1990 aus dem Backtest (gewählt 2026-12-13).
 
 ## OQ-007: Zählt 2022 als Referenzkrise?
 

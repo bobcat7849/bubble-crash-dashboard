@@ -11,7 +11,6 @@ Push, Secret `FRED_API_KEY` und aktivierten Pages nachweisbar (Ticket [#1.6], TC
 | FR-002 | #1.2 | TC-5.1, TC-5.2, TC-5.7 | TC-7.4 |
 | FR-003 | #1.2 | TC-5.6, TC-2.5 | — |
 | FR-004 | #1.2 | TC-5.3, TC-5.4, TC-5.5, TC-5.11 | TC-7.4 |
-| FR-012 | #1.3 | TC-4.2, TC-4.3, TC-4.4 | — |
 | FR-013 | #1.4 | TC-6.1, TC-6.2, TC-6.10 | — |
 | FR-014 | #1.4 | TC-6.3, TC-6.7 | — |
 | FR-015 | #1.4 | TC-6.4, TC-6.5, TC-6.6, TC-6.9 | — |

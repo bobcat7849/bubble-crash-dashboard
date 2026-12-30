@@ -34,10 +34,10 @@
 | Referenzkrise | Dokumentierte Krise des Backtests: 1987, Dotcom 2000, 2008; COVID 2020 und 2022 sind exogene Schocks (separat, nicht in der Thesen-Wertung; 2022 per Default aus, OQ-007); 1929 ausgenommen. | Testkrise |
 | Referenzindex | Für Drawdown und Crash-Window herangezogener Aktienindex (S&P 500, NASDAQ Composite). | |
 | Signal | Ein Indikator überschreitet seine dokumentierte Schwelle (OQ-004). | |
-| Composite-Score | Gewichtete Zusammenfassung der verfügbaren Indikatoren je Land (Gewichte: OQ-003); unvollständige Indikatorbasis wird gekennzeichnet, nie still grün bewertet — mindestens ein Schulden-/Kreditindikator erforderlich, sonst kein Wert (FR-012). | Gefahrenscore |
-| Schuldendruck-Index (SDI) | Produktname des Composite-Score im System (FR-012, OQ-003, design.md § 5): thesenfest gewichtete Schuldendruck-Messzahl je Land; mindestens ein Schulden-/Kreditindikator erforderlich, sonst „nicht verfügbar", die Yield Curve wirkt nie allein (FR-030). | |
-| Gefahrenstatus | Stufe des Landes aus grün, gelb, orange, rot, abgeleitet aus Composite-Score und dokumentierten Schwellen (FR-017). | Ampel |
-| Alarmlogik | Die Regeln, die aus Indikator-Schwellen den Gefahrenstatus je Land ableiten. | |
+| Composite-Score | Gewichtete Zusammenfassung der verfügbaren Indikatoren je Land (Gewichte: OQ-003); unvollständige Indikatorbasis wird gekennzeichnet, nie still grün bewertet — mindestens ein Schulden-/Kreditindikator erforderlich, sonst kein Wert. | Gefahrenscore |
+| Schuldendruck-Index (SDI) | Produktname des Composite-Score im System (OQ-003, design.md § 5): thesenfest gewichtete Schuldendruck-Messzahl je Land; mindestens ein Schulden-/Kreditindikator erforderlich, sonst „nicht verfügbar", die Yield Curve wirkt nie allein (FR-030). | |
+| Gefahrenstatus | Stufe je These aus grün, gelb, orange, rot, abgeleitet aus den Indikatoren der These und ihren dokumentierten Schwellen (FR-017). | Ampel |
+| Alarmlogik | Die Regeln, die aus Indikator-Schwellen den Gefahrenstatus je These ableiten. | |
 | Lead Time | Monate zwischen erstem Signal und Beginn des zugehörigen Crash-Window. | Vorlauf |
 | Fehlalarm | Signal, dem innerhalb der Frist (OQ-002) kein Crash-Window folgt. | False Positive |
 | Auslassung | Referenzkrise, deren Crash-Window kein Signal vorausging. | False Negative |

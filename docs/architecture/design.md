@@ -1,6 +1,6 @@
 # Solution Design — Bubble-Crash-Dashboard
 
-Stage-2-Design (2026-12-13) auf Basis von `docs/requirements.md` (FR-001–FR-004, FR-012–FR-019,
+Stage-2-Design (2026-12-13) auf Basis von `docs/requirements.md` (FR-001–FR-004, FR-013–FR-019,
 FR-025–FR-030, NFR-001–NFR-006,
 C-001–C-008), `docs/glossary.md` und den am 2026-12-13 gelösten OQ-001–OQ-004
 (`docs/open_questions.md`). Bewährte Muster des Schwester-Repos `bobcat7849/market-signals`
@@ -39,7 +39,7 @@ Composite-Indikator **Schuldendruck-Index (SDI)** — benennt genau, was die Gew
 (Schuldenaufbau als Druck vor der Umverteilung); weicht glossar-gemäß „Gefahrenscore" aus.
 
 Die Antworten zu OQ-002/OQ-003/OQ-004 sind Werte-Pins, die die Spezifikation ausdrücklich an die
-Design-Zeit delegiert (FR-013, FR-012, FR-014) — dafür gilt: keine Anforderung geändert.
+Design-Zeit delegiert (FR-013, FR-014) — dafür gilt: keine Anforderung geändert.
 
 ## 1. Problem
 
@@ -152,7 +152,7 @@ Kunde ich nie: der Cache wird nie committet; veröffentlicht werden nur `dashboa
   HP-Trend (λ = 1600, Quartal), Warm-up 40 Quartale; einseitig = kein Lookahead (NFR-003/§ 9 Canary).
   US: Gap ab ~1956 — deckt alle Referenzkrisen. Trade-off: leichte Abweichung von
   BIS-Publikationsgaps; dokumentiert in der Methodik-Sektion.
-- **D-08 SDI thesenfest (OQ-003-Antwort, FR-012/FR-017):** Gewichte direkt aus der These —
+- **D-08 SDI thesenfest (OQ-003-Antwort, FR-017):** Gewichte direkt aus der These —
   Schulden-/Kreditfamilie 0,80, Bestätigung 0,20 (Tabelle § 5), zentral dokumentiert, NIE am
   Backtest kalibriert. Fehlende Indikatoren: Renormierung nur innerhalb der Schulden-Familie —
   die Familie trägt immer genau 0,80, solange ein Mitglied verfügbar ist (Formel § 5); fehlt sie
@@ -321,7 +321,7 @@ Kunde ich nie: der Cache wird nie committet; veröffentlicht werden nur `dashboa
   § 13: offen ist nur noch Kapitel 1; das Summary-Muster und die ids auf den
   `<details>`-Elementen bleiben. Nachschärfung 2026-12-28: auch das Summary-Muster entfällt —
   Summary zeigt nur den Titel; D-34.)
-## 5. SDI: Gewichte, Schwellen, Alarmlogik (FR-012, FR-017; OQ-003/004-Antworten)
+## 5. SDI: Gewichte, Schwellen, Alarmlogik (FR-017; OQ-003/004-Antworten)
 
 (Ergänzt 2026-12-27: Zuordnung der Indikatoren zu den drei Thesen nach D-21, § 13 — Gewichte
 und Schwellen bleiben unverändert, keine Kalibrierung (OQ-003/OQ-004).)
@@ -522,7 +522,7 @@ Dashboard-Sektion umgesetzt (Body-Dateien zur Issue-Anlage; [#8.3] blockiert von
 |---|---|---|---|---|---|
 | 1 | **Repo-Setup & Secrets-Wizard** | Öffentliches Repo `bobcat7849/bubble-crash-dashboard` mit Skelett (`core/`, `engines/`, `generators/`, `scripts/`, `tests/`, pyproject, CI), Offline-CLI-Stub über leeren Cache, README; Wizard-Schritte NUR für den Nutzer: Repo-Create, `FRED_API_KEY`-Secret aus market-signals kopieren (OQ-001-Antwort), Pages aktivieren | C-008, OQ-001-Antwort, NFR-002 (Infra) | — | Skelett-Suite grün; Offline-Stub über leeren Cache → vollständige Lückenliste, Exit 0 (FR-004-Form vorgezogen); CI läuft |
 | 2 | **Datenpipeline (FRED + Märkte + Cache + Lücken)** | Ein Lauf holt alle Serien (FRED keyed primär, keyless-Retry-Degrad) und die drei Indizes (Yahoo primär, Stooq best-effort), schreibt `cache/` (CSV + meta.json mit Quelle/Serie/Abrufzeitpunkt), dokumentiert Quellenwahl je Abruf, Lücken-Ausweis, Exit-Code-Regeln | FR-001, FR-002, FR-003, FR-004; NFR-002, NFR-004; C-001, C-005 | 1 | Fake-Transport-Familie (200 JSON/CSV, 403, Müll, Timeout); Ladder frisch/stale/fehlend; Retry-dann-Lücke keyless; meta.json-Form-Pins; keine Netzzugriffe in CI; Live-Verifikation bleibt Ticket 6 |
-| 3 | **Indikatoren-Engine + SDI** | Offline-Lauf über Fixture-Cache erzeugt je Land alle Indikatoren (Gap lokal nach BIS-Methodik, Quoten mit 3 J/5 J-Wachstum, DSR, Margin-Debt-Verhältnis, Bankausfälle, Yield), Signale nach § 5, SDI + Gefahrenstatus + Treiber + Stufenwechsel-Datum + Abdeckungsausweis | FR-012, FR-017, FR-028–FR-030; OQ-003/004-Antworten; C-002, C-003, C-007 | 2 | Handgerechnete Mini-Serien; Schwellenkanten halboffen; einseitiger-HP-Canary; Renormierung + „nie still grün"; Determinismus-Pins; DSR/Margin-Schwellen-Endwerte hier verifizieren und pinnen |
+| 3 | **Indikatoren-Engine + SDI** | Offline-Lauf über Fixture-Cache erzeugt je Land alle Indikatoren (Gap lokal nach BIS-Methodik, Quoten mit 3 J/5 J-Wachstum, DSR, Margin-Debt-Verhältnis, Bankausfälle, Yield), Signale nach § 5, SDI + Gefahrenstatus + Treiber + Stufenwechsel-Datum + Abdeckungsausweis | FR-017, FR-028–FR-030; OQ-003/004-Antworten; C-002, C-003, C-007 | 2 | Handgerechnete Mini-Serien; Schwellenkanten halboffen; einseitiger-HP-Canary; Renormierung + „nie still grün"; Determinismus-Pins; DSR/Margin-Schwellen-Endwerte hier verifizieren und pinnen |
 | 4 | **Backtest-Engine** | Offline-Lauf liefert je Referenzkrise das abgeleitete Crash-Window (mit Ankerabgleich/Meldung), je Indikator Treffer + Lead Time, Fehlalarm-Episoden, Precision/Recall (je Indikator + SDI), „nicht prüfbar"-Zeilen und den Falsifikationsbericht | FR-013–FR-015; OQ-002-Antwort; C-003, C-006 | 3 | Mini-Historien mit handgerechneten Windows/Signals/Kennzahlen; Nicht-Qualifikation → Meldung; 2022-Flag; Shift-Canary; Episoden-Kollaps-Pins |
 | 5 | **Dashboard-Render + Pages-Deploy** | `generators/render.py` erzeugt Single-File-`dashboard.html` (CSS inline, alle FR-018-Inhalte incl. Erzeugungszeitstempel) + byteidentisches `index.html` (Root-URL, Nutzerentscheidung 2026-12-13) + `dashboard_data.json` (monatliche Auflösung, ≤ 500 KB); Workflow mit Cron + Dispatch, Artifact-Deploy, monatlichem Snapshot-Commit, Deploy-Verifikation; lokaler `--publish`-Pfad | FR-018, FR-019; NFR-001, NFR-005, NFR-006; C-008 | 3, 4 | Render-Pins aus Fixture-Cache (JSON-Struktur, deutsche Strings, Methodik aus config); Seitengewicht; Artifact-Inhalts-Pin: nur `dashboard.html` + byteidentisches `index.html` + `data/` — keine Rohdaten; Snapshot-Commit in tmp-git (ersetzt + hängt an); Workflow-Statik-Pins; `--publish` meldet Push |
 | 6 | **Test-Härtung & Live-Verifikation** | Full-Suite + einmalige Full-Repo-Gates (pyright, ruff, ruff format --check, lint-imports); erster dispatchter Live-Lauf verifiziert FRED-keyed vom Runner, Yahoo-Spans je Symbol, antwortende Rungen, echte Lücken; FR-Abdeckungs-Matrix; Modus- und Rungen-Dokumentation | NFR-002, NFR-003, NFR-005 (Verifikation); alle FR (Abdeckung) | 2, 3, 4, 5 | Coverage-Matrix je FR aus der requirements-Tabelle; Live-Lauf-Protokoll als Nachweis; keine neuen Netzzugriffe in CI |
@@ -535,7 +535,6 @@ Dashboard-Sektion umgesetzt (Body-Dateien zur Issue-Anlage; [#8.3] blockiert von
 | FR-002 FRED | D-02, § 3 |
 | FR-003 Rohdaten-Cache | D-03, § 8 cache/ |
 | FR-004 Lücken | D-04, § 9 Ladder |
-| FR-012 Composite | D-08, § 5 |
 | FR-013 Krisenliste/Window | D-06, § 6.1 |
 | FR-014 Signale/Lead Time | § 6.3–4 |
 | FR-015 Precision/Recall | § 6.6 |
@@ -604,7 +603,7 @@ Dashboard-Sektion umgesetzt (Body-Dateien zur Issue-Anlage; [#8.3] blockiert von
   mit der Sektion, und der JSON-Vertrag verliert Duplikat-Felder.
 - **Methodik-Entfall (D-27):** Gewichte und Schwellen-Herkünfte sind nach der
   Nutzerentscheidung 2026-12-27 nur noch im Code dokumentiert (config — D-08/D-09
-  unverändert), nicht mehr auf der Seite; FR-012/OQ-003 „zentral dokumentiert" bleibt über
+  unverändert), nicht mehr auf der Seite; OQ-003 „zentral dokumentiert" bleibt über
   config erfüllt. Bewusster Trade-off: Leser sehen die Kalibrierungs-Herkünfte nicht mehr im
   Dashboard.
 - **Hint-Entfall (D-34):** Der ungeschönte Falsifikations-Gesamtsatz ist nur noch
@@ -1438,7 +1437,7 @@ unverändert. 5. Tests nach D-32/D-35/D-36/D-37. Unberührt:
   Datenfelder `crisis_comparison`, `sdi_history_title_de`, `sdi_history_note_de` und
   `stage_bounds` in `_js_config` entfallen; Kapitel 2 enthält nach der Bewertung nur noch
   die KI-Schulden-Blöcke. `countries[].sdi` samt `sdi.history` bleibt für Backtest-Sparkline
-  und FR-012/FR-017 unverändert, Schema 4 bleibt. Tests prüfen die Abwesenheit des Blocks
+  und FR-017 unverändert, Schema 4 bleibt. Tests prüfen die Abwesenheit des Blocks
   und die These-3-Kontext-Minitabelle.
 
 - **D-44 KI-Schulden-Kopftext entfernt (Nutzerentscheidung 2026-12-28):** In Kapitel 2
