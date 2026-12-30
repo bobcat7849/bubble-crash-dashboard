@@ -14,7 +14,7 @@ Push, Secret `FRED_API_KEY` und aktivierten Pages nachweisbar (Ticket [#1.6], TC
 | FR-013 | #1.4 | TC-6.1, TC-6.2, TC-6.10 | — |
 | FR-014 | #1.4 | TC-6.3, TC-6.7 | — |
 | FR-015 | #1.4 | TC-6.4, TC-6.5, TC-6.6, TC-6.9 | — |
-| FR-017 | #1.3, #13, #14, #15, #16, #18 | TC-4.4, TC-4.9, TC-13.5, TC-13.6, TC-13.9, TC-13.13, TC-18.1, TC-18.2, TC-18.3, TC-18.4 | — |
+| FR-017 | #1.3, #13, #14, #15, #16, #18, #19, #20 | TC-4.4, TC-4.9, TC-13.5, TC-13.6, TC-13.9, TC-13.13, TC-18.1, TC-18.2, TC-18.3, TC-18.4 | — |
 | FR-018 | #1.5, #14, #15, #16 | TC-3.1, TC-3.4, TC-3.5, TC-3.7, TC-3.10, TC-13.1, TC-13.2, TC-13.3, TC-13.12, TC-13.14 | TC-3.11 |
 | FR-019 | #1.5 | TC-3.6, TC-3.8, TC-3.9 | TC-3.11 |
 | FR-025 | #8, #13, #14, #15, #16, #17 | TC-12.4, TC-12.5, TC-12.6, TC-13.1, TC-13.4, TC-13.7, TC-13.8, TC-13.10, TC-13.11, TC-13.12, TC-13.15 | — |
@@ -41,6 +41,8 @@ Anmerkungen:
 - Nutzerentscheidung 2026-12-30 (#19): Gefahrenstatus und Bewertung in den Anforderungen zu
   einer Anforderung FR-017 (Bewertung/Gefahrenstatus, eine Regel für Urteil und Stufe)
   zusammengeführt (FR-017, D-58); Test TC-18.4.
+- Nutzerentscheidung 2026-12-30 (#20): Urteil-Badge entfernt; Bewertung = Gefahrenstatus
+  (FR-017, D-59); Schema 7, Tests TC-13.5, TC-13.6, TC-18.4 angepasst.
 - FR-013–FR-015 sind laut Ticketumfang über den Backtest-Ausweis abgedeckt (Crash-Windows,
   Treffer, Kennzahlen).
 - TC-7.8 (Reproduzierbarkeit über identischen Cache) ist durch TC-4.9 und TC-3.7

@@ -31,7 +31,7 @@ from core import ai_debt, cache, config, indicators, source_ladder, theses
 from engines import backtest
 
 TEMPLATE_DIR = Path(__file__).resolve().parents[1] / "templates"
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 DASHBOARD_NAME = "dashboard.html"
 INDEX_NAME = "index.html"
 DATA_DIR_NAME = "data"
@@ -715,7 +715,7 @@ def _backtest_document(
     }
 
 
-# --- These-Prüfung und Anzeige-Helfer (FR-025, FR-027) ----------------------
+# --- These-Prüfung und Anzeige-Helfer (FR-025, FR-017) ----------------------
 
 
 def _indicator_status_de(view: Mapping[str, Any], *, threshold_based: bool) -> str:
@@ -726,7 +726,7 @@ def _indicator_status_de(view: Mapping[str, Any], *, threshold_based: bool) -> s
     return "kein Signal"
 
 
-# --- Thesen-Bewertung (D-22, D-25, FR-027) ----------------------------------
+# --- Bewertung (Gefahrenstatus) (D-22, D-25, D-59, FR-017) -------------------
 
 
 def _thesis_row(view: Mapping[str, Any], role_de: str) -> dict[str, Any]:
@@ -864,7 +864,7 @@ def _thesis_monthly_outcomes(
     history: indicators.CountryHistory,
     group_states: Mapping[str, Sequence[tuple[date, bool, bool]]],
 ) -> tuple[tuple[date, tuple[theses.ThesisIndicator, ...]], ...]:
-    """Indikator-Ausweise einer These je Monatspunkt (FR-017, FR-027)."""
+    """Indikator-Ausweise einer These je Monatspunkt (FR-017)."""
 
     keys = config.thesis_indicator_keys(thesis_key)
     points: list[tuple[date, tuple[theses.ThesisIndicator, ...]]] = []
@@ -938,10 +938,6 @@ def _theses_document(
             "key": assessment.key,
             "nr": assessment.nr,
             "statement_de": assessment.statement_de,
-            "verdict_de": assessment.verdict_de,
-            "badge_class": config.THESIS_VERDICT_BADGE_CLASSES.get(
-                assessment.verdict_de, "unknown"
-            ),
             "basis_de": assessment.indicators_de,
             "missing_note_de": assessment.missing_note_de,
             "evidence": rows,

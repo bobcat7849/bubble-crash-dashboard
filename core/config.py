@@ -870,22 +870,6 @@ BACKTEST_HITS_PREFIX_DE = "Treffer: "
 BACKTEST_HIT_LEAD_TEMPLATE_DE = "{title_de} (Lead {months} M.)"
 DASHBOARD_DATA_STAND_LABEL_DE = "Datenstand"
 
-VERDICT_GESTAERKT_DE = "gestärkt"
-VERDICT_ABGESCHWAECHT_DE = "abgeschwächt"
-VERDICT_WIDERLEGT_DE = "widerlegt"
-VERDICT_NICHT_BEURTEILBAR_DE = "nicht beurteilbar"
-THESIS_VERDICT_BADGE_CLASSES: dict[str, str] = {
-    VERDICT_GESTAERKT_DE: "red",
-    VERDICT_ABGESCHWAECHT_DE: "orange",
-    VERDICT_WIDERLEGT_DE: "green",
-    VERDICT_NICHT_BEURTEILBAR_DE: "unknown",
-}
-STAGE_VERDICT_DE: dict[str, str] = {
-    STAGE_GREEN: VERDICT_WIDERLEGT_DE,
-    STAGE_YELLOW: VERDICT_ABGESCHWAECHT_DE,
-    STAGE_ORANGE: VERDICT_ABGESCHWAECHT_DE,
-    STAGE_RED: VERDICT_GESTAERKT_DE,
-}
 THESIS_3_HISTORICAL_SUFFIX_DE = "historisch belegt"
 THESIS_3_NO_COURSE_DATA_DE = "keine Kursdaten"
 THESIS_3_QUALIFIES_DE = "qualifiziert"
@@ -982,12 +966,11 @@ THESIS_ROLE_ROBUSTNESS_DE = "Robustheitscheck (nicht Urteilsbasis)"
 
 _THESIS_RULE_DE = (
     "Bewertungsbasis sind alle der These zugeordneten Indikatoren. "
-    "Gestärkt (Stufe rot), wenn alle verfügbar sind und alle signalisieren; widerlegt (Stufe "
-    "grün), wenn alle verfügbar sind und keines signalisiert; abgeschwächt bei Mischung oder "
-    "unvollständiger Basis mit mindestens einem verfügbaren Indikator — Stufe gelb, wenn "
-    "weniger als die Hälfte der Basis-Indikatoren verfügbar sind oder weniger als die Hälfte "
-    "der verfügbaren Indikatoren signalisieren, sonst orange; nicht beurteilbar (keine Stufe), "
-    "wenn kein Indikator verfügbar ist. Die Bewertung gilt zum heutigen Datenstand."
+    "Gefahrenstatus rot, wenn alle verfügbar sind und alle signalisieren; grün, wenn alle "
+    "verfügbar sind und keines signalisiert; gelb, wenn weniger als die Hälfte der "
+    "Basis-Indikatoren verfügbar sind oder weniger als die Hälfte der verfügbaren Indikatoren "
+    "signalisieren; orange bei mindestens einem verfügbaren Indikator in allen übrigen Fällen; "
+    "keine Stufe, wenn kein Indikator verfügbar ist. Die Bewertung gilt zum heutigen Datenstand."
 )
 THESIS_RULES_DE: dict[str, str] = {
     "these_1": _THESIS_RULE_DE,
@@ -996,16 +979,16 @@ THESIS_RULES_DE: dict[str, str] = {
 }
 THESIS_NOTES_DE: dict[str, str] = {
     "these_1": (
-        "Urteil zum heutigen Datenstand (USA) — die These behauptet einen Ist-Zustand, "
+        "Bewertung zum heutigen Datenstand (USA) — die These behauptet einen Ist-Zustand, "
         "keine Prognose."
     ),
     "these_2": (
-        "Urteil zum heutigen Datenstand (USA) — die These behauptet einen Ist-Zustand, "
+        "Bewertung zum heutigen Datenstand (USA) — die These behauptet einen Ist-Zustand, "
         "keine Prognose."
     ),
     "these_3": (
-        "Urteil zum heutigen Datenstand (USA) — die These behauptet, dass die Blase einmal "
-        "platzt; das Urteil stützt sich auf die Indikatoren der These, die "
+        "Bewertung zum heutigen Datenstand (USA) — die These behauptet, dass die Blase einmal "
+        "platzt; die Bewertung stützt sich auf die Indikatoren der These, die "
         "Crash-Fenster-Bilanz steht im Backtest."
     ),
 }

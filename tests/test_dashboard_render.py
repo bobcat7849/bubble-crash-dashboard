@@ -476,5 +476,5 @@ def test_tc_3_10_top_level_sections_are_details_with_open_flags_and_summaries(
     ):
         assert header in html
 
-    assert data["schema"] == 6
+    assert data["schema"] == 7
     assert set(data) == TOP_LEVEL_KEYS

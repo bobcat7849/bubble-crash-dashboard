@@ -211,14 +211,12 @@ def test_tc_13_3_theses_contract_in_html_and_json(tmp_path: Path) -> None:
     html = result.html_path.read_text(encoding="utf-8")
     data = json.loads(result.json_path.read_text(encoding="utf-8"))
 
-    assert data["schema"] == 6
+    assert data["schema"] == 7
 
     common_fields = {
         "key",
         "nr",
         "statement_de",
-        "verdict_de",
-        "badge_class",
         "rule_de",
         "note_de",
         "danger_stage_de",
@@ -230,6 +228,8 @@ def test_tc_13_3_theses_contract_in_html_and_json(tmp_path: Path) -> None:
     }
     removed_fields = {
         "summary_de",
+        "verdict_de",
+        "badge_class",
         "basis_total",
         "basis_available",
         "basis_signaling",
@@ -246,8 +246,6 @@ def test_tc_13_3_theses_contract_in_html_and_json(tmp_path: Path) -> None:
         assert html.count(entry["statement_de"]) == 2
         chapter = _section_html(html, chapter_key)
         assert chapter.count(entry["statement_de"]) == 1
-        assert entry["verdict_de"]
-        assert entry["badge_class"] == config.THESIS_VERDICT_BADGE_CLASSES[entry["verdict_de"]]
         assert entry["rule_de"] == config.THESIS_RULES_DE[key]
         assert entry["note_de"] == config.THESIS_NOTES_DE[key]
         assert removed_fields.isdisjoint(entry)
@@ -387,35 +385,33 @@ def _all_readings(
 def test_tc_13_5_thesis_1_and_2_judgement_rule() -> None:
     for thesis_key in ("these_1", "these_2"):
         keys = config.thesis_indicator_keys(thesis_key)
-        strengthened = theses.evaluate_thesis(
+        all_signal = theses.evaluate_thesis(
             thesis_key, _all_readings(thesis_key, {key: True for key in keys})
         )
-        assert strengthened.verdict_de == config.VERDICT_GESTAERKT_DE
+        assert all_signal.danger_stage_de == config.STAGE_RED
 
-        refuted = theses.evaluate_thesis(
+        none_signal = theses.evaluate_thesis(
             thesis_key, _all_readings(thesis_key, {key: False for key in keys})
         )
-        assert refuted.verdict_de == config.VERDICT_WIDERLEGT_DE
+        assert none_signal.danger_stage_de == config.STAGE_GREEN
 
         if len(keys) > 1:
             mixed = {key: False for key in keys}
             mixed[keys[0]] = True
-            assert (
-                theses.evaluate_thesis(thesis_key, _all_readings(thesis_key, mixed)).verdict_de
-                == config.VERDICT_ABGESCHWAECHT_DE
-            )
+            mixed_assessment = theses.evaluate_thesis(thesis_key, _all_readings(thesis_key, mixed))
+            assert mixed_assessment.danger_stage_de == config.STAGE_YELLOW
 
             incomplete = theses.evaluate_thesis(
                 thesis_key,
                 _all_readings(thesis_key, {key: False for key in keys}, missing={keys[0]}),
             )
-            assert incomplete.verdict_de == config.VERDICT_ABGESCHWAECHT_DE
+            assert incomplete.danger_stage_de == config.STAGE_YELLOW
             assert config.thesis_indicator_title_de(keys[0]) in incomplete.missing
 
         none_available = theses.evaluate_thesis(
             thesis_key, _all_readings(thesis_key, {}, missing=set(keys))
         )
-        assert none_available.verdict_de == config.VERDICT_NICHT_BEURTEILBAR_DE
+        assert none_available.danger_stage_de is None
         assert none_available.missing_note_de is not None
         assert none_available.missing_note_de.startswith("Nicht verfügbar:")
         for key in keys:
@@ -432,9 +428,9 @@ def test_tc_13_5_thesis_1_and_2_judgement_rule() -> None:
     flipped_1 = {key: True for key in thesis1_keys}
     flipped_1[config.KEY_MARGIN_DEBT] = False
     flip_1_off = theses.evaluate_thesis("these_1", _all_readings("these_1", flipped_1))
-    assert flip_1_on.verdict_de != flip_1_off.verdict_de
-    assert flip_1_on.verdict_de == config.VERDICT_GESTAERKT_DE
-    assert flip_1_off.verdict_de == config.VERDICT_ABGESCHWAECHT_DE
+    assert flip_1_on.danger_stage_de == config.STAGE_RED
+    assert flip_1_off.danger_stage_de == config.STAGE_ORANGE
+    assert flip_1_on.danger_stage_de != flip_1_off.danger_stage_de
 
     assert indicators.is_bank_failure_event(config.BANK_FAILURE_EVENT_THRESHOLD_PER_YEAR) is False
     assert (
@@ -466,14 +462,13 @@ def test_tc_13_5_thesis_1_and_2_judgement_rule() -> None:
     flipped_2 = {key: True for key in thesis2_keys}
     flipped_2[config.KEY_MARGIN_DEBT] = False
     flip_2_off = theses.evaluate_thesis("these_2", _all_readings("these_2", flipped_2))
-    assert flip_2_on.verdict_de != flip_2_off.verdict_de
-    assert flip_2_off.verdict_de == config.VERDICT_ABGESCHWAECHT_DE
+    assert flip_2_on.danger_stage_de == config.STAGE_RED
+    assert flip_2_off.danger_stage_de == config.STAGE_ORANGE
 
     unavailable_2 = theses.evaluate_thesis(
         "these_2", _all_readings("these_2", {}, missing=set(thesis2_keys))
     )
-    assert unavailable_2.verdict_de == config.VERDICT_NICHT_BEURTEILBAR_DE
-    assert "nicht bewertbar" not in unavailable_2.verdict_de
+    assert unavailable_2.danger_stage_de is None
     assert "nicht bewertbar" not in unavailable_2.summary_de
 
 
@@ -509,19 +504,25 @@ def test_tc_13_5_thesis_row_status_uses_threshold_and_board_stays_unchanged() ->
     assert observation_row["signal_de"] == "kein Signal"
 
 
-def test_tc_13_5_thesis_verdict_badge_classes_are_not_inverted(tmp_path: Path) -> None:
-    assert config.THESIS_VERDICT_BADGE_CLASSES == {
-        config.VERDICT_GESTAERKT_DE: "red",
-        config.VERDICT_ABGESCHWAECHT_DE: "orange",
-        config.VERDICT_WIDERLEGT_DE: "green",
-        config.VERDICT_NICHT_BEURTEILBAR_DE: "unknown",
-    }
+def test_tc_13_5_verdict_badge_is_removed_and_stage_badge_classes_match(
+    tmp_path: Path,
+) -> None:
     result = _render(tmp_path)
     html = result.html_path.read_text(encoding="utf-8")
+    assert not hasattr(config, "THESIS_VERDICT_BADGE_CLASSES")
+    assert not hasattr(config, "STAGE_VERDICT_DE")
     for key in config.THESIS_KEYS:
         entry = result.document["theses"][key]
-        assert entry["badge_class"] == config.THESIS_VERDICT_BADGE_CLASSES[entry["verdict_de"]]
-        assert f'<span class="badge {entry["badge_class"]}">{entry["verdict_de"]}</span>' in html
+        assert "verdict_de" not in entry
+        assert "badge_class" not in entry
+        assert entry["danger_badge_class"] == config.STAGE_BADGE_CLASSES.get(
+            entry["danger_stage_de"] or "", "unknown"
+        )
+        if entry["danger_stage_de"]:
+            assert (
+                f'<span class="badge {entry["danger_badge_class"]}">'
+                f"{entry['danger_stage_de']}</span>"
+            ) in html
 
 
 # --- TC-13.6: These 3 aus ihren Indikatoren ---------------------------------
@@ -530,20 +531,19 @@ def test_tc_13_5_thesis_verdict_badge_classes_are_not_inverted(tmp_path: Path) -
 def test_tc_13_6_thesis_3_judgement_from_indicators_and_vocabulary() -> None:
     keys = config.thesis_indicator_keys(config.THESIS_KEY_3)
     assert keys == (config.KEY_YIELD_CURVE,)
-    strengthened = theses.evaluate_thesis(
+    all_signal = theses.evaluate_thesis(
         config.THESIS_KEY_3, _all_readings(config.THESIS_KEY_3, {key: True for key in keys})
     )
-    assert strengthened.verdict_de == config.VERDICT_GESTAERKT_DE
-    refuted = theses.evaluate_thesis(
+    assert all_signal.danger_stage_de == config.STAGE_RED
+    none_signal = theses.evaluate_thesis(
         config.THESIS_KEY_3, _all_readings(config.THESIS_KEY_3, {key: False for key in keys})
     )
-    assert refuted.verdict_de == config.VERDICT_WIDERLEGT_DE
-    unjudgeable = theses.evaluate_thesis(
+    assert none_signal.danger_stage_de == config.STAGE_GREEN
+    unavailable = theses.evaluate_thesis(
         config.THESIS_KEY_3, _all_readings(config.THESIS_KEY_3, {}, missing=set(keys))
     )
-    assert unjudgeable.verdict_de == config.VERDICT_NICHT_BEURTEILBAR_DE
-    assert config.VERDICT_NICHT_BEURTEILBAR_DE == "nicht beurteilbar"
-    assert "nicht bewertbar" not in unjudgeable.summary_de
+    assert unavailable.danger_stage_de is None
+    assert "nicht bewertbar" not in unavailable.summary_de
     assert "Crash-Fenster" not in config.THESIS_RULES_DE[config.THESIS_KEY_3]
 
 
@@ -553,15 +553,12 @@ def test_tc_13_6_thesis_3_in_document_uses_all_indicators(tmp_path: Path) -> Non
     thesis3 = document["theses"]["these_3"]
     keys = config.thesis_indicator_keys(config.THESIS_KEY_3)
     assert [row["key"] for row in thesis3["evidence"]] == list(keys)
-    assert thesis3["verdict_de"] in (
-        config.VERDICT_GESTAERKT_DE,
-        config.VERDICT_ABGESCHWAECHT_DE,
-        config.VERDICT_WIDERLEGT_DE,
-        config.VERDICT_NICHT_BEURTEILBAR_DE,
-    )
+    assert thesis3["danger_stage_de"] in (None, *config.STAGE_ORDER)
     assert "historical_suffix_de" not in thesis3
     assert "context" not in thesis3
-    assert thesis3["badge_class"] == config.THESIS_VERDICT_BADGE_CLASSES[thesis3["verdict_de"]]
+    assert thesis3["danger_badge_class"] == config.STAGE_BADGE_CLASSES.get(
+        thesis3["danger_stage_de"] or "", "unknown"
+    )
 
     html = result.html_path.read_text(encoding="utf-8")
     chapter3 = _section_html(html, "kapitel-3")
@@ -733,13 +730,11 @@ def test_tc_13_8_thesis3_verdict_disclosed_without_board(tmp_path: Path) -> None
     result = _render(tmp_path, "site_no_index", include_index=False)
     assert "bubble_board" not in result.document
     thesis3 = result.document["theses"]["these_3"]
-    assert thesis3["verdict_de"] in (
-        config.VERDICT_GESTAERKT_DE,
-        config.VERDICT_ABGESCHWAECHT_DE,
-        config.VERDICT_WIDERLEGT_DE,
-        config.VERDICT_NICHT_BEURTEILBAR_DE,
+    assert "verdict_de" not in thesis3
+    assert thesis3["danger_stage_de"] in (None, *config.STAGE_ORDER)
+    assert thesis3["danger_badge_class"] == config.STAGE_BADGE_CLASSES.get(
+        thesis3["danger_stage_de"] or "", "unknown"
     )
-    assert thesis3["badge_class"] == config.THESIS_VERDICT_BADGE_CLASSES[thesis3["verdict_de"]]
 
 
 # --- TC-13.9: JSON-Vertrag und Determinismus --------------------------------
@@ -759,7 +754,7 @@ def test_tc_13_9_json_contract_sorted_keys_and_byte_identical_runs(tmp_path: Pat
     data = json.loads(raw_json)
     expected = json.dumps(data, sort_keys=True, ensure_ascii=False, separators=(",", ":")) + "\n"
     assert raw_json == expected
-    assert data["schema"] == 6
+    assert data["schema"] == 7
     assert [key for key in data["theses"] if key.startswith("these_")] == list(config.THESIS_KEYS)
     assigned_specs = [
         spec.key
@@ -1009,9 +1004,13 @@ def test_tc_13_13_thesis_chapters_have_badge_indicators_rule_once(
         assert config.THESIS_COUNTRY_LABEL_DE in chapter
         assert document["theses"]["country"] in chapter
         assert f"{config.DASHBOARD_DATA_STAND_LABEL_DE}: {document['backtest']['as_of']}" in chapter
-        assert (
-            f'<span class="badge {thesis["badge_class"]}">{thesis["verdict_de"]}</span>' in chapter
-        )
+        assert "verdict_de" not in thesis
+        assert "badge_class" not in thesis
+        if thesis["danger_stage_de"]:
+            assert (
+                f'<span class="badge {thesis["danger_badge_class"]}">'
+                f"{thesis['danger_stage_de']}</span>"
+            ) in chapter
         chapter_text = html_lib.unescape(chapter)
         assert config.THESIS_RULES_DE[thesis_key] not in chapter_text
         assert thesis["rule_de"] not in chapter_text
@@ -1050,7 +1049,7 @@ def test_tc_13_14_json_contract_dedupes_and_keeps_canonical_fields(tmp_path: Pat
     document = result.document
     backtest = document["backtest"]
 
-    assert document["schema"] == 6
+    assert document["schema"] == 7
     assert "limitations" not in backtest
     assert "falsification" not in backtest
     assert backtest["crises"]
@@ -1364,10 +1363,10 @@ def test_tc_18_3_monthly_danger_stage_follows_the_indicator_history_and_shows_th
     assert chapter3.count(f">{config.NO_DATA_DE}</span>") == 3
 
 
-# --- TC-18.4: Eine Bewertung — Urteil und Gefahrenstufe aus derselben Regel --
+# --- TC-18.4: Gefahrenstatus-Regel und kein Urteil-Badge (FR-017, D-59) -----
 
 
-def test_tc_18_4_verdict_and_danger_stage_come_from_the_same_rule() -> None:
+def test_tc_18_4_danger_stage_rule_boundaries() -> None:
     keys = config.thesis_indicator_keys("these_2")
 
     def outcomes(
@@ -1385,31 +1384,35 @@ def test_tc_18_4_verdict_and_danger_stage_come_from_the_same_rule() -> None:
         ]
 
     cases = [
-        # (signals, available, stage, limited, verdict)
-        (set(keys), None, config.STAGE_RED, False, config.VERDICT_GESTAERKT_DE),
-        (set(), None, config.STAGE_GREEN, False, config.VERDICT_WIDERLEGT_DE),
-        ({keys[0]}, None, config.STAGE_YELLOW, False, config.VERDICT_ABGESCHWAECHT_DE),
-        (set(keys[:4]), None, config.STAGE_ORANGE, False, config.VERDICT_ABGESCHWAECHT_DE),
-        (set(keys[:4]), set(keys[:4]), config.STAGE_ORANGE, False, config.VERDICT_ABGESCHWAECHT_DE),
-        (set(), set(keys[:4]), config.STAGE_YELLOW, False, config.VERDICT_ABGESCHWAECHT_DE),
-        (set(keys[:2]), set(keys[:2]), config.STAGE_YELLOW, True, config.VERDICT_ABGESCHWAECHT_DE),
-        (set(), set(), None, False, config.VERDICT_NICHT_BEURTEILBAR_DE),
+        # (signals, available, stage, limited)
+        (set(keys), None, config.STAGE_RED, False),
+        (set(), None, config.STAGE_GREEN, False),
+        ({keys[0]}, None, config.STAGE_YELLOW, False),
+        (set(keys[:4]), None, config.STAGE_ORANGE, False),
+        (set(keys[:4]), set(keys[:4]), config.STAGE_ORANGE, False),
+        (set(), set(keys[:4]), config.STAGE_YELLOW, False),
+        (set(keys[:2]), set(keys[:2]), config.STAGE_YELLOW, True),
+        (set(), set(), None, False),
     ]
-    for signals, available, expected_stage, expected_limited, expected_verdict in cases:
+    for signals, available, expected_stage, expected_limited in cases:
         case_outcomes = outcomes(signals, available)
         stage, _drivers, limited = theses.danger_stage(case_outcomes)
         assert (stage, limited) == (expected_stage, expected_limited)
-        assert theses.evaluate_thesis("these_2", case_outcomes).verdict_de == expected_verdict
-        assert (
-            config.STAGE_VERDICT_DE.get(stage or "", config.VERDICT_NICHT_BEURTEILBAR_DE)
-            == expected_verdict
-        )
+        assessment = theses.evaluate_thesis("these_2", case_outcomes)
+        assert assessment.danger_stage_de == expected_stage
+        assert assessment.danger_limited_data == expected_limited
 
 
-def test_tc_18_4_document_verdict_and_stage_are_consistent(tmp_path: Path) -> None:
+def test_tc_18_4_document_contract_without_verdict_badge(tmp_path: Path) -> None:
     result = _render(tmp_path)
+    html = result.html_path.read_text(encoding="utf-8")
+    assert result.document["schema"] == 7
     for thesis_key in config.THESIS_KEYS:
         entry = result.document["theses"][thesis_key]
-        assert entry["verdict_de"] == config.STAGE_VERDICT_DE.get(
-            entry["danger_stage_de"] or "", config.VERDICT_NICHT_BEURTEILBAR_DE
+        assert "verdict_de" not in entry
+        assert "badge_class" not in entry
+        assert entry["danger_badge_class"] == config.STAGE_BADGE_CLASSES.get(
+            entry["danger_stage_de"] or "", "unknown"
         )
+    assert "thesis.verdict_de" not in html
+    assert "thesis.badge_class" not in html

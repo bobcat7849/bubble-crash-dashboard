@@ -7,8 +7,8 @@
 | Leser | Ruft das veröffentlichte Dashboard ab, ohne Zugriff auf Skripte oder Rohdaten. | |
 | Schuldenumverteilungs-These | „Jede Wirtschafts- und Börsenblase endet mit einer Umverteilung von Schulden. Schulden können nicht mehr beglichen werden und Banken gehen bankrott." — wörtlich vom Auftraggeber; das System prüft sie empirisch, seit 2026-12-27 gegliedert in drei Thesen (These, FR-026). | |
 | These | Prüfbare Aussage des Auftraggebers; die drei Thesen — „Die Kreditausweitung hat eine Kreditblase gebildet.", „Die Schuldenlast wird auf die Banken abgewälzt.", „Die Blase platzt früher oder später." — gliedern die Schuldenumverteilungs-These (FR-026, Nutzerentscheidung 2026-12-27). | Hypothese |
-| Bewertung (Gefahrenstatus) | Urteil über jede These aus allen ihren Indikatoren und ihren dokumentierten Schwellen — gestärkt, abgeschwächt, widerlegt oder „nicht beurteilbar" — und die zugehörige Stufe rot, orange, gelb oder grün (FR-017); Datenlücken werden ausgewiesen, nichts wird geschätzt (FR-004). | Thesen-Bewertung |
-| Bewertungsverlauf | Die Bewertung (Gefahrenstatus) je These und Monat für die letzten 12 Monate, chronologisch mit dem jüngsten Monat zuletzt im Dashboard angezeigt (FR-017). | |
+| Bewertung (Gefahrenstatus) | Bewertung einer These; ausgewiesen als Gefahrenstatus (FR-017). | Thesen-Bewertung |
+| Bewertungsverlauf | Verlauf der Bewertung (Gefahrenstatus) einer These (FR-017). | |
 | Schuldenumverteilung | Verlagerung nicht mehr tragbarer Verluste und Ausfallrisiken zwischen Schuldnern, Gläubigern, Banken und Staat — durch Ausfall, Bailout oder Verstaatlichung; laut These das Ende jeder Blase. | Vermögensumverteilung |
 | Bailout | Rettung eines Schuldners oder einer Bank durch Dritte (meist Staat oder Zentralbank), die die Verluste ganz oder teilweise übernimmt. | Rettungsschirm |
 | Distress | Zustand, in dem der Schuldendienst nicht mehr sicher tragbar ist; Vorstufe von Ausfall oder Bailout. | |

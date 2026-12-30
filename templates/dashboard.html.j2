@@ -112,7 +112,6 @@
       <p class="muted">{{ board_text.THESIS_COUNTRY_LABEL_DE }}: {{ theses.country }}</p>
       <p class="muted">{{ board_text.DASHBOARD_DATA_STAND_LABEL_DE }}: {{ data_stand_de or "–" }}</p>
       <div class="card">
-        <p><span class="badge {{ thesis.badge_class }}">{{ thesis.verdict_de }}</span></p>
         <p>{{ thesis.basis_de }}</p>
         {% if thesis.missing_note_de %}<p class="muted">{{ thesis.missing_note_de }}</p>{% endif %}
         {% if thesis.danger_stage_de %}

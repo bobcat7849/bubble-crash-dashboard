@@ -2,7 +2,7 @@
 
 Stand: 2026-12-30. Grundlage: [requirements.md](../requirements.md) (FR/NFR/C),
 [glossary.md](../glossary.md), [open_questions.md](../open_questions.md).
-Entscheidungs-IDs (D-01…D-58) sind im Register (§ 10) nachgeschlagen.
+Entscheidungs-IDs (D-01…D-59) sind im Register (§ 10) nachgeschlagen.
 
 ## 1. Ziel und Scope
 
@@ -140,16 +140,15 @@ Nicht zugeordnet (weiter berechnet, im JSON): `credit_gap`, `household_debt`, `c
 `THESIS_OBSERVATION_GROUPS["these_1"]` an These 1 und werden je Quartal aus dem KI-Korb
 berechnet (`render._ki_context_row`).
 
-**Bewertung (Gefahrenstatus)** (FR-017, `core/theses.py`, für alle Thesen gleich): Urteil und
-Stufe stammen aus derselben Regel über alle zugeordneten Indikatoren (D-58). Gestärkt (Stufe
-rot), wenn alle verfügbar sind und alle signalisieren; widerlegt (Stufe grün), wenn alle
-verfügbar sind und keines signalisiert; abgeschwächt bei Mischung oder unvollständiger Basis mit
-mindestens einem verfügbaren Indikator — Stufe gelb, wenn weniger als die Hälfte der
+**Bewertung (Gefahrenstatus)** (FR-017, `core/theses.py`, für alle Thesen gleich): die Bewertung
+wird als Gefahrenstatus über alle zugeordneten Indikatoren gebildet; ein Urteil-Badge gibt es
+nicht (D-59). Rot, wenn alle Basis-Indikatoren verfügbar sind und alle signalisieren; grün, wenn
+alle verfügbar sind und keines signalisiert; gelb, wenn weniger als die Hälfte der
 Basis-Indikatoren verfügbar sind („eingeschränkte Datenbasis", nie still grün) oder weniger als
-die Hälfte der verfügbaren Indikatoren signalisieren, sonst orange; nicht beurteilbar (keine
-Stufe), wenn kein Indikator verfügbar ist. Treiberliste = signalisierende Indikatoren;
-`theses.danger_stage` liefert Stufe, Treiber und limited; `evaluate_thesis` leitet das Urteil aus
-derselben Stufe ab (`STAGE_VERDICT_DE`), sodass Urteil und Stufe nie auseinanderfallen.
+die Hälfte der verfügbaren Indikatoren signalisieren; orange bei mindestens einem verfügbaren
+Indikator in allen übrigen Fällen (Mischung oder unvollständige Basis); keine Stufe, wenn kein
+Indikator verfügbar ist. Treiberliste = signalisierende Indikatoren; `theses.danger_stage`
+liefert Stufe, Treiber und limited.
 „Verfügbar/signalisiert" je KI-Gruppe: `_ki_context_row` prüft die Aggregatswerte gegen die
 Gruppen-Schwellen; fehlt eine Zelle, gilt die Gruppe als nicht verfügbar (FR-004).
 `last_stage_change` und der Bewertungsverlauf kommen aus derselben monatlichen Rückrechnung
@@ -218,12 +217,12 @@ für die monatliche Stufengeschichte.
 
 ### 5.5 Datenvertrag `dashboard_data.json`
 
-`render.SCHEMA_VERSION = 6`; deterministisch (sortierte Keys, feste Dezimalprägung, D-15).
+`render.SCHEMA_VERSION = 7`; deterministisch (sortierte Keys, feste Dezimalprägung, D-15).
 Top-Level-Schlüssel:
 
 | Schlüssel | Inhalt |
 |---|---|
-| `schema` | 6 |
+| `schema` | 7 |
 | `generated_at`, `mode`, `fetched_at` | Stichtag (ISO), Datenmodus (`keyed`/`keyless`), Abrufzeitpunkt |
 | `gaps` | Lücken je Serie: `series`, `period_start`, `period_end`, `reason`, `line` |
 | `countries[]` | `country`, `indicators[]` (Wert, Signal, Schwelle, Abstand, Perzentil, Verlauf, Datenstand, Quelle) |
@@ -235,14 +234,15 @@ Top-Level-Schlüssel:
 `title_de`, `kind`, `theses`, Kennzahlen, `hits`/`false_alarms`/`omissions`/`checkable_crises`);
 Duplikate wie `signals`, `composite`, `false_alarms`, `omissions`, `summary_de` je Land gibt es
 nicht (D-30). Jedes `theses`-Feld hat einen Verbraucher (D-36): je These `key`, `nr`,
-`statement_de`, `verdict_de`, `badge_class`, `basis_de`, `missing_note_de`, `evidence`
+`statement_de`, `basis_de`, `missing_note_de`, `evidence`
 (Belegzeilen der Bewertungsbasis), `rule_de`, `note_de`, `danger_stage_de`, `danger_badge_class`,
 `danger_drivers_de`, `danger_limited_data`, `danger_last_change_de`, `danger_history` (je Monat
 `month`, `stage_de` — `null` ohne Stufe, `badge_class`; chronologisch, höchstens 12 Monatsstände;
 D-57); dazu `country`.
 Mit Schema 5 entfallen `bubble_board` und `countries[].sdi`; `ki_schulden` führt nur noch
-`sizes` (D-54/D-55/D-56). Schema 6 ergänzt `danger_history`. Der Vertrag steht unter
-Regressionsschutz; Änderungen erhöhen `SCHEMA_VERSION`.
+`sizes` (D-54/D-55/D-56). Schema 6 ergänzt `danger_history`; Schema 7 entfernt `verdict_de` und
+`badge_class` (Urteil-Badge, D-59). Der Vertrag steht unter Regressionsschutz; Änderungen erhöhen
+`SCHEMA_VERSION`.
 
 ## 6. Dashboard (FR-018, FR-025)
 
@@ -253,11 +253,11 @@ byteidentische Kopie `index.html` für die Root-URL; die Daten lädt Client-JS a
 Navigation mit den vollen Kapiteltiteln. Kein Methodik-Bereich, kein Footer, keine Stamp-Zeile.
 
 Je Kapitel: These wörtlich (FR-026); `h3 Backtest` (JS füllt `these-N-backtest`); `h3 Bewertung`
-(Jinja: Bewertungsland, Datenstand, Bewertung als Urteil-Badge und Gefahrenstufe (Treiber,
-letzter Stufenwechsel, ggf. „eingeschränkte Datenbasis"), Basiszeile, Lücken-Note,
-Indikatorentabelle mit Indikator/Wert/Signal/Schwellenabstand und Datenstand; im
-Bewertungsblock der Bewertungsverlauf der letzten 12 Monate — je Monat Monat +
-Gefahrenstufen-Badge, chronologisch, `THESIS_DANGER_HISTORY_TITLE_DE`). Danach:
+(Jinja: Bewertungsland, Datenstand, Basiszeile, Lücken-Note, Gefahrenstatus (Stufe, Treiber,
+letzter Stufenwechsel, ggf. „eingeschränkte Datenbasis"), Indikatorentabelle mit
+Indikator/Wert/Signal/Schwellenabstand und Datenstand; im Bewertungsblock der
+Bewertungsverlauf der letzten 12 Monate — je Monat Monat + Gefahrenstufen-Badge, chronologisch,
+`THESIS_DANGER_HISTORY_TITLE_DE`). Danach:
 
 - **Kapitel 1**: KI-Schulden-Blöcke — Lückenbox (`ki_gap`), je Größe eine Karte mit
   Definition, Herkunft, Korbquartal-Tabelle (Wert, Datenstand, Quelle, fehlende Firmen,
@@ -296,12 +296,11 @@ Fake-Transport (kein Netz in CI).
 
 - **Indikatoren/Kanten**: handgerechnete Mini-Serien, Schwellenkanten (halboffen), einseitiger
   HP-Canary, Hauspreis-Gap λ = 400 000, BIS-DSR-Mittel, Lookahead-Wächter.
-- **Thesen**: Bewertung (Gefahrenstatus) aus handgebauten Readings — Urteil und Stufe aus einer
-  Regel (gestärkt/rot, widerlegt/grün, abgeschwächt/gelb oder orange, nicht beurteilbar/keine
-  Stufe; unvollständige Basis nie rot/grün), „nie still grün" und Stufenwechsel-Datum,
-  Monatsverlauf (12 Monatsstände des Gefahrenstatus chronologisch, letzter = aktuelle Bewertung,
-  Stufenwechsel über die Monatshistorie), Zuordnungs-Invarianten, KI-Gruppenschwellen,
-  Robustheitscheck nicht Bewertungsbasis.
+- **Thesen**: Bewertung (Gefahrenstatus) aus handgebauten Readings (rot/grün/gelb/orange/keine
+  Stufe; unvollständige Basis nie rot/grün), kein Urteil-Badge, „nie still grün" und
+  Stufenwechsel-Datum, Monatsverlauf (12 Monatsstände des Gefahrenstatus chronologisch, letzter
+  = aktuelle Bewertung, Stufenwechsel über die Monatshistorie), Zuordnungs-Invarianten,
+  KI-Gruppenschwellen, Robustheitscheck nicht Bewertungsbasis.
 - **Backtest**: Crash-Fenster, Treffer/Lead-Time (3–24), Fehlalarm, Auslassung, nicht prüfbare
   und exogene Krisen, `include_2022`-Flag, Shift-Canary.
 - **KI-Korb**: synthetische companyfacts-Fixtures (YTD-only-Spans, 8-K/TTM-Müll, Duplikate),
@@ -383,7 +382,8 @@ Fake-Transport (kein Netz in CI).
 | D-55 | OAS-Kreditspreads ohne Anforderung entfernt (Serien, Abschnitt, Anzeige, Tests) | gültig |
 | D-56 | `bubble_board` ohne Anzeige entfernt (Renderer, JSON-Feld, Konstanten, Tests) | gültig |
 | D-57 | FR-017 monatlich: Bewertung (Gefahrenstatus), Bewertungsverlauf der letzten 12 Monate im Dashboard; Schema 6 (`danger_history`) | gültig |
-| D-58 | FR-017 führt Bewertung und Gefahrenstatus als eine Anforderung: Urteil und Stufe aus derselben Regel (`STAGE_VERDICT_DE`), unvollständige Basis nie grün/rot; frühere Thesen-Bewertung aufgelöst | gültig |
+| D-58 | FR-017 führt Bewertung und Gefahrenstatus als eine Anforderung: Urteil und Stufe aus derselben Regel (`STAGE_VERDICT_DE`), unvollständige Basis nie grün/rot; frühere Thesen-Bewertung aufgelöst | teilweise abgelöst durch D-59 |
+| D-59 | Urteil-Badge entfernt: Bewertung = Gefahrenstatus (Stufe, Treiber, Stufenwechsel, Indikatorenliste, Lücken-Ausweis, Verlauf); `verdict_de`/`badge_class` und Urteilsregel entfernt, Schema 7 | gültig |
 
 Historische Fassungen und Begründungen stehen in der Git-Historie; dieses Register führt nur den
 aktuellen Charakter jeder Entscheidung.

@@ -1,8 +1,8 @@
-"""Thesen-Bewertung (design.md D-22, FR-027): reine Urteilslogik ohne Engine-Import.
+"""Bewertung (design.md D-22, FR-017): reine Bewertungslogik ohne Engine-Import.
 
 Jede These wird ausschließlich aus allen ihr zugeordneten Indikatoren (FR-028–FR-030)
-bewertet. Jeder Indikator liefert „verfügbar“ und „signalisiert“; daraus folgen
-gestärkt, abgeschwächt, widerlegt oder „nicht beurteilbar“. Datenlücken bleiben
+bewertet. Jeder Indikator liefert „verfügbar“ und „signalisiert“; daraus folgt der
+Gefahrenstatus (rot, orange, gelb, grün oder keine Stufe). Datenlücken bleiben
 sichtbar (FR-004); nichts wird geschätzt.
 """
 
@@ -17,7 +17,7 @@ from core import config
 
 @dataclass(frozen=True)
 class ThesisIndicator:
-    """Ein Indikator-Ausweis für die Thesen-Bewertung."""
+    """Ein Indikator-Ausweis für die Bewertung."""
 
     key: str
     title_de: str
@@ -27,12 +27,11 @@ class ThesisIndicator:
 
 @dataclass(frozen=True)
 class ThesisAssessment:
-    """Das Urteil einer These samt Indikator-Auszählung und Datenlücken."""
+    """Die Bewertung einer These samt Indikator-Auszählung und Datenlücken."""
 
     key: str
     nr: int
     statement_de: str
-    verdict_de: str
     indicator_keys: tuple[str, ...]
     indicator_total: int
     indicator_available: int
@@ -54,12 +53,12 @@ def danger_stage(
 ) -> tuple[str | None, tuple[str, ...], bool]:
     """Die Gefahrenstufe einer These (FR-017) aus ihren Indikator-Ausweisen.
 
-    Gestärkt (rot) nur, wenn alle Basis-Indikatoren verfügbar sind und alle
-    signalisieren; widerlegt (grün) nur, wenn alle verfügbar sind und keines
-    signalisiert; abgeschwächt (gelb/orange) bei Mischung oder unvollständiger
-    Basis mit mindestens einem verfügbaren Indikator; keine Stufe ohne
-    verfügbaren Indikator. Sind weniger als die Hälfte der Basis-Indikatoren
-    verfügbar, bleibt die Stufe gelb (``limited``), nie still grün.
+    Rot nur, wenn alle Basis-Indikatoren verfügbar sind und alle signalisieren;
+    grün nur, wenn alle verfügbar sind und keines signalisiert; gelb/orange bei
+    Mischung oder unvollständiger Basis mit mindestens einem verfügbaren
+    Indikator; keine Stufe ohne verfügbaren Indikator. Sind weniger als die Hälfte
+    der Basis-Indikatoren verfügbar, bleibt die Stufe gelb (``limited``), nie
+    still grün.
     """
 
     available = [item for item in outcomes if item.available]
@@ -133,7 +132,6 @@ def evaluate_thesis(
         for key in thesis_keys
     ]
     stage, drivers, limited = danger_stage(outcomes)
-    verdict = config.STAGE_VERDICT_DE.get(stage or "", config.VERDICT_NICHT_BEURTEILBAR_DE)
     indicators_de = f"{available} von {total} Indikatoren verfügbar, {signaling} signalisieren"
     if signaling_keys:
         indicators_de += f": {', '.join(signaling_keys)}."
@@ -141,9 +139,7 @@ def evaluate_thesis(
         indicators_de += "."
     missing = tuple(missing_keys)
     missing_note = f"Nicht verfügbar: {', '.join(missing)}." if missing else None
-    summary_de = (
-        f"{config.THESIS_LABELS_DE.get(thesis_key, thesis_key)} ist {verdict}: {indicators_de}"
-    )
+    summary_de = f"{config.THESIS_LABELS_DE.get(thesis_key, thesis_key)}: {indicators_de}"
     if missing_note is not None:
         summary_de += f" {missing_note}"
     stage_change = last_stage_change(stage_history) if stage is not None else None
@@ -151,7 +147,6 @@ def evaluate_thesis(
         key=thesis_key,
         nr=_thesis_nr(thesis_key),
         statement_de=config.THESIS_STATEMENTS_DE[thesis_key],
-        verdict_de=verdict,
         indicator_keys=thesis_keys,
         indicator_total=total,
         indicator_available=available,
