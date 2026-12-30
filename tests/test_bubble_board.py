@@ -342,9 +342,6 @@ def test_tc_12_3_credit_stress_observations_are_read_and_only_valid_indicators_s
 def test_tc_12_4_bubble_board_has_layers_claims_percentile_summary_and_html(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    deals_path = tmp_path / "deals.json"
-    deals_path.write_text("[]", encoding="utf-8")
-    monkeypatch.setattr(config, "CURATED_DEALS_PATH", deals_path)
     cache_dir = _seed_cache(tmp_path)
     site_dir = tmp_path / "site"
     result = render.render_dashboard(cache_dir, AS_OF, site_dir, mode="offline")
@@ -420,9 +417,6 @@ def test_tc_12_4_bubble_board_has_layers_claims_percentile_summary_and_html(
 def test_tc_12_5_sdi_history_and_chart_metadata_without_gefahrenstatus_block(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    deals_path = tmp_path / "deals.json"
-    deals_path.write_text("[]", encoding="utf-8")
-    monkeypatch.setattr(config, "CURATED_DEALS_PATH", deals_path)
     cache_dir = _seed_cache(tmp_path)
     result = render.render_dashboard(cache_dir, AS_OF, tmp_path / "site", mode="offline")
     country = result.document["countries"][0]
@@ -460,7 +454,7 @@ def test_tc_12_5_sdi_history_and_chart_metadata_without_gefahrenstatus_block(
         assert marker not in html
 
 
-# --- TC-12.6: KI-Dealliste als Balken/Zeitachse plus Finanzierungslücke-Brücke
+# --- TC-12.6: Finanzierungslücke-Brücke und Aggregat-Balken
 
 
 def _write_firm_metrics(cache_dir: Path, firm: config.BasketFirm) -> None:
@@ -486,7 +480,7 @@ def _write_firm_metrics(cache_dir: Path, firm: config.BasketFirm) -> None:
         )
 
 
-def test_tc_12_6_ai_deals_timeline_bars_and_gap_bridge(
+def test_tc_12_6_gap_bridge_and_aggregate_bars(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     firm = config.BasketFirm(
@@ -502,52 +496,10 @@ def test_tc_12_6_ai_deals_timeline_bars_and_gap_bridge(
         cash_tags=("CashTag",),
     )
     monkeypatch.setattr(config, "AI_BASKET", (firm,))
-    deals = [
-        {
-            "emittent": "Beispiel AG",
-            "betrag_usd": 30000000000,
-            "datum": "2025-11-03",
-            "quelle": "https://example.invalid/q1",
-        },
-        {
-            "emittent": "Test Corp",
-            "betrag_usd": 15000000000,
-            "datum": "2026-11-05",
-            "quelle": "https://example.invalid/q2",
-        },
-        {
-            "emittent": "Beispiel AG",
-            "betrag_usd": 10000000000,
-            "datum": "2026-06-18",
-            "quelle": "https://example.invalid/q3",
-        },
-    ]
-    deals_path = tmp_path / "deals.json"
-    deals_path.write_text(json.dumps(deals), encoding="utf-8")
-    monkeypatch.setattr(config, "CURATED_DEALS_PATH", deals_path)
     cache_dir = _seed_cache(tmp_path)
     _write_firm_metrics(cache_dir, firm)
     result = render.render_dashboard(cache_dir, AS_OF, tmp_path / "site", mode="offline")
     ki = result.document["ki_schulden"]
-    deals_view = ki["deals"]
-    assert deals_view["total_usd"] == 55000000000.0
-    assert deals_view["total_display_de"] == "55,0 Mrd. USD"
-    assert deals_view["incomplete_note_de"] == config.AI_DEBT_DEALS_INCOMPLETE_NOTE_DE
-    assert [row["emittent"] for row in deals_view["by_issuer"]] == [
-        "Beispiel AG",
-        "Test Corp",
-    ]
-    assert deals_view["by_issuer"][0]["total_usd"] == 40000000000
-    assert deals_view["by_issuer"][0]["bar_width_percent"] == 100.0
-    assert deals_view["by_issuer"][1]["bar_width_percent"] == round(15 / 40 * 100.0, 1)
-    assert [row["datum"] for row in deals_view["timeline"]] == [
-        "2025-11-03",
-        "2026-06-18",
-        "2026-11-05",
-    ]
-    assert deals_view["timeline"][-1]["cumulative_usd"] == 55000000000.0
-    assert deals_view["timeline"][-1]["bar_width_percent"] == 100.0
-    assert deals_view["timeline"][0]["bar_width_percent"] == round(30 / 55 * 100.0, 1)
 
     gap = ki["sizes"][config.AI_DEBT_GAP_KEY]
     assert gap["bridge"][0]["available"] is True
@@ -561,9 +513,6 @@ def test_tc_12_6_ai_deals_timeline_bars_and_gap_bridge(
     assert aggregate[-1]["bar_width_percent"] == 50.0
     assert aggregate[-1]["bar_negative"] is False
     html = result.html_path.read_text(encoding="utf-8")
-    assert config.AI_DEBT_DEALS_INCOMPLETE_NOTE_DE in html
-    assert config.AI_DEBT_DEALS_TOTAL_TITLE_DE in html
-    assert config.AI_DEBT_DEALS_TIMELINE_TITLE_DE in html
     assert config.AI_DEBT_GAP_BRIDGE_TITLE_DE in html
     assert "bar-track" in html
 
@@ -584,15 +533,6 @@ def test_tc_12_6_ki_gap_box_consolidates_unavailable_sizes_and_reason(
         cash_tags=("CashTag",),
     )
     monkeypatch.setattr(config, "AI_BASKET", (firm,))
-    deals_path = tmp_path / "deals.json"
-    deal = {
-        "emittent": "Beispiel AG",
-        "betrag_usd": 30000000000,
-        "datum": "2025-11-03",
-        "quelle": "https://example.invalid/q1",
-    }
-    deals_path.write_text(json.dumps([deal]), encoding="utf-8")
-    monkeypatch.setattr(config, "CURATED_DEALS_PATH", deals_path)
     cache_dir = _seed_cache(tmp_path)
     gaps = (
         source_ladder.Gap("Firma A", firm.start, AS_OF, "SourceUnavailable: SEC Firma A: HTTP 403"),
@@ -604,7 +544,6 @@ def test_tc_12_6_ki_gap_box_consolidates_unavailable_sizes_and_reason(
     assert "SEC EDGAR nicht erreichbar (HTTP 403)" in html
     assert "Betroffen: Firma A." in html
     assert "Damit sind 3 von 3 Größen nicht verfügbar" in html
-    assert "Verfügbar bleibt: kuratierte Dealliste." in html
+    assert "Verfügbar bleibt" not in html
     assert "Verfügbarkeit" not in html
     assert "Nicht verfügbare Firmen:" not in html
-    assert "30,0 Mrd. USD" in html

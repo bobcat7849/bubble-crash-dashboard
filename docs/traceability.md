@@ -20,8 +20,8 @@ Push, Secret `FRED_API_KEY` und aktivierten Pages nachweisbar (Ticket [#1.6], TC
 | FR-025 | #8, #13, #14, #15, #16, #17 | TC-12.4, TC-12.5, TC-12.6, TC-13.1, TC-13.4, TC-13.7, TC-13.8, TC-13.10, TC-13.11, TC-13.12, TC-13.15 | — |
 | FR-026 | #13, #14 | TC-13.3, TC-13.8 | — |
 | FR-027 | #13, #14, #15, #16 | TC-13.5, TC-13.6, TC-13.9, TC-13.13 | — |
-| FR-028 | #1.3, #8, #8.2, #8.3, #13, #14, #15, #16, #17 | TC-4.1, TC-4.5, TC-4.8, TC-4.10, TC-10.1, TC-10.2, TC-10.3, TC-10.4, TC-10.6, TC-10.11, TC-12.1, TC-12.2, TC-13.1, TC-13.15 | live (TC-10.14: Kaltlauf 6 SEC + 3 OAS, hängt am Push+Secret) |
-| FR-029 | #1.3, #8, #8.1, #8.2, #8.3, #13, #17 | TC-4.1, TC-4.7, TC-4.10, TC-9.1, TC-9.2, TC-9.3, TC-9.6, TC-10.1, TC-10.2, TC-10.3, TC-10.4, TC-10.6, TC-10.9, TC-10.11, TC-12.1, TC-12.2, TC-12.3, TC-13.1, TC-13.15 | live (TC-9.7: ^BKX-Dichte, einmalig dokumentiert; TC-10.14: Kaltlauf 6 SEC + 3 OAS, hängt am Push+Secret) |
+| FR-028 | #1.3, #8, #8.2, #8.3, #13, #14, #15, #16, #17 | TC-4.1, TC-4.5, TC-4.8, TC-4.10, TC-10.1, TC-10.2, TC-10.3, TC-10.4, TC-10.6, TC-12.1, TC-12.2, TC-13.1, TC-13.15 | live (TC-10.14: Kaltlauf 6 SEC + 3 OAS, hängt am Push+Secret) |
+| FR-029 | #1.3, #8, #8.1, #8.2, #8.3, #13, #17 | TC-4.1, TC-4.7, TC-4.10, TC-9.1, TC-9.2, TC-9.3, TC-9.6, TC-10.1, TC-10.2, TC-10.3, TC-10.4, TC-10.6, TC-10.9, TC-12.1, TC-12.2, TC-12.3, TC-13.1, TC-13.15 | live (TC-9.7: ^BKX-Dichte, einmalig dokumentiert; TC-10.14: Kaltlauf 6 SEC + 3 OAS, hängt am Push+Secret) |
 | FR-030 | #1.3, #8, #13, #17 | TC-4.3, TC-4.6, TC-12.1, TC-12.2, TC-13.1, TC-13.15 | — |
 | NFR-001 | #1.2, #1.5 | TC-5.6, TC-3.1 | TC-7.7 |
 | NFR-002 | #1.2 | TC-5.9 | TC-7.6 |

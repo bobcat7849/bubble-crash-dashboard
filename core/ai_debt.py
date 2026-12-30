@@ -1,120 +1,17 @@
-"""KI-Schulden: kuratierte Dealliste und Korb-Ableitungen (design.md D-16, FR-028).
+"""KI-Schulden: Korb-Ableitungen (design.md D-16, FR-028).
 
-Reine Funktionen über der Cache-Grenze und der operator-gepflegten Dealliste — nie
-Netz, nie Shipped-Data-Assertions. Die Dealliste wird validiert, nicht gerettet:
-ungültige Einträge werden übersprungen und zeilenbezogen gemeldet, eine fehlende
-oder kaputte Datei erscheint als „nicht verfügbar" statt als Ausnahme (FR-004).
+Reine Funktionen über der Cache-Grenze — nie Netz, nie Shipped-Data-Assertions.
+Fehlende Reihen erscheinen als „nicht verfügbar" statt als Ausnahme (FR-004).
 """
 
 from __future__ import annotations
 
-import json
-import math
-import re
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 from typing import Any
 
 from core import cache, config
-
-_ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-
-
-@dataclass(frozen=True)
-class DealEntry:
-    """Ein validierter Eintrag der kuratierten KI-Dealliste."""
-
-    emittent: str
-    betrag_usd: int | float
-    datum: str
-    quelle: str
-
-
-@dataclass(frozen=True)
-class DealsResult:
-    """Ergebnis des Deallisten-Loaders (für Dashboard und Tests konsumierbar)."""
-
-    available: bool
-    entries: tuple[DealEntry, ...]
-    messages: tuple[str, ...]
-
-
-def load_deals(path: Path | None = None) -> DealsResult:
-    """Die operator-gepflegte Dealliste laden und jeden Eintrag streng validieren.
-
-    Fehlende Datei oder strukturell kaputtes JSON -> ``available=False`` mit
-    Lücken-Meldung; ungültige Einzeleinträge werden übersprungen und gemeldet.
-    """
-
-    source_path = config.CURATED_DEALS_PATH if path is None else path
-    prefix = f"Kuratierte KI-Dealliste ({source_path})"
-    if not source_path.is_file():
-        return DealsResult(False, (), (f"{prefix}: nicht verfügbar (Datei fehlt)",))
-    try:
-        raw_text = source_path.read_text(encoding="utf-8")
-    except OSError as error:
-        return DealsResult(
-            False,
-            (),
-            (f"{prefix}: nicht verfügbar (Datei nicht lesbar: {error.__class__.__name__})",),
-        )
-    try:
-        document: Any = json.loads(raw_text)
-    except json.JSONDecodeError as error:
-        return DealsResult(
-            False,
-            (),
-            (f"{prefix}: nicht verfügbar (ungültiges JSON: {error.msg})",),
-        )
-    if not isinstance(document, list):
-        return DealsResult(
-            False,
-            (),
-            (f"{prefix}: nicht verfügbar (Top-Level muss eine Liste sein)",),
-        )
-
-    entries: list[DealEntry] = []
-    messages: list[str] = []
-    for index, item in enumerate(document, start=1):
-        if not isinstance(item, dict):
-            messages.append(f"Eintrag {index}: ungültig (kein Objekt) — übersprungen")
-            continue
-        emittent = item.get("emittent")
-        betrag = item.get("betrag_usd")
-        datum = item.get("datum")
-        quelle = item.get("quelle")
-
-        reason: str | None = None
-        if not isinstance(emittent, str) or not emittent.strip():
-            reason = "emittent fehlt"
-        elif (
-            isinstance(betrag, bool)
-            or not isinstance(betrag, (int, float))
-            or not math.isfinite(float(betrag))
-            or float(betrag) <= 0
-        ):
-            reason = "betrag_usd ist keine positive Zahl"
-        elif not isinstance(datum, str) or not _ISO_DATE.match(datum):
-            reason = "datum ist kein ISO-8601-Datum (JJJJ-MM-TT)"
-        else:
-            try:
-                date.fromisoformat(datum)
-            except ValueError:
-                reason = "datum ist kein gültiges ISO-8601-Datum"
-        if reason is None and (not isinstance(quelle, str) or not quelle.strip()):
-            reason = "quelle fehlt"
-        if reason is not None:
-            messages.append(f"Eintrag {index}: ungültig ({reason}) — übersprungen")
-            continue
-        assert isinstance(emittent, str)
-        assert isinstance(betrag, (int, float)) and not isinstance(betrag, bool)
-        assert isinstance(datum, str)
-        assert isinstance(quelle, str)
-        entries.append(DealEntry(emittent=emittent, betrag_usd=betrag, datum=datum, quelle=quelle))
-    return DealsResult(True, tuple(entries), tuple(messages))
-
 
 # --- Korb-Ableitungen und Dashboard-Dokumentteil (D-16, § 7a, § 9) -----------
 
@@ -131,21 +28,6 @@ def _display_number(value: int | float | str) -> str:
     if text in {"", "-0"}:
         text = "0"
     return text.replace(".", ",")
-
-
-def _format_usd(value: int | float) -> str:
-    """Beträge in Mrd./Mio. USD statt langen Ziffernreihen (Lesbarkeit)."""
-
-    amount = float(value)
-    if abs(amount) >= 1_000_000_000:
-        return f"{amount / 1_000_000_000:.1f}".replace(".", ",") + " Mrd. USD"
-    if abs(amount) >= 1_000_000:
-        return f"{amount / 1_000_000:.1f}".replace(".", ",") + " Mio. USD"
-    if amount.is_integer():
-        text = f"{int(amount):,}".replace(",", ".")
-    else:
-        text = f"{amount:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
-    return f"{text} USD"
 
 
 def _quarter_key(day: date) -> str:
@@ -445,106 +327,11 @@ def _spreads_section(cache_dir: Path, as_of: date) -> dict[str, Any]:
     }
 
 
-def _deals_section(path: Path | None) -> dict[str, Any]:
-    result = load_deals(path)
-    entries = [
-        {
-            "emittent": entry.emittent,
-            "betrag_usd": entry.betrag_usd,
-            "betrag_display_de": _format_usd(entry.betrag_usd),
-            "datum": entry.datum,
-            "quelle": entry.quelle,
-        }
-        for entry in result.entries
-    ]
-    if not result.available:
-        status = config.AI_DEBT_UNAVAILABLE_DE
-    elif not entries:
-        status = "leer"
-    else:
-        status = "verfügbar"
-
-    by_issuer_totals: dict[str, int | float] = {}
-    for entry in result.entries:
-        by_issuer_totals[entry.emittent] = (
-            by_issuer_totals.get(entry.emittent, 0) + entry.betrag_usd
-        )
-    issuer_max = max(by_issuer_totals.values()) if by_issuer_totals else 0
-    by_issuer = [
-        {
-            "emittent": emittent,
-            "total_usd": total,
-            "total_display_de": _format_usd(total),
-            "count": sum(1 for entry in result.entries if entry.emittent == emittent),
-            "bar_width_percent": round(float(total) / float(issuer_max) * 100.0, 1)
-            if issuer_max
-            else 0.0,
-        }
-        for emittent, total in sorted(
-            by_issuer_totals.items(), key=lambda item: (-float(item[1]), item[0])
-        )
-    ]
-
-    ordered_entries = sorted(result.entries, key=lambda entry: (entry.datum, entry.emittent))
-    cumulative = 0.0
-    timeline_raw: list[dict[str, Any]] = []
-    for entry in ordered_entries:
-        cumulative += float(entry.betrag_usd)
-        timeline_raw.append(
-            {
-                "datum": entry.datum,
-                "emittent": entry.emittent,
-                "betrag_usd": entry.betrag_usd,
-                "betrag_display_de": _format_usd(entry.betrag_usd),
-                "cumulative_usd": _normalise(cumulative),
-                "cumulative_display_de": _format_usd(cumulative),
-            }
-        )
-    timeline_max = max((row["cumulative_usd"] for row in timeline_raw), default=0.0)
-    timeline = [
-        {
-            **row,
-            "bar_width_percent": round(
-                float(row["cumulative_usd"]) / float(timeline_max) * 100.0, 1
-            )
-            if timeline_max
-            else 0.0,
-        }
-        for row in timeline_raw
-    ]
-
-    total_usd = sum(float(entry.betrag_usd) for entry in result.entries)
-    if not result.available:
-        total_display_de = config.AI_DEBT_UNAVAILABLE_DE
-    elif not entries:
-        total_display_de = _format_usd(0)
-    else:
-        total_display_de = _format_usd(total_usd)
-    return {
-        "title_de": config.AI_DEBT_DEALS_TITLE_DE,
-        "label_de": config.AI_DEBT_CURATED_LABEL_DE,
-        "source_de": config.AI_DEBT_DEALS_SOURCE_DE,
-        "incomplete_note_de": config.AI_DEBT_DEALS_INCOMPLETE_NOTE_DE,
-        "total_title_de": config.AI_DEBT_DEALS_TOTAL_TITLE_DE,
-        "timeline_title_de": config.AI_DEBT_DEALS_TIMELINE_TITLE_DE,
-        "available": result.available,
-        "status_de": status,
-        "entries": entries,
-        "total_usd": _normalise(total_usd),
-        "total_display_de": total_display_de,
-        "by_issuer": by_issuer,
-        "timeline": timeline,
-        "messages": list(result.messages),
-    }
-
-
 def build_ki_schulden(
     cache_dir: Path,
     as_of: date,
-    *,
-    deals_path: Path | None = None,
 ) -> dict[str, Any]:
-    """Den deterministischen ``ki_schulden``-Dokumentteil aus Cache + Dealliste bilden."""
+    """Den deterministischen ``ki_schulden``-Dokumentteil aus dem Cache bilden."""
 
     firms = config.AI_BASKET
     size_specs = (
@@ -587,25 +374,19 @@ def build_ki_schulden(
         config.AI_DEBT_HISTORY_NOTE_DE,
     ]
     weight = 0.0
-    resolved_deals_path = config.CURATED_DEALS_PATH if deals_path is None else deals_path
     return {
         "title_de": config.AI_DEBT_SECTION_TITLE_DE,
         "unavailable_de": config.AI_DEBT_UNAVAILABLE_DE,
         "weight": weight,
         "weight_display_de": f"{weight:.2f}".replace(".", ","),
         "demarcation_note_de": config.AI_DEBT_DEMARCATION_NOTE_DE,
-        "curated_label_de": config.AI_DEBT_CURATED_LABEL_DE,
         "notes": notes,
         "sizes": sizes,
         "spreads": _spreads_section(cache_dir, as_of),
-        "deals": _deals_section(resolved_deals_path),
         "gap_bridge_title_de": config.AI_DEBT_GAP_BRIDGE_TITLE_DE,
     }
 
 
 __all__ = [
-    "DealEntry",
-    "DealsResult",
     "build_ki_schulden",
-    "load_deals",
 ]

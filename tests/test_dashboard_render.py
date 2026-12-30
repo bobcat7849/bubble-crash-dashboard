@@ -474,7 +474,6 @@ def test_tc_3_10_top_level_sections_are_details_with_open_flags_and_summaries(
     assert "Methodik" not in html
     assert "Gewichte und Signal-Schwellen" not in html
     for header in (
-        "Emittent",
         "Finanzierungslücke",
         "Nettoverschuldung",
         "Anleiheemissionen",

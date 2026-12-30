@@ -1,13 +1,11 @@
-"""Acceptance-Tests für Ticket [#8.3] nach QA-Testdesign TC-11.1–TC-11.10.
+"""Acceptance-Tests für Ticket [#8.3] nach QA-Testdesign TC-11.1–TC-11.9.
 
-Alles läuft über die Cache-Seam mit synthetischen CSV-Fixtures unter ``tmp_path``;
-Deallisten-Views nutzen Fixture-Dateien, nie den committeten Inhalt (DoR).
+Alles läuft über die Cache-Seam mit synthetischen CSV-Fixtures unter ``tmp_path``.
 """
 
 from __future__ import annotations
 
 import json
-import re
 import shutil
 from datetime import date
 from pathlib import Path
@@ -167,35 +165,11 @@ def _seed_two_firms(
     _write_meta(cache_dir)
 
 
-def _write_deals_fixture(tmp_path: Path, content: object, name: str = "deals.json") -> Path:
-    path = tmp_path / name
-    path.write_text(json.dumps(content), encoding="utf-8")
-    return path
-
-
-VALID_DEALS = [
-    {
-        "emittent": "Beispiel AG",
-        "betrag_usd": 30000000000,
-        "datum": "2025-11-03",
-        "quelle": "https://example.invalid/q1",
-    },
-    {
-        "emittent": "Test Corp",
-        "betrag_usd": 15000000000,
-        "datum": "2026-11-05",
-        "quelle": "https://example.invalid/q2",
-    },
-]
-
-
-def _two_firm_setup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]:
+def _two_firm_setup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(config, "AI_BASKET", (FIRMA_A, FIRMA_B))
-    deals_path = _write_deals_fixture(tmp_path, VALID_DEALS)
-    monkeypatch.setattr(config, "CURATED_DEALS_PATH", deals_path)
     cache_dir = _seed_base_cache(tmp_path)
     _seed_two_firms(cache_dir)
-    return cache_dir, deals_path
+    return cache_dir
 
 
 def _quarter_values(section: dict[str, Any], firm_name: str) -> list[Any]:
@@ -224,7 +198,7 @@ def _assert_no_none(value: Any) -> None:
 def test_tc_11_1_offline_run_renders_ai_debt_section_complete(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    cache_dir, _deals = _two_firm_setup(tmp_path, monkeypatch)
+    cache_dir = _two_firm_setup(tmp_path, monkeypatch)
     out_dir = tmp_path / "site"
     monkeypatch.chdir(tmp_path)
     exit_code = update_dashboard.main(
@@ -244,8 +218,7 @@ def test_tc_11_1_offline_run_renders_ai_debt_section_complete(
     ):
         assert title in html
     assert config.AI_DEBT_SPREAD_NOTE_DE in html
-    for column in ("Emittent", "Betrag", "Datum", "Quelle"):
-        assert column in html
+    assert "Kuratierte KI-Dealliste" not in html
     assert "Datenstand" in html
     assert config.SOURCE_SEC in html
     assert "ki_schulden" in data
@@ -257,7 +230,7 @@ def test_tc_11_1_offline_run_renders_ai_debt_section_complete(
 def test_tc_11_2_hand_calculated_derivations_and_basket_sums(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    cache_dir, _deals = _two_firm_setup(tmp_path, monkeypatch)
+    cache_dir = _two_firm_setup(tmp_path, monkeypatch)
     ki = ai_debt.build_ki_schulden(cache_dir, AS_OF)
 
     gap = ki["sizes"][config.AI_DEBT_GAP_KEY]
@@ -288,9 +261,7 @@ def test_review_suggestion_emissions_only_adjacent_calendar_quarters_differenced
     a_dates = [date(2025, 9, 30), date(2025, 12, 31), date(2026, 3, 31), date(2026, 9, 30)]
     _write_metric(cache_dir, FIRMA_A, config.METRIC_DEBT, [80, 95, 90, 110], a_dates)
     _write_metric(cache_dir, FIRMA_B, config.METRIC_DEBT, [40, 40, 40, 55])
-    deals_path = _write_deals_fixture(tmp_path, [])
-
-    ki = ai_debt.build_ki_schulden(cache_dir, AS_OF, deals_path=deals_path)
+    ki = ai_debt.build_ki_schulden(cache_dir, AS_OF)
     emissions = ki["sizes"][config.AI_DEBT_EMISSIONS_KEY]
 
     assert _quarter_values(emissions, "Firma A") == ["—", 15.0, -5.0, "—"]
@@ -354,8 +325,7 @@ def test_tc_11_3_q4_from_fy_minus_nine_month_ytd_flows_into_derivation(
     )
     monkeypatch.setattr(config, "AI_BASKET", (firma_c,))
     _write_meta(cache_dir)
-    deals_path = _write_deals_fixture(tmp_path, [])
-    ki = ai_debt.build_ki_schulden(cache_dir, AS_OF, deals_path=deals_path)
+    ki = ai_debt.build_ki_schulden(cache_dir, AS_OF)
     gap = ki["sizes"][config.AI_DEBT_GAP_KEY]
     assert _quarter_values(gap, "Firma C") == [9.0, 15.0, 12.0, 12.0]
     assert [row["quarter"] for row in gap["aggregate"]] == QUARTER_LABELS
@@ -386,8 +356,7 @@ def test_tc_11_4_fiscal_quartals_map_to_calendar_by_end_date(
     )
     monkeypatch.setattr(config, "AI_BASKET", (FIRMA_B, oracle))
     _write_meta(cache_dir)
-    deals_path = _write_deals_fixture(tmp_path, [])
-    ki = ai_debt.build_ki_schulden(cache_dir, AS_OF, deals_path=deals_path)
+    ki = ai_debt.build_ki_schulden(cache_dir, AS_OF)
 
     net = ki["sizes"][config.AI_DEBT_NET_DEBT_KEY]
     assert [row["quarter"] for row in net["firms"]["Firma B"]["quarters"]] == QUARTER_LABELS
@@ -406,8 +375,7 @@ def test_tc_11_5_missing_cash_tag_is_unavailable_and_basket_names_firm(
     monkeypatch.setattr(config, "AI_BASKET", (FIRMA_A, FIRMA_B))
     cache_dir = _seed_base_cache(tmp_path)
     _seed_two_firms(cache_dir, include_firm_b_cash=False, include_oas=False)
-    deals_path = _write_deals_fixture(tmp_path, [])
-    ki = ai_debt.build_ki_schulden(cache_dir, AS_OF, deals_path=deals_path)
+    ki = ai_debt.build_ki_schulden(cache_dir, AS_OF)
 
     net = ki["sizes"][config.AI_DEBT_NET_DEBT_KEY]
     assert net["firms"]["Firma B"] == {
@@ -449,8 +417,7 @@ def test_tc_11_5_short_history_firm_is_named_missing_before_2025(
     )
     monkeypatch.setattr(config, "AI_BASKET", (FIRMA_A, short))
     _write_meta(cache_dir)
-    deals_path = _write_deals_fixture(tmp_path, [])
-    ki = ai_debt.build_ki_schulden(cache_dir, AS_OF, deals_path=deals_path)
+    ki = ai_debt.build_ki_schulden(cache_dir, AS_OF)
     gap = ki["sizes"][config.AI_DEBT_GAP_KEY]
     by_quarter = {row["quarter"]: row for row in gap["aggregate"]}
     assert by_quarter["2024-Q3"]["value"] == 5.0
@@ -467,8 +434,7 @@ def test_tc_11_5_size_missing_for_all_firms_is_unavailable_not_zero(
     for firm in (FIRMA_A, FIRMA_B):
         cache.series_path(cache_dir, config.ai_series_id(firm, config.METRIC_CASH)).unlink()
     _write_meta(cache_dir)
-    deals_path = _write_deals_fixture(tmp_path, [])
-    ki = ai_debt.build_ki_schulden(cache_dir, AS_OF, deals_path=deals_path)
+    ki = ai_debt.build_ki_schulden(cache_dir, AS_OF)
 
     net = ki["sizes"][config.AI_DEBT_NET_DEBT_KEY]
     assert net["available"] is False
@@ -484,7 +450,7 @@ def test_tc_11_5_size_missing_for_all_firms_is_unavailable_not_zero(
 def test_tc_11_6_spreads_have_value_history_stand_note_no_signal(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    cache_dir, _deals = _two_firm_setup(tmp_path, monkeypatch)
+    cache_dir = _two_firm_setup(tmp_path, monkeypatch)
     result = render.render_dashboard(cache_dir, AS_OF, tmp_path / "site", mode="offline")
     ki = result.document["ki_schulden"]
     html = result.html_path.read_text(encoding="utf-8")
@@ -528,10 +494,7 @@ def test_tc_11_7_sdi_and_backtest_unchanged_with_and_without_ai_debt_data(
     _seed_two_firms(with_dir, include_oas=True)
     without_dir = _seed_base_cache(tmp_path / "without")
     _write_meta(without_dir)
-    valid_deals = _write_deals_fixture(tmp_path, VALID_DEALS)
-    monkeypatch.setattr(config, "CURATED_DEALS_PATH", valid_deals)
     with_doc = render.build_document(with_dir, AS_OF)
-    monkeypatch.setattr(config, "CURATED_DEALS_PATH", tmp_path / "missing-deals.json")
     without_doc = render.build_document(without_dir, AS_OF)
 
     assert json.dumps(with_doc["countries"], sort_keys=True) == json.dumps(
@@ -559,7 +522,7 @@ def test_tc_11_7_sdi_and_backtest_unchanged_with_and_without_ai_debt_data(
 def test_tc_11_8_ki_schulden_json_deterministic_pinned_and_page_light(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    cache_dir, _deals = _two_firm_setup(tmp_path, monkeypatch)
+    cache_dir = _two_firm_setup(tmp_path, monkeypatch)
     first_dir = tmp_path / "site_first"
     second_dir = tmp_path / "site_second"
     render.render_dashboard(cache_dir, AS_OF, first_dir, mode="keyless")
@@ -601,22 +564,7 @@ def test_tc_11_8_ki_schulden_json_deterministic_pinned_and_page_light(
         "note_de",
         "series",
     }
-    assert set(ki["deals"]) == {
-        "title_de",
-        "label_de",
-        "source_de",
-        "incomplete_note_de",
-        "total_title_de",
-        "timeline_title_de",
-        "available",
-        "status_de",
-        "entries",
-        "total_usd",
-        "total_display_de",
-        "by_issuer",
-        "timeline",
-        "messages",
-    }
+    assert "deals" not in ki
     assert isinstance(ki["notes"], list) and ki["notes"]
     _assert_no_none(ki)
     assert (first_dir / "dashboard.html").stat().st_size <= 500 * 1024
@@ -628,7 +576,7 @@ def test_tc_11_8_ki_schulden_json_deterministic_pinned_and_page_light(
 def test_tc_11_9_methodik_strings_follow_patched_config(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    cache_dir, _deals = _two_firm_setup(tmp_path, monkeypatch)
+    cache_dir = _two_firm_setup(tmp_path, monkeypatch)
     monkeypatch.setattr(config, "AI_DEBT_GAP_DEFINITION_DE", "GEPATCHTE-DEFINITION-XYZ")
     monkeypatch.setattr(config, "AI_DEBT_SPREADS_SOURCE_DE", "GEPATCHTE-HERKUNFT-XYZ")
 
@@ -641,57 +589,3 @@ def test_tc_11_9_methodik_strings_follow_patched_config(
         result.document["ki_schulden"]["sizes"][config.AI_DEBT_GAP_KEY]["definition_de"]
         == "GEPATCHTE-DEFINITION-XYZ"
     )
-
-
-# --- TC-11.10 ----------------------------------------------------------------
-
-
-def test_tc_11_10_deals_render_valid_invalid_and_missing_with_curated_label(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    cache_dir, deals_path = _two_firm_setup(tmp_path, monkeypatch)
-
-    valid_result = render.render_dashboard(
-        cache_dir, AS_OF, tmp_path / "valid_site", mode="offline"
-    )
-    valid_html = valid_result.html_path.read_text(encoding="utf-8")
-    assert "Beispiel AG" in valid_html
-    assert "30,0 Mrd. USD" in valid_html
-    assert "2025-11-03" in valid_html
-    assert "https://example.invalid/q1" in valid_html
-    assert config.AI_DEBT_CURATED_LABEL_DE in valid_html
-    deals_card = re.compile(
-        rf'<div class="card">\s*<h4>{re.escape(config.AI_DEBT_DEALS_TITLE_DE)}</h4>'
-    )
-    assert deals_card.search(valid_html)
-
-    mixed = [
-        VALID_DEALS[0],
-        {"emittent": "Ohne Quelle", "betrag_usd": 10, "datum": "2025-01-01"},
-    ]
-    mixed_path = _write_deals_fixture(tmp_path, mixed, "mixed.json")
-    monkeypatch.setattr(config, "CURATED_DEALS_PATH", mixed_path)
-    mixed_result = render.render_dashboard(
-        cache_dir, AS_OF, tmp_path / "mixed_site", mode="offline"
-    )
-    mixed_html = mixed_result.html_path.read_text(encoding="utf-8")
-    assert "Beispiel AG" in mixed_html
-    assert "Ohne Quelle" not in mixed_html
-    assert "Eintrag 2" in mixed_html
-    assert "übersprungen" in mixed_html
-    assert mixed_result.document["ki_schulden"]["deals"]["messages"]
-    assert config.AI_DEBT_CURATED_LABEL_DE in mixed_html
-
-    monkeypatch.setattr(config, "CURATED_DEALS_PATH", tmp_path / "fehlt.json")
-    missing_result = render.render_dashboard(
-        cache_dir, AS_OF, tmp_path / "missing_site", mode="offline"
-    )
-    missing_html = missing_result.html_path.read_text(encoding="utf-8")
-    deals = missing_result.document["ki_schulden"]["deals"]
-    assert deals["available"] is False
-    assert deals["status_de"] == "nicht verfügbar"
-    assert "nicht verfügbar" in missing_html
-    assert config.AI_DEBT_CURATED_LABEL_DE in missing_html
-    assert deals_card.search(missing_html)
-    assert deals["messages"]
-    assert deals_path.is_file()

@@ -21,7 +21,7 @@ import re
 import shutil
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -1275,22 +1275,6 @@ def _ki_context_row(
                         if signal
                         else f"noch {_de_number(remaining_growth, 1)} pp bis Schwelle"
                     )
-    elif group_key == "deals":
-        deals = ki.get("deals", {})
-        available = bool(deals.get("available"))
-        if available:
-            value = str(deals.get("total_display_de"))
-            if as_of is not None:
-                cutoff = as_of - timedelta(days=365)
-                for entry in deals.get("entries") or []:
-                    try:
-                        entry_date = date.fromisoformat(str(entry.get("datum")))
-                    except ValueError:
-                        continue
-                    if cutoff <= entry_date <= as_of:
-                        signal = True
-                        break
-            distance = "über Schwelle (Signal)" if signal else f"unter Schwelle ({threshold})"
     elif group_key == "oas_spreads":
         series = ki.get("spreads", {}).get("series", {})
         available = bool(series) and all(bool(entry.get("available")) for entry in series.values())
@@ -1447,11 +1431,7 @@ def build_document(
         for country in config.COUNTRIES
     }
     backtest_document = _backtest_document(cache_dir, as_of, histories)
-    ki_schulden = ai_debt.build_ki_schulden(
-        cache_dir,
-        as_of,
-        deals_path=config.CURATED_DEALS_PATH,
-    )
+    ki_schulden = ai_debt.build_ki_schulden(cache_dir, as_of)
     ki_schulden["notes"] = [
         note for note in ki_schulden["notes"] if note != config.AI_DEBT_SPREAD_NOTE_DE
     ]
@@ -1549,12 +1529,9 @@ def _ki_gap_view(
         reason_text = "SEC EDGAR derzeit nicht verfügbar"
 
     spreads = ki.get("spreads", {}).get("series", {})
-    deals = ki.get("deals", {})
     available_parts: list[str] = []
     if spreads and all(series["available"] for series in spreads.values()):
         available_parts.append("Kreditspreads")
-    if deals.get("available") and deals.get("entries"):
-        available_parts.append("kuratierte Dealliste")
     if len(available_parts) == 1:
         available_text = f"Verfügbar bleibt: {available_parts[0]}."
     elif available_parts:
@@ -1602,14 +1579,6 @@ def _render_html(document: Mapping[str, Any]) -> str:
             aggregate = size.get("aggregate") or []
             if isinstance(aggregate, list) and aggregate:
                 indicator_stands[group_key] = aggregate[-1].get("data_stand")
-        deals = ki.get("deals") or {}
-        if deals.get("available"):
-            deal_dates = [
-                entry["datum"]
-                for entry in deals.get("entries") or []
-                if isinstance(entry.get("datum"), str)
-            ]
-            indicator_stands["deals"] = max(deal_dates) if deal_dates else None
         spread_series = (ki.get("spreads") or {}).get("series") or {}
         spread_stands = [
             str(entry["data_stand"])

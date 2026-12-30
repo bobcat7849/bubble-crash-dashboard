@@ -663,7 +663,7 @@ TREASURY_EXCLUDED_INTEREST_TYPES = ("Total",)
 MODE_KEYED = "keyed"
 MODE_KEYLESS = "keyless"
 
-# --- KI-Schulden: fester Korb, Tag-Kandidaten, Dealliste (D-16, FR-028/FR-029) -----
+# --- KI-Schulden: fester Korb, Tag-Kandidaten (D-16, FR-028) ------------------
 
 METRIC_CAPEX = "capex"
 METRIC_OCF = "ocf"
@@ -814,8 +814,6 @@ def ai_series_id(firm: BasketFirm, metric: str) -> str:
     return f"{firm.ticker}_{metric}"
 
 
-CURATED_DEALS_PATH = Path(__file__).resolve().parents[1] / "curated" / "ki_deals.json"
-
 # --- KI-Schulden: deutsche Titel, Definitionen, Notes (D-14, D-16, FR-028/FR-029) ---
 # Die Dashboard-Sektion rendert alle Methodik-/Notiz-Strings aus diesen Konstanten;
 # ein config-Patch ändert die angezeigte Sektion (Methodik folgt dem Code).
@@ -900,14 +898,6 @@ AI_DEBT_LIMITATION_NOTE_DE = (
     "(schmale, dokumentierte Definition der Nettoverschuldung)."
 )
 
-AI_DEBT_DEALS_TITLE_DE = "Kuratierte KI-Dealliste"
-AI_DEBT_CURATED_LABEL_DE = "manuell kuratiert"
-AI_DEBT_DEALS_SOURCE_DE = "curated/ki_deals.json — manuell kuratiert (Operator-gepflegt)"
-AI_DEBT_DEALS_INCOMPLETE_NOTE_DE = (
-    "Kuratierte Auswahl — nicht vollständig; Vollständigkeit und Aktualität sind Operator-Pflege."
-)
-AI_DEBT_DEALS_TOTAL_TITLE_DE = "Summe nach Emittent"
-AI_DEBT_DEALS_TIMELINE_TITLE_DE = "Zeitachse der angekündigten Emissionen (kumuliert)"
 AI_DEBT_GAP_BRIDGE_TITLE_DE = "Brücke Capex − operativer Cashflow (letztes Quartal)"
 
 # --- Kreditblasen-Board und These-Prüfung (design.md D-18, FR-025) ----------
@@ -1062,7 +1052,6 @@ THESIS_GROUP_THRESHOLD_DE: dict[str, str] = {
     AI_DEBT_GAP_KEY: "> 0 Mrd. USD",
     AI_DEBT_NET_DEBT_KEY: "Anstieg > 10 % gegenüber Vorjahresquartal",
     AI_DEBT_EMISSIONS_KEY: "> 0 Mrd. USD",
-    "deals": "mindestens eine gelistete Emission in den letzten 12 Monaten",
     "oas_spreads": "gesamt > 1,5 pp, BBB > 2,0 pp oder High Yield > 5,0 pp",
 }
 
@@ -1233,10 +1222,6 @@ BACKTEST_CONTEXT_SENTENCES_DE: dict[str, dict[str, str]] = {
             "KI-Firmen; sie sind Urteilsbasis für diese These, aber nicht backtestbar "
             "(Historie zu kurz)."
         ),
-        "deals": (
-            "Die Kuratierte KI-Dealliste sammelt große KI-Schuldenemissionen mit Betrag, "
-            "Datum und Quelle; sie ist in dieser These Kontext zu den KI-Schulden."
-        ),
         "oas_spreads": (
             "Die Kreditspreads (ICE BofA OAS) messen den Zinsabstand dreier OAS-Serien "
             "(gesamt, BBB, High Yield) für US-Unternehmensanleihen; in dieser These stehen "
@@ -1327,10 +1312,6 @@ BACKTEST_CONTEXT_SENTENCES_DE: dict[str, dict[str, str]] = {
             "Die Anleiheemissionen messen den Quartalsanstieg der Langfristschulden der "
             "KI-Firmen; in dieser These stehen sie nur der Vollständigkeit halber."
         ),
-        "deals": (
-            "Die Kuratierte KI-Dealliste sammelt große KI-Schuldenemissionen mit Betrag, "
-            "Datum und Quelle; in dieser These steht sie nur der Vollständigkeit halber."
-        ),
         "oas_spreads": (
             "Die Kreditspreads (ICE BofA OAS) messen den Zinsabstand dreier OAS-Serien "
             "(gesamt, BBB, High Yield) für US-Unternehmensanleihen; sie sind in dieser These "
@@ -1410,10 +1391,6 @@ BACKTEST_CONTEXT_SENTENCES_DE: dict[str, dict[str, str]] = {
         AI_DEBT_EMISSIONS_KEY: (
             "Die Anleiheemissionen messen den Quartalsanstieg der Langfristschulden der "
             "KI-Firmen; in dieser These stehen sie nur der Vollständigkeit halber."
-        ),
-        "deals": (
-            "Die Kuratierte KI-Dealliste sammelt große KI-Schuldenemissionen mit Betrag, "
-            "Datum und Quelle; in dieser These steht sie nur der Vollständigkeit halber."
         ),
         "oas_spreads": (
             "Die Kreditspreads (ICE BofA OAS) messen den Zinsabstand dreier OAS-Serien "

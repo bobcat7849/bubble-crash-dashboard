@@ -544,7 +544,7 @@ Dashboard-Sektion umgesetzt (Body-Dateien zur Issue-Anlage; [#8.3] blockiert von
 | FR-025 Kapitelstruktur | D-18, D-20 (ersetzt durch D-27), D-21, D-23, D-27, D-28, D-29, D-30, D-33, D-34, D-35, D-37, D-38, D-50 |
 | FR-026 Thesen | D-21, D-27, D-33, D-37, D-50 |
 | FR-027 Thesen-Bewertung | D-22, D-25, D-31, D-35, D-36, D-37, D-50 |
-| FR-028 Indikatoren These 1 | D-07, D-16 (KI-Cashflow-Größen), D-18 (Staatszinslast), D-21, D-51, D-52, § 3, § 5 |
+| FR-028 Indikatoren These 1 | D-07, D-16 (KI-Cashflow-Größen), D-18 (Staatszinslast), D-21, D-51, D-52, D-53, § 3, § 5 |
 | FR-029 Indikatoren These 2 | D-10, D-16 (Kreditspreads), D-17, D-18, D-21, D-51, § 3, § 5, § 7a |
 | FR-030 Indikatoren These 3 | D-08, D-18 (Staatszinslast), D-21, D-51, § 3, § 5 |
 | NFR-001–NFR-006 | D-15; § 2 Budget; § 9 Canary; § 7; D-12/D-03 |
@@ -1514,3 +1514,11 @@ unverändert. 5. Tests nach D-32/D-35/D-36/D-37. Unberührt:
   (`BACKTEST_NOT_BACKTESTABLE_DE`) — ohne Auslassung, ohne Fehlalarm, ohne Rating-Zeile;
   `BACKTEST_KI_REFERENCE_DE` und `BACKTEST_CONTEXT_SENTENCES_DE["these_1"]` sind entsprechend
   angepasst.
+
+- **D-53 Kuratierte KI-Dealliste entfernt (Nutzerentscheidung 2026-12-30; FR-025, FR-028;
+  ändert D-16/D-45):** Die Dealliste hatte seit der FR-028-Bereinigung vom 2026-12-29 keine
+  Anforderung mehr und wird ersatzlos gestrichen: `curated/ki_deals.json`,
+  `CURATED_DEALS_PATH`, die `AI_DEBT_DEALS_*`/`AI_DEBT_CURATED_LABEL_DE`-Konstanten,
+  `load_deals`/`DealsResult`/`DealEntry`, die `ki_schulden.deals`-Sektion samt Karte in
+  Kapitel 1, die Deallisten-Erklärsätze und die zugehörigen Tests entfallen;
+  `ki_schulden` enthält nur noch `sizes` und `spreads`.

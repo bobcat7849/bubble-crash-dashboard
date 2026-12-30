@@ -640,7 +640,6 @@ def test_tc_13_7_indicator_ratings_rows_order_and_observations(tmp_path: Path) -
         "financing_gap",
         "net_debt",
         "emissions",
-        "deals",
         "oas_spreads",
         "BAMLC0A0CM",
         "BAMLC0A4CBBB",
@@ -677,11 +676,6 @@ def test_tc_13_17_group_thresholds_and_sdi_signal() -> None:
                 ],
             },
         },
-        "deals": {
-            "available": True,
-            "total_display_de": "10,0 Mrd. USD",
-            "entries": [{"datum": "2026-11-05"}],
-        },
         "spreads": {
             "series": {
                 config.AI_DEBT_SPREADS_IDS[0]: {"available": True, "value": 1.0},
@@ -694,18 +688,8 @@ def test_tc_13_17_group_thresholds_and_sdi_signal() -> None:
     assert gap["signal"] is True and gap["signal_de"] == "Signal"
     debt = render._ki_context_row(config.AI_DEBT_NET_DEBT_KEY, "Nettoverschuldung", ki, as_of)
     assert debt["signal"] is True and debt["signal_de"] == "Signal"
-    deals = render._ki_context_row("deals", "Kuratierte KI-Dealliste", ki, as_of)
-    assert deals["signal"] is True
     oas = render._ki_context_row("oas_spreads", "Kreditspreads (ICE BofA OAS)", ki, as_of)
     assert oas["signal"] is True
-    old_deals = {
-        **ki,
-        "deals": {**ki["deals"], "entries": [{"datum": "2020-01-01"}]},
-    }
-    assert (
-        render._ki_context_row("deals", "Kuratierte KI-Dealliste", old_deals, as_of)["signal"]
-        is False
-    )
     assert render._sdi_context_row({"score": 50.0, "stage": "orange"})["signal"] is True
     assert render._sdi_context_row({"score": 49.9, "stage": "gelb"})["signal"] is False
     assert render._sdi_context_row({"score": None, "stage": "nicht verfügbar"})["signal"] is False
@@ -721,7 +705,6 @@ def test_tc_13_7_ki_context_row_never_appends_unit_to_unavailable_value() -> Non
             }
         },
         "spreads": {"series": {}},
-        "deals": {},
     }
     row = render._ki_context_row(
         config.AI_DEBT_GAP_KEY,
@@ -740,7 +723,6 @@ def test_tc_13_7_ki_context_row_never_appends_unit_to_unavailable_value() -> Non
             }
         },
         "spreads": {"series": {}},
-        "deals": {},
     }
     numeric_row = render._ki_context_row(
         config.AI_DEBT_GAP_KEY,

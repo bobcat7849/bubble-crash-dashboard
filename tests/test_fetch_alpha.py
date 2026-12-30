@@ -326,9 +326,7 @@ def test_refresh_falls_back_to_alpha_and_meta_names_source_without_key(
         cache.series_path(cache_dir, config.ai_series_id(FIRM, config.METRIC_DEBT))
     )[-1].value == pytest.approx(162.7)
 
-    deals_path = tmp_path / "deals.json"
-    deals_path.write_text("[]", encoding="utf-8")
-    ki = ai_debt.build_ki_schulden(cache_dir, AS_OF, deals_path=deals_path)
+    ki = ai_debt.build_ki_schulden(cache_dir, AS_OF)
     gap = ki["sizes"][config.AI_DEBT_GAP_KEY]
     assert gap["firms"]["Firma A"]["source"] == config.SOURCE_ALPHA_VANTAGE
     assert gap["aggregate"][0]["source"] == config.SOURCE_ALPHA_VANTAGE
@@ -470,9 +468,7 @@ def test_ki_size_history_window_is_capped_and_emissions_keep_first_change(
             [cache.Observation(day, value) for day, value in zip(days, metric_values, strict=True)],
         )
     cache.write_meta(cache_dir, {}, mode="keyed", as_of=AS_OF, fetched_at=FETCH_AT)
-    deals_path = tmp_path / "deals.json"
-    deals_path.write_text("[]", encoding="utf-8")
-    ki = ai_debt.build_ki_schulden(cache_dir, AS_OF, deals_path=deals_path)
+    ki = ai_debt.build_ki_schulden(cache_dir, AS_OF)
 
     gap = ki["sizes"][config.AI_DEBT_GAP_KEY]
     assert [row["quarter"] for row in gap["aggregate"]] == [
