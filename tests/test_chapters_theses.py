@@ -211,7 +211,7 @@ def test_tc_13_3_theses_contract_in_html_and_json(tmp_path: Path) -> None:
     html = result.html_path.read_text(encoding="utf-8")
     data = json.loads(result.json_path.read_text(encoding="utf-8"))
 
-    assert data["schema"] == 5
+    assert data["schema"] == 6
 
     common_fields = {
         "key",
@@ -226,6 +226,7 @@ def test_tc_13_3_theses_contract_in_html_and_json(tmp_path: Path) -> None:
         "danger_drivers_de",
         "danger_limited_data",
         "danger_last_change_de",
+        "danger_history",
     }
     removed_fields = {
         "summary_de",
@@ -758,7 +759,7 @@ def test_tc_13_9_json_contract_sorted_keys_and_byte_identical_runs(tmp_path: Pat
     data = json.loads(raw_json)
     expected = json.dumps(data, sort_keys=True, ensure_ascii=False, separators=(",", ":")) + "\n"
     assert raw_json == expected
-    assert data["schema"] == 5
+    assert data["schema"] == 6
     assert [key for key in data["theses"] if key.startswith("these_")] == list(config.THESIS_KEYS)
     assigned_specs = [
         spec.key
@@ -1049,7 +1050,7 @@ def test_tc_13_14_json_contract_dedupes_and_keeps_canonical_fields(tmp_path: Pat
     document = result.document
     backtest = document["backtest"]
 
-    assert document["schema"] == 5
+    assert document["schema"] == 6
     assert "limitations" not in backtest
     assert "falsification" not in backtest
     assert backtest["crises"]
@@ -1271,3 +1272,93 @@ def test_tc_13_16_no_gefahrenstatus_block_and_thesis3_context_mini_table(
     assert config.INDICATOR_BY_KEY[config.KEY_GOV_INTEREST].title_de not in rating_part
     assert rating_part.count("<table") == 1
     assert rating_part.count("<tr") == 2
+
+
+# --- TC-18.1–TC-18.3: Gefahrenstatus monatlich, 12-Monats-Verlauf (FR-017, D-57) ---
+
+
+def test_tc_18_1_danger_history_contract_and_twelve_month_window(tmp_path: Path) -> None:
+    result = _render(tmp_path)
+    document = result.document
+    generated_month = document["generated_at"][:7]
+
+    assert config.DANGER_HISTORY_MONTHS == 12
+    for thesis_key in config.THESIS_KEYS:
+        entry = document["theses"][thesis_key]
+        history = entry["danger_history"]
+        assert len(history) == 12
+        months = [point["month"] for point in history]
+        assert months == sorted(set(months))
+        assert months[-1] == generated_month
+        assert months == [f"{AS_OF.year}-{month:02d}" for month in range(1, 13)]
+        assert history[-1]["stage_de"] == entry["danger_stage_de"]
+        assert history[-1]["badge_class"] == entry["danger_badge_class"]
+        for point in history:
+            assert set(point) == {"month", "stage_de", "badge_class"}
+            assert point["stage_de"] is None or point["stage_de"] in config.STAGE_ORDER
+            assert point["badge_class"] == config.STAGE_BADGE_CLASSES.get(
+                point["stage_de"] or "", "unknown"
+            )
+
+
+def test_tc_18_2_danger_history_is_rendered_per_chapter(tmp_path: Path) -> None:
+    result = _render(tmp_path)
+    html = result.html_path.read_text(encoding="utf-8")
+
+    for chapter_key, thesis_key in zip(config.CHAPTER_KEYS, config.THESIS_KEYS, strict=True):
+        chapter = _section_html(html, chapter_key)
+        entry = result.document["theses"][thesis_key]
+        assert f"<h4>{config.THESIS_DANGER_HISTORY_TITLE_DE}</h4>" in chapter
+        assert chapter.count('class="danger-history"') == 1
+        block = re.search(r'<ol class="danger-history">(.*?)</ol>', chapter, re.DOTALL)
+        assert block is not None
+        rows = re.findall(
+            r'<li><span class="danger-month muted">([^<]+)</span>'
+            r'<span class="badge ([^"]+)">([^<]+)</span></li>',
+            block.group(1),
+        )
+        assert rows == [
+            (
+                point["month"],
+                point["badge_class"],
+                point["stage_de"] or config.NO_DATA_DE,
+            )
+            for point in entry["danger_history"]
+        ]
+
+
+def test_tc_18_2_danger_history_heading_comes_from_config(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(config, "THESIS_DANGER_HISTORY_TITLE_DE", "Gepatchter-Verlauf-Marker")
+    html = _render(tmp_path).html_path.read_text(encoding="utf-8")
+    assert html.count("Gepatchter-Verlauf-Marker") == len(config.THESIS_KEYS)
+
+
+def test_tc_18_3_monthly_danger_stage_follows_the_indicator_history_and_shows_the_trend(
+    tmp_path: Path,
+) -> None:
+    cache_dir = _seed_cache(tmp_path)
+    cache.write_series_csv(
+        cache.series_path(cache_dir, "T10Y3M"),
+        [
+            cache.Observation(date(2026, 4, 1), -0.5),
+            cache.Observation(date(2026, 10, 1), 1.0),
+        ],
+    )
+
+    result = render.render_dashboard(cache_dir, AS_OF, tmp_path / "site_trend", mode="offline")
+    thesis_3 = result.document["theses"]["these_3"]
+    history = thesis_3["danger_history"]
+
+    assert [point["month"] for point in history] == [f"2026-{month:02d}" for month in range(1, 13)]
+    assert [point["stage_de"] for point in history] == (
+        [None] * 3 + [config.STAGE_RED] * 6 + [config.STAGE_GREEN] * 3
+    )
+    assert thesis_3["danger_stage_de"] == config.STAGE_GREEN
+    assert history[-1]["stage_de"] == thesis_3["danger_stage_de"]
+    html = result.html_path.read_text(encoding="utf-8")
+    chapter3 = _section_html(html, "kapitel-3")
+    assert chapter3.count(f">{config.STAGE_RED}</span>") == 6
+    assert chapter3.count(f">{config.STAGE_GREEN}</span>") == 4
+    assert chapter3.count(f">{config.NO_DATA_DE}</span>") == 3

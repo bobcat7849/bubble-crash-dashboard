@@ -110,3 +110,14 @@ C-005: Der keylose Stooq-CSV-Download ist mindestens seit 2026-12 durch eine Ant
 **Resolved in:** `docs/requirements.md` (FR-028, FR-029, C-001).  
 
 FR-028 und FR-029 verlangen einen eigenen KI-Schulden-Indikator, aber FRED, Stooq und Yahoo führen keine KI-spezifische Schuldenreihe; Unternehmensanleihen und Private Credit sind nur aggregiert oder gar nicht verfügbar. Bis zur Klärung bleibt der Indikator „nicht verfügbar" (FR-004). Readings: (a) Aggregierte Reihen zu Unternehmensanleihen als Näherung — billig, aber der KI-Anteil ist nicht isolierbar. (b) Kuratierte, quellenbelegte Ereignisliste großer KI-Schuldenemissionen — manuell gepflegt, außerhalb der drei automatisierten Quellen. (c) Indikator zurückstellen, bis eine belastbare freie Reihe existiert.
+
+## OQ-011: Umfasst der 12-Monats-Verlauf nur das Thesen-Urteil oder auch den Gefahrenstatus je These?
+
+**Element:** FR-017  
+**Raised by:** /requirements, 2026-12-30  
+**Blocking:** No  
+**Status:** Resolved  
+**Antwort (Nutzer, 2026-12-30):** Gefahrenstatus und Gesamtbewertung sind das gleiche — der Verlauf zeigt den Gefahrenstatus je Monat.  
+**Resolved in:** `docs/requirements.md` (FR-017), `docs/architecture/design.md` (D-57).
+
+Die Bewertung soll monatlich stattfinden; „Bewertung" kann das Urteil (gestärkt, abgeschwächt, widerlegt, nicht beurteilbar) oder die ganze Bewertungssektion samt Gefahrenstatus meinen. Readings: (a) Nur das Thesen-Urteil je Monat — genau der Begriff Thesen-Bewertung, kleinster Verlauf (recommended). (b) Zusätzlich der Gefahrenstatus (grün, gelb, orange, rot) je Monat im selben Verlauf.

@@ -81,6 +81,9 @@
     .bar-fill { background: var(--orange); height: 9px; }
     .bar-fill.negative { background: var(--muted); }
     table.claims-table td:first-child { width: 240px; }
+    ol.danger-history { display: flex; flex-wrap: wrap; gap: 0.35rem; list-style: none; margin: 0.4rem 0; padding: 0; }
+    ol.danger-history li { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; border: 1px solid var(--line); border-radius: 6px; padding: 0.2rem 0.35rem; }
+    ol.danger-history .danger-month { font-size: 0.72rem; }
     ul { margin: 0.4rem 0 0.8rem; padding-left: 1.2rem; }
   </style>
 </head>
@@ -118,6 +121,14 @@
         {% if thesis.danger_last_change_de %}<p class="muted">Letzter Stufenwechsel: {{ thesis.danger_last_change_de }}</p>{% endif %}
         {% else %}
         <p class="muted">Gefahrenstatus: {{ board_text.NO_DATA_DE }}</p>
+        {% endif %}
+        {% if thesis.danger_history %}
+        <h4>{{ board_text.THESIS_DANGER_HISTORY_TITLE_DE }}</h4>
+        <ol class="danger-history">
+          {% for point in thesis.danger_history %}
+          <li><span class="danger-month muted">{{ point.month }}</span><span class="badge {{ point.badge_class }}">{{ point.stage_de or board_text.NO_DATA_DE }}</span></li>
+          {% endfor %}
+        </ol>
         {% endif %}
       </div>
       <h3>{{ board_text.THESIS_INDICATORS_HEADING_DE }}</h3>

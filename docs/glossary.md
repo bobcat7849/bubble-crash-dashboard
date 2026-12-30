@@ -8,6 +8,7 @@
 | Schuldenumverteilungs-These | „Jede Wirtschafts- und Börsenblase endet mit einer Umverteilung von Schulden. Schulden können nicht mehr beglichen werden und Banken gehen bankrott." — wörtlich vom Auftraggeber; das System prüft sie empirisch, seit 2026-12-27 gegliedert in drei Thesen (These, FR-026). | |
 | These | Prüfbare Aussage des Auftraggebers; die drei Thesen — „Die Kreditausweitung hat eine Kreditblase gebildet.", „Die Schuldenlast wird auf die Banken abgewälzt.", „Die Blase platzt früher oder später." — gliedern die Schuldenumverteilungs-These (FR-026, Nutzerentscheidung 2026-12-27). | Hypothese |
 | Thesen-Bewertung | Urteil über jede These aufgrund der Werte der Indikatoren — gestärkt, abgeschwächt, widerlegt oder „nicht beurteilbar" (FR-027); Datenlücken werden ausgewiesen, nichts wird geschätzt (FR-004). | |
+| Bewertungsverlauf | Der Gefahrenstatus je These und Monat für die letzten 12 Monate, chronologisch mit dem jüngsten Monat zuletzt im Dashboard angezeigt (FR-017). | |
 | Schuldenumverteilung | Verlagerung nicht mehr tragbarer Verluste und Ausfallrisiken zwischen Schuldnern, Gläubigern, Banken und Staat — durch Ausfall, Bailout oder Verstaatlichung; laut These das Ende jeder Blase. | Vermögensumverteilung |
 | Bailout | Rettung eines Schuldners oder einer Bank durch Dritte (meist Staat oder Zentralbank), die die Verluste ganz oder teilweise übernimmt. | Rettungsschirm |
 | Distress | Zustand, in dem der Schuldendienst nicht mehr sicher tragbar ist; Vorstufe von Ausfall oder Bailout. | |
@@ -38,7 +39,7 @@
 | Beobachtung | Angezeigte Größe ohne dokumentierte Schwelle; signalisiert nie und zählt in kein Urteil und keinen Gefahrenstatus (FR-015). | |
 | Composite-Score | Gewichtete Zusammenfassung der verfügbaren Indikatoren je Land (Gewichte: OQ-003); unvollständige Indikatorbasis wird gekennzeichnet, nie still grün bewertet — mindestens ein Schulden-/Kreditindikator erforderlich, sonst kein Wert. | Gefahrenscore |
 | Schuldendruck-Index (SDI) | Produktname des Composite-Score im System (OQ-003, design.md § 5): thesenfest gewichtete Schuldendruck-Messzahl je Land; mindestens ein Schulden-/Kreditindikator erforderlich, sonst „nicht verfügbar", die Yield Curve wirkt nie allein (FR-030). | |
-| Gefahrenstatus | Stufe je These aus grün, gelb, orange, rot, abgeleitet aus den Indikatoren der These und ihren dokumentierten Schwellen (FR-017). | Ampel |
+| Gefahrenstatus | Gesamtbewertung der These: Stufe je These aus grün, gelb, orange, rot, abgeleitet aus den Indikatoren der These und ihren dokumentierten Schwellen (FR-017). | Ampel |
 | Alarmlogik | Die Regeln, die aus Indikator-Schwellen den Gefahrenstatus je These ableiten. | |
 | Lead Time | Monate zwischen erstem Signal und Beginn des zugehörigen Crash-Window. | Vorlauf |
 | Fehlalarm | Signal, dem innerhalb der Frist (OQ-002) kein Crash-Window folgt. | False Positive |

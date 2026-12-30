@@ -2,7 +2,7 @@
 
 Stand: 2026-12-30. Grundlage: [requirements.md](../requirements.md) (FR/NFR/C),
 [glossary.md](../glossary.md), [open_questions.md](../open_questions.md).
-Entscheidungs-IDs (D-01…D-56) sind im Register (§ 10) nachgeschlagen.
+Entscheidungs-IDs (D-01…D-57) sind im Register (§ 10) nachgeschlagen.
 
 ## 1. Ziel und Scope
 
@@ -147,13 +147,18 @@ verfügbaren Indikator; nicht beurteilbar, wenn kein Indikator verfügbar ist (F
 „Verfügbar/signalisiert" je KI-Gruppe: `_ki_context_row` prüft die Aggregatswerte gegen die
 Gruppen-Schwellen; fehlt eine Zelle, gilt die Gruppe als nicht verfügbar (FR-004).
 
-**Gefahrenstatus je These** (FR-017, `theses.danger_stage`): dieselbe Urteilsbasis wie FR-027.
-Grün = 0 signalisieren; gelb = mindestens 1, aber weniger als die Hälfte; orange = mindestens
-die Hälfte, aber nicht alle; rot = alle. Sind weniger als die Hälfte der Basis-Indikatoren
-verfügbar, bleibt die Stufe gelb („eingeschränkte Datenbasis", nie still grün); ohne
-verfügbaren Indikator gibt es keine Stufe. Treiberliste = signalisierende Indikatoren;
-`last_stage_change` kommt aus der monatlichen Rückrechnung (`_thesis_stage_history`,
-KI-Gruppen mit ihrem Quartalsstand fortgeschrieben).
+**Gefahrenstatus je These** (FR-017, `theses.danger_stage`): dieselbe Urteilsbasis wie FR-027;
+er ist die Gesamtbewertung der These (D-57). Grün = 0 signalisieren; gelb = mindestens 1, aber
+weniger als die Hälfte; orange = mindestens die Hälfte, aber nicht alle; rot = alle. Sind weniger
+als die Hälfte der Basis-Indikatoren verfügbar, bleibt die Stufe gelb („eingeschränkte
+Datenbasis", nie still grün); ohne verfügbaren Indikator gibt es keine Stufe. Treiberliste =
+signalisierende Indikatoren; `last_stage_change` und der Bewertungsverlauf kommen aus derselben
+monatlichen Rückrechnung (`_thesis_stage_history`: monatliches Raster aus
+`country_history.monthly`, KI-Gruppen mit ihrem Quartalsstand fortgeschrieben). Das Dashboard
+zeigt je These die letzten 12 Monatsstände (`DANGER_HISTORY_MONTHS = 12`; `month` JJJJ-MM,
+`stage_de` — `null` ohne Stufe, `badge_class`) chronologisch als Bewertungsverlauf; der jüngste
+Stand entspricht dem aktuellen Gefahrenstatus. Kürzere Historien zeigen nur die vorhandenen
+Monatsstände; nichts wird geschätzt.
 
 **Indikator vs. Beobachtung vs. Robustheitscheck** (FR-015): Ein Indikator ist eine der These
 zugeordnete Größe mit dokumentierter Schwelle und zählt in Urteil und Gefahrenstatus; ein
@@ -214,18 +219,18 @@ für die monatliche Stufengeschichte.
 
 ### 5.5 Datenvertrag `dashboard_data.json`
 
-`render.SCHEMA_VERSION = 5`; deterministisch (sortierte Keys, feste Dezimalprägung, D-15).
+`render.SCHEMA_VERSION = 6`; deterministisch (sortierte Keys, feste Dezimalprägung, D-15).
 Top-Level-Schlüssel:
 
 | Schlüssel | Inhalt |
 |---|---|
-| `schema` | 5 |
+| `schema` | 6 |
 | `generated_at`, `mode`, `fetched_at` | Stichtag (ISO), Datenmodus (`keyed`/`keyless`), Abrufzeitpunkt |
 | `gaps` | Lücken je Serie: `series`, `period_start`, `period_end`, `reason`, `line` |
 | `countries[]` | `country`, `indicators[]` (Wert, Signal, Schwelle, Abstand, Perzentil, Verlauf, Datenstand, Quelle) |
 | `backtest` | `as_of`, `crises[]` (Qualifikation, Fenster, Anker, Abweichung), `countries[].overall_precision/recall`, `indicator_ratings[]` |
 | `ki_schulden` | `sizes` (je Größe: Aggregat, Firmen, Lücke, Quelle, Definition), `notes`, Hinweise |
-| `theses` | `country`, `these_1`…`these_3` (Statement, Urteil, Basis, Belegzeilen, Lücken, Regel, Hinweis, Gefahrenstatus) |
+| `theses` | `country`, `these_1`…`these_3` (Statement, Urteil, Basis, Belegzeilen, Lücken, Regel, Hinweis, Gefahrenstatus, Bewertungsverlauf) |
 
 `backtest.countries[].indicator_ratings` ist die kanonische Metrik-Menge (je Zeile `key`,
 `title_de`, `kind`, `theses`, Kennzahlen, `hits`/`false_alarms`/`omissions`/`checkable_crises`);
@@ -233,10 +238,12 @@ Duplikate wie `signals`, `composite`, `false_alarms`, `omissions`, `summary_de` 
 nicht (D-30). Jedes `theses`-Feld hat einen Verbraucher (D-36): je These `key`, `nr`,
 `statement_de`, `verdict_de`, `badge_class`, `basis_de`, `missing_note_de`, `evidence`
 (Belegzeilen der Urteilsbasis), `rule_de`, `note_de`, `danger_stage_de`, `danger_badge_class`,
-`danger_drivers_de`, `danger_limited_data`, `danger_last_change_de`; dazu `country`.
+`danger_drivers_de`, `danger_limited_data`, `danger_last_change_de`, `danger_history` (je Monat
+`month`, `stage_de` — `null` ohne Stufe, `badge_class`; chronologisch, höchstens 12 Monatsstände;
+D-57); dazu `country`.
 Mit Schema 5 entfallen `bubble_board` und `countries[].sdi`; `ki_schulden` führt nur noch
-`sizes` (D-54/D-55/D-56). Der Vertrag steht unter Regressionsschutz; Änderungen erhöhen
-`SCHEMA_VERSION`.
+`sizes` (D-54/D-55/D-56). Schema 6 ergänzt `danger_history`. Der Vertrag steht unter
+Regressionsschutz; Änderungen erhöhen `SCHEMA_VERSION`.
 
 ## 6. Dashboard (FR-018, FR-025)
 
@@ -249,7 +256,9 @@ Navigation mit den vollen Kapiteltiteln. Kein Methodik-Bereich, kein Footer, kei
 Je Kapitel: These wörtlich (FR-026); `h3 Backtest` (JS füllt `these-N-backtest`); `h3 Bewertung`
 (Jinja: Bewertungsland, Datenstand, Urteil-Badge, Basiszeile, Lücken-Note, Gefahrenstatus
 (Stufe, Treiber, letzter Stufenwechsel, ggf. „eingeschränkte Datenbasis"), Indikatorentabelle
-mit Indikator/Wert/Signal/Schwellenabstand und Datenstand). Danach:
+mit Indikator/Wert/Signal/Schwellenabstand und Datenstand; im Bewertungsblock der
+Bewertungsverlauf der letzten 12 Monate — je Monat Monat + Gefahrenstufen-Badge, chronologisch,
+`THESIS_DANGER_HISTORY_TITLE_DE`). Danach:
 
 - **Kapitel 1**: KI-Schulden-Blöcke — Lückenbox (`ki_gap`), je Größe eine Karte mit
   Definition, Herkunft, Korbquartal-Tabelle (Wert, Datenstand, Quelle, fehlende Firmen,
@@ -290,13 +299,15 @@ Fake-Transport (kein Netz in CI).
   HP-Canary, Hauspreis-Gap λ = 400 000, BIS-DSR-Mittel, Lookahead-Wächter.
 - **Thesen**: Urteilsregel aus handgebauten Readings (gestärkt/abgeschwächt/widerlegt/nicht
   beurteilbar), Gefahrenstufen-Grenzen je These (inkl. „nie still grün" und Stufenwechsel-Datum),
-  Zuordnungs-Invarianten, KI-Gruppenschwellen, Robustheitscheck nicht Urteilsbasis.
+  Monatsverlauf (12 Monatsstände des Gefahrenstatus chronologisch, letzter = aktueller
+  Gefahrenstatus, Stufenwechsel über die Monatshistorie), Zuordnungs-Invarianten,
+  KI-Gruppenschwellen, Robustheitscheck nicht Urteilsbasis.
 - **Backtest**: Crash-Fenster, Treffer/Lead-Time (3–24), Fehlalarm, Auslassung, nicht prüfbare
   und exogene Krisen, `include_2022`-Flag, Shift-Canary.
 - **KI-Korb**: synthetische companyfacts-Fixtures (YTD-only-Spans, 8-K/TTM-Müll, Duplikate),
   De-Kumulation, Q4 = FY − 9-Monats-YTD, Alpha-Grenzfälle, Aggregate über verfügbare Firmen.
 - **Ladder/Fetcher**: 200/403/Müll/Timeout, keyless-Retry → Lücke, `meta.json`-Form, Modus.
-- **Render/Vertrag**: deterministische JSON-Struktur und Feldmengen (Schema 5), deutsche
+- **Render/Vertrag**: deterministische JSON-Struktur und Feldmengen (Schema 6), deutsche
   Strings aus config (gepatchte Konstanten erscheinen), `<details>`-Struktur, Seitengewicht,
   Artifact nur `site/`, Snapshot-Commit in tmp-git, `--publish`-Meldung.
 - **Hygiene**: `test_hardening` prüft FR-Matrix gegen `docs/traceability.md` (jede FR hat
@@ -371,6 +382,7 @@ Fake-Transport (kein Netz in CI).
 | D-54 | FR-017 umgesetzt: Gefahrenstatus je These (Anteil signalisierender Basis-Indikatoren, Treiber, Stufendatum); SDI-Legacy entfernt, Schema 5 | gültig |
 | D-55 | OAS-Kreditspreads ohne Anforderung entfernt (Serien, Abschnitt, Anzeige, Tests) | gültig |
 | D-56 | `bubble_board` ohne Anzeige entfernt (Renderer, JSON-Feld, Konstanten, Tests) | gültig |
+| D-57 | FR-017 monatlich: Gefahrenstatus = Gesamtbewertung, Bewertungsverlauf der letzten 12 Monate im Dashboard; Schema 6 (`danger_history`) | gültig |
 
 Historische Fassungen und Begründungen stehen in der Git-Historie; dieses Register führt nur den
 aktuellen Charakter jeder Entscheidung.

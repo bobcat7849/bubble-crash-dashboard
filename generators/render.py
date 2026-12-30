@@ -31,7 +31,7 @@ from core import ai_debt, cache, config, indicators, source_ladder, theses
 from engines import backtest
 
 TEMPLATE_DIR = Path(__file__).resolve().parents[1] / "templates"
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 DASHBOARD_NAME = "dashboard.html"
 INDEX_NAME = "index.html"
 DATA_DIR_NAME = "data"
@@ -859,15 +859,15 @@ def _assessment_indicators(
     return tuple(outcomes)
 
 
-def _thesis_stage_history(
+def _thesis_monthly_outcomes(
     thesis_key: str,
     history: indicators.CountryHistory,
     group_states: Mapping[str, Sequence[tuple[date, bool, bool]]],
-) -> tuple[tuple[date, str | None], ...]:
-    """Monatliche Stufenfolge einer These (FR-017) für das Datum des letzten Wechsels."""
+) -> tuple[tuple[date, tuple[theses.ThesisIndicator, ...]], ...]:
+    """Indikator-Ausweise einer These je Monatspunkt (FR-017, FR-027)."""
 
     keys = config.thesis_indicator_keys(thesis_key)
-    points: list[tuple[date, str | None]] = []
+    points: list[tuple[date, tuple[theses.ThesisIndicator, ...]]] = []
     for point, readings in history.monthly:
         lookup = {reading.key: reading for reading in readings}
         outcomes: list[theses.ThesisIndicator] = []
@@ -900,9 +900,21 @@ def _thesis_stage_history(
                         key=key, title_de=title, available=chosen[0], signal=chosen[1]
                     )
                 )
-        stage, _drivers, _limited = theses.danger_stage(outcomes)
-        points.append((point, stage))
+        points.append((point, tuple(outcomes)))
     return tuple(points)
+
+
+def _thesis_stage_history(
+    thesis_key: str,
+    history: indicators.CountryHistory,
+    group_states: Mapping[str, Sequence[tuple[date, bool, bool]]],
+) -> tuple[tuple[date, str | None], ...]:
+    """Monatliche Stufenfolge einer These (FR-017) für Stufendatum und Bewertungsverlauf."""
+
+    return tuple(
+        (point, theses.danger_stage(outcomes)[0])
+        for point, outcomes in _thesis_monthly_outcomes(thesis_key, history, group_states)
+    )
 
 
 def _theses_document(
@@ -911,6 +923,7 @@ def _theses_document(
     country_view: Mapping[str, Any],
     ki: Mapping[str, Any],
     as_of: date,
+    stage_histories: Mapping[str, Sequence[tuple[date, str | None]]],
 ) -> dict[str, Any]:
     views = {view["key"]: view for view in country_view["indicators"]}
     document: dict[str, Any] = {"country": country}
@@ -945,6 +958,16 @@ def _theses_document(
                 if assessment.danger_last_change is not None
                 else None
             ),
+            "danger_history": [
+                {
+                    "month": point.strftime("%Y-%m"),
+                    "stage_de": stage_de,
+                    "badge_class": config.STAGE_BADGE_CLASSES.get(stage_de or "", "unknown"),
+                }
+                for point, stage_de in tuple(stage_histories.get(assessment.key, ()))[
+                    -config.DANGER_HISTORY_MONTHS :
+                ]
+            ],
         }
     return document
 
@@ -1010,6 +1033,7 @@ def build_document(
             country_views[0],
             ki_schulden,
             as_of,
+            stage_histories=stage_histories,
         )
     return document
 

@@ -14,7 +14,7 @@ Push, Secret `FRED_API_KEY` und aktivierten Pages nachweisbar (Ticket [#1.6], TC
 | FR-013 | #1.4 | TC-6.1, TC-6.2, TC-6.10 | — |
 | FR-014 | #1.4 | TC-6.3, TC-6.7 | — |
 | FR-015 | #1.4 | TC-6.4, TC-6.5, TC-6.6, TC-6.9 | — |
-| FR-017 | #1.3 | TC-4.4, TC-4.9 | — |
+| FR-017 | #1.3, #18 | TC-4.4, TC-4.9, TC-18.1, TC-18.2, TC-18.3 | — |
 | FR-018 | #1.5, #14, #15, #16 | TC-3.1, TC-3.4, TC-3.5, TC-3.7, TC-3.10, TC-13.1, TC-13.2, TC-13.3, TC-13.12, TC-13.14 | TC-3.11 |
 | FR-019 | #1.5 | TC-3.6, TC-3.8, TC-3.9 | TC-3.11 |
 | FR-025 | #8, #13, #14, #15, #16, #17 | TC-12.4, TC-12.5, TC-12.6, TC-13.1, TC-13.4, TC-13.7, TC-13.8, TC-13.10, TC-13.11, TC-13.12, TC-13.15 | — |
@@ -37,6 +37,8 @@ Anmerkungen:
   und Leading-Indikatoren ergänzt (Hauspreis-Gap, SLOOS-Kreditstandards, BIS-DSR,
   10y−2y-Robustheitscheck; FR-028–FR-030, C-001, D-51); Tests TC-13.x und die neuen D-51-Tests
   sind angepasst.
+- Nutzerentscheidung 2026-12-30 (#18): Gefahrenstatus = Gesamtbewertung, monatlich,
+  Bewertungsverlauf der letzten 12 Monate je These (FR-017, D-57); Tests TC-18.1–TC-18.3.
 - FR-013–FR-015 sind laut Ticketumfang über den Backtest-Ausweis abgedeckt (Crash-Windows,
   Treffer, Kennzahlen).
 - TC-7.8 (Reproduzierbarkeit über identischen Cache) ist durch TC-4.9 und TC-3.7
