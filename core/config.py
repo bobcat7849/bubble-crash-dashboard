@@ -880,6 +880,12 @@ THESIS_VERDICT_BADGE_CLASSES: dict[str, str] = {
     VERDICT_WIDERLEGT_DE: "green",
     VERDICT_NICHT_BEURTEILBAR_DE: "unknown",
 }
+STAGE_VERDICT_DE: dict[str, str] = {
+    STAGE_GREEN: VERDICT_WIDERLEGT_DE,
+    STAGE_YELLOW: VERDICT_ABGESCHWAECHT_DE,
+    STAGE_ORANGE: VERDICT_ABGESCHWAECHT_DE,
+    STAGE_RED: VERDICT_GESTAERKT_DE,
+}
 THESIS_3_HISTORICAL_SUFFIX_DE = "historisch belegt"
 THESIS_3_NO_COURSE_DATA_DE = "keine Kursdaten"
 THESIS_3_QUALIFIES_DE = "qualifiziert"
@@ -975,11 +981,13 @@ THESIS_ROLE_CROSS_CUTTING_DE = "Thesenübergreifend"
 THESIS_ROLE_ROBUSTNESS_DE = "Robustheitscheck (nicht Urteilsbasis)"
 
 _THESIS_RULE_DE = (
-    "Urteilsbasis sind alle der These zugeordneten Indikatoren. "
-    "Gestärkt, wenn alle verfügbar sind und alle signalisieren; widerlegt, wenn alle "
-    "verfügbar sind und keines signalisiert; abgeschwächt bei Mischung oder unvollständiger "
-    "Basis mit mindestens einem verfügbaren Indikator; nicht beurteilbar, wenn kein Indikator "
-    "verfügbar ist. Das Urteil gilt zum heutigen Datenstand."
+    "Bewertungsbasis sind alle der These zugeordneten Indikatoren. "
+    "Gestärkt (Stufe rot), wenn alle verfügbar sind und alle signalisieren; widerlegt (Stufe "
+    "grün), wenn alle verfügbar sind und keines signalisiert; abgeschwächt bei Mischung oder "
+    "unvollständiger Basis mit mindestens einem verfügbaren Indikator — Stufe gelb, wenn "
+    "weniger als die Hälfte der Basis-Indikatoren verfügbar sind oder weniger als die Hälfte "
+    "der verfügbaren Indikatoren signalisieren, sonst orange; nicht beurteilbar (keine Stufe), "
+    "wenn kein Indikator verfügbar ist. Die Bewertung gilt zum heutigen Datenstand."
 )
 THESIS_RULES_DE: dict[str, str] = {
     "these_1": _THESIS_RULE_DE,

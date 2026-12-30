@@ -54,10 +54,12 @@ def danger_stage(
 ) -> tuple[str | None, tuple[str, ...], bool]:
     """Die Gefahrenstufe einer These (FR-017) aus ihren Indikator-Ausweisen.
 
-    Grün = kein Indikator signalisiert; gelb = mindestens einer, aber weniger als
-    die Hälfte; orange = mindestens die Hälfte, aber nicht alle; rot = alle.
-    Sind weniger als die Hälfte der Basis-Indikatoren verfügbar, bleibt die Stufe
-    höchstens gelb (``limited``), nie still grün.
+    Gestärkt (rot) nur, wenn alle Basis-Indikatoren verfügbar sind und alle
+    signalisieren; widerlegt (grün) nur, wenn alle verfügbar sind und keines
+    signalisiert; abgeschwächt (gelb/orange) bei Mischung oder unvollständiger
+    Basis mit mindestens einem verfügbaren Indikator; keine Stufe ohne
+    verfügbaren Indikator. Sind weniger als die Hälfte der Basis-Indikatoren
+    verfügbar, bleibt die Stufe gelb (``limited``), nie still grün.
     """
 
     available = [item for item in outcomes if item.available]
@@ -65,9 +67,10 @@ def danger_stage(
         return None, (), False
     signaling = tuple(item.title_de for item in available if item.signal)
     count, total = len(signaling), len(available)
-    if count == 0:
+    complete = total == len(outcomes)
+    if complete and count == 0:
         stage = config.STAGE_GREEN
-    elif count == total:
+    elif complete and count == total:
         stage = config.STAGE_RED
     elif count * 2 < total:
         stage = config.STAGE_YELLOW
@@ -97,17 +100,6 @@ def _thesis_nr(key: str) -> int:
     return config.THESIS_KEYS.index(key) + 1
 
 
-def _verdict(total: int, available: int, signaling: int) -> str:
-    if available == 0:
-        return config.VERDICT_NICHT_BEURTEILBAR_DE
-    if available == total:
-        if signaling == total:
-            return config.VERDICT_GESTAERKT_DE
-        if signaling == 0:
-            return config.VERDICT_WIDERLEGT_DE
-    return config.VERDICT_ABGESCHWAECHT_DE
-
-
 def evaluate_thesis(
     thesis_key: str,
     indicators_view: Sequence[ThesisIndicator],
@@ -133,7 +125,15 @@ def evaluate_thesis(
     total = len(thesis_keys)
     available = len(available_keys)
     signaling = len(signaling_keys)
-    verdict = _verdict(total, available, signaling)
+    outcomes = [
+        lookup.get(key)
+        or ThesisIndicator(
+            key=key, title_de=config.thesis_indicator_title_de(key), available=False, signal=False
+        )
+        for key in thesis_keys
+    ]
+    stage, drivers, limited = danger_stage(outcomes)
+    verdict = config.STAGE_VERDICT_DE.get(stage or "", config.VERDICT_NICHT_BEURTEILBAR_DE)
     indicators_de = f"{available} von {total} Indikatoren verfügbar, {signaling} signalisieren"
     if signaling_keys:
         indicators_de += f": {', '.join(signaling_keys)}."
@@ -146,14 +146,6 @@ def evaluate_thesis(
     )
     if missing_note is not None:
         summary_de += f" {missing_note}"
-    outcomes = [
-        lookup.get(key)
-        or ThesisIndicator(
-            key=key, title_de=config.thesis_indicator_title_de(key), available=False, signal=False
-        )
-        for key in thesis_keys
-    ]
-    stage, drivers, limited = danger_stage(outcomes)
     stage_change = last_stage_change(stage_history) if stage is not None else None
     return ThesisAssessment(
         key=thesis_key,

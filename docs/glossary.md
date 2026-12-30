@@ -7,8 +7,8 @@
 | Leser | Ruft das veröffentlichte Dashboard ab, ohne Zugriff auf Skripte oder Rohdaten. | |
 | Schuldenumverteilungs-These | „Jede Wirtschafts- und Börsenblase endet mit einer Umverteilung von Schulden. Schulden können nicht mehr beglichen werden und Banken gehen bankrott." — wörtlich vom Auftraggeber; das System prüft sie empirisch, seit 2026-12-27 gegliedert in drei Thesen (These, FR-026). | |
 | These | Prüfbare Aussage des Auftraggebers; die drei Thesen — „Die Kreditausweitung hat eine Kreditblase gebildet.", „Die Schuldenlast wird auf die Banken abgewälzt.", „Die Blase platzt früher oder später." — gliedern die Schuldenumverteilungs-These (FR-026, Nutzerentscheidung 2026-12-27). | Hypothese |
-| Thesen-Bewertung | Urteil über jede These aufgrund der Werte der Indikatoren — gestärkt, abgeschwächt, widerlegt oder „nicht beurteilbar" (FR-027); Datenlücken werden ausgewiesen, nichts wird geschätzt (FR-004). | |
-| Bewertungsverlauf | Der Gefahrenstatus je These und Monat für die letzten 12 Monate, chronologisch mit dem jüngsten Monat zuletzt im Dashboard angezeigt (FR-017). | |
+| Bewertung (Gefahrenstatus) | Urteil über jede These aus allen ihren Indikatoren und ihren dokumentierten Schwellen — gestärkt, abgeschwächt, widerlegt oder „nicht beurteilbar" — und die zugehörige Stufe rot, orange, gelb oder grün (FR-017); Datenlücken werden ausgewiesen, nichts wird geschätzt (FR-004). | Thesen-Bewertung |
+| Bewertungsverlauf | Die Bewertung (Gefahrenstatus) je These und Monat für die letzten 12 Monate, chronologisch mit dem jüngsten Monat zuletzt im Dashboard angezeigt (FR-017). | |
 | Schuldenumverteilung | Verlagerung nicht mehr tragbarer Verluste und Ausfallrisiken zwischen Schuldnern, Gläubigern, Banken und Staat — durch Ausfall, Bailout oder Verstaatlichung; laut These das Ende jeder Blase. | Vermögensumverteilung |
 | Bailout | Rettung eines Schuldners oder einer Bank durch Dritte (meist Staat oder Zentralbank), die die Verluste ganz oder teilweise übernimmt. | Rettungsschirm |
 | Distress | Zustand, in dem der Schuldendienst nicht mehr sicher tragbar ist; Vorstufe von Ausfall oder Bailout. | |
@@ -25,7 +25,7 @@
 | Hauspreis-Gap | Abweichung realer Wohnimmobilienpreise vom langfristigen Trend (einseitiger HP-Filter); Signal > 11 % (FR-028, FR-029, D-51). | |
 | SLOOS-Kreditstandards | Nettoanteil der US-Banken, die ihre Standards für C&I-Kredite an große und mittlere Firmen straffen; Signal > 20 pp (FR-029, D-51). | |
 | BIS-Debt-Service-Ratio | Zins- und Tilgungszahlungen des privaten nichtfinanziellen Sektors am Einkommen, als Abweichung vom laufenden Mittel; Signal > 1,4 pp (FR-029, D-51). | |
-| Robustheitscheck | Zusätzlich ausgewiesener Wert mit Schwelle, der nicht zur Urteilsbasis und nicht zum Gefahrenstatus zählt (FR-030, FR-015). | |
+| Robustheitscheck | Zusätzlich ausgewiesener Wert mit Schwelle, der nicht zur Bewertung (Gefahrenstatus) zählt (FR-030, FR-015). | |
 | Margin Debt | Kredite, die Wertpapierkunden bei Brokern gegen Depotwerte aufnehmen. | |
 | Marktkapitalisierung | Börsenwert aller notierten Aktien eines Marktes; Referenzgröße für Margin Debt (FR-028). | |
 | Bankausfall | Schließung oder regulatorische Übernahme einer Bank; hier: jährliche Anzahl, USA (FDIC via FRED, C-004). | |
@@ -35,12 +35,11 @@
 | Referenzkrise | Dokumentierte Krise des Backtests: 1987, Dotcom 2000, 2008; COVID 2020 und 2022 sind exogene Schocks (separat, nicht in der Thesen-Wertung; 2022 per Default aus, OQ-007); 1929 ausgenommen. | Testkrise |
 | Referenzindex | Für Drawdown und Crash-Window herangezogener Aktienindex (S&P 500, NASDAQ Composite). | |
 | Signal | Ein Indikator überschreitet seine dokumentierte Schwelle (OQ-004). | |
-| Indikator | Der These zugeordnete Größe mit dokumentierter Signal-Schwelle (FR-028–FR-030); zählt in die Thesen-Bewertung (FR-027) und den Gefahrenstatus (FR-017), im Backtest gezeigt als Signalreihe oder als „nicht backtestbar" (FR-015). | |
-| Beobachtung | Angezeigte Größe ohne dokumentierte Schwelle; signalisiert nie und zählt in kein Urteil und keinen Gefahrenstatus (FR-015). | |
+| Indikator | Der These zugeordnete Größe mit dokumentierter Signal-Schwelle (FR-028–FR-030); zählt in die Bewertung (Gefahrenstatus, FR-017), im Backtest gezeigt als Signalreihe oder als „nicht backtestbar" (FR-015). | |
+| Beobachtung | Angezeigte Größe ohne dokumentierte Schwelle; signalisiert nie und zählt in keine Bewertung (FR-015). | |
 | Composite-Score | Gewichtete Zusammenfassung der verfügbaren Indikatoren je Land (Gewichte: OQ-003); unvollständige Indikatorbasis wird gekennzeichnet, nie still grün bewertet — mindestens ein Schulden-/Kreditindikator erforderlich, sonst kein Wert. | Gefahrenscore |
 | Schuldendruck-Index (SDI) | Produktname des Composite-Score im System (OQ-003, design.md § 5): thesenfest gewichtete Schuldendruck-Messzahl je Land; mindestens ein Schulden-/Kreditindikator erforderlich, sonst „nicht verfügbar", die Yield Curve wirkt nie allein (FR-030). | |
-| Gefahrenstatus | Gesamtbewertung der These: Stufe je These aus grün, gelb, orange, rot, abgeleitet aus den Indikatoren der These und ihren dokumentierten Schwellen (FR-017). | Ampel |
-| Alarmlogik | Die Regeln, die aus Indikator-Schwellen den Gefahrenstatus je These ableiten. | |
+| Alarmlogik | Die Regeln, die aus Indikator-Schwellen die Bewertung (Gefahrenstatus) je These ableiten. | |
 | Lead Time | Monate zwischen erstem Signal und Beginn des zugehörigen Crash-Window. | Vorlauf |
 | Fehlalarm | Signal, dem innerhalb der Frist (OQ-002) kein Crash-Window folgt. | False Positive |
 | Auslassung | Referenzkrise, deren Crash-Window kein Signal vorausging. | False Negative |

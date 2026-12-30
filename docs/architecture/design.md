@@ -2,13 +2,13 @@
 
 Stand: 2026-12-30. Grundlage: [requirements.md](../requirements.md) (FR/NFR/C),
 [glossary.md](../glossary.md), [open_questions.md](../open_questions.md).
-Entscheidungs-IDs (D-01…D-57) sind im Register (§ 10) nachgeschlagen.
+Entscheidungs-IDs (D-01…D-58) sind im Register (§ 10) nachgeschlagen.
 
 ## 1. Ziel und Scope
 
 Das System prüft die Schuldenumverteilungs-These empirisch: Aus drei Thesen (FR-026) leitet es
 Indikatoren ab (FR-028–FR-030), backtestet sie gegen die Referenzkrisen (FR-013–FR-015), bewertet
-jede These aus ihren Indikatoren (FR-027) und veröffentlicht das Ergebnis als statisches Dashboard
+jede These aus ihren Indikatoren (FR-017) und veröffentlicht das Ergebnis als statisches Dashboard
 auf GitHub Pages (FR-018, FR-019). Es gelten nur freie Quellen (C-001), nichts wird geschätzt,
 Lücken erscheinen als „nicht verfügbar" (FR-004). Datenraum: USA, 1970 bis heute.
 
@@ -25,7 +25,7 @@ update.yml (Push auf main ohne site/data, Cron, workflow_dispatch)
   → source_ladder.py   frisch → stale → fehlend (D-04) → cache/ (CSV + meta.json, git-ignored)
   → indicators.py      (cache, Stichtag) → Indikator-Readings und Signal-Historien
   → ai_debt.py         KI-Korb-Größen (Finanzierungslücke, Nettoverschuldung, Emissionen)
-  → theses.py          Thesen-Bewertung (FR-027) und Gefahrenstatus je These (FR-017)
+  → theses.py          Bewertung (Gefahrenstatus) je These: Urteil und Stufe (FR-017)
   → backtest.py        Crash-Fenster, Treffer, Fehlalarme, Precision/Recall (FR-013–FR-015)
   → render.py          site/dashboard.html + site/index.html + site/data/dashboard_data.json
   → Pages-Artifact → deploy-pages → monatlicher Snapshot-Commit (D-12, D-46)
@@ -77,7 +77,7 @@ bubble-crash-dashboard/
 │   ├── cache.py                   # cache/-CSV + meta.json (Format-Eigentümer)
 │   ├── indicators.py              # (cache, Stichtag) → Readings, Signale, Signal-Historien
 │   ├── ai_debt.py                 # KI-Korb-Größen und ihre Quartalsstände (rein, D-16)
-│   └── theses.py                  # Urteilsregel FR-027 und Gefahrenstatus FR-017 (rein)
+│   └── theses.py                  # Bewertung (Gefahrenstatus) FR-017: Urteil und Stufe (rein)
 ├── engines/backtest.py            # Crash-Window, Signale, Precision/Recall, Ratings
 ├── generators/render.py           # Jinja → site/dashboard.html, site/index.html, site/data/dashboard_data.json
 ├── templates/dashboard.html.j2    # Single-File: CSS inline, etwas Client-JS für Backtest/Snapshots
@@ -123,13 +123,13 @@ KI-Gruppen aus dem `ki_schulden`-Dokument (keine `IndicatorSpec`, kein Monatsras
 debt_service, margin_debt) spannt die monatliche Historie auf und bestimmt, ab wann eine Krise
 prüfbar ist.
 
-### 5.2 Thesen, Zuordnung, Urteilsregel
+### 5.2 Thesen, Zuordnung, Bewertung (Gefahrenstatus)
 
 Die Zuordnung lebt zentral in `config` (D-21); Mehrfachzuordnung ist erlaubt.
-`thesis_indicator_keys(thesis_key)` ist die Urteilsbasis, `backtest_indicator_keys` ergänzt
+`thesis_indicator_keys(thesis_key)` ist die Bewertungsbasis, `backtest_indicator_keys` ergänzt
 Robustheitschecks für die Backtest-Anzeige.
 
-| These | Urteilsbasis (FR-027) | Robustheitscheck |
+| These | Bewertungsbasis (FR-017) | Robustheitscheck |
 |---|---|---|
 | 1 — Die Kreditausweitung hat eine Kreditblase gebildet. | `margin_debt`, `house_price_gap`, `financing_gap`, `net_debt`, `emissions` | — |
 | 2 — Die Schuldenlast wird auf die Banken abgewälzt. | `margin_debt`, `bank_failures`, `bank_index`, `business_delinquency`, `baa_spread`, `sloos_ci`, `bis_dsr`, `house_price_gap` | — |
@@ -140,28 +140,27 @@ Nicht zugeordnet (weiter berechnet, im JSON): `credit_gap`, `household_debt`, `c
 `THESIS_OBSERVATION_GROUPS["these_1"]` an These 1 und werden je Quartal aus dem KI-Korb
 berechnet (`render._ki_context_row`).
 
-**Urteilsregel** (`core/theses.py`, für alle Thesen gleich): gestärkt, wenn alle zugeordneten
-Indikatoren verfügbar sind und alle signalisieren; widerlegt, wenn alle verfügbar sind und
-keines signalisiert; abgeschwächt bei Mischung oder unvollständiger Basis mit mindestens einem
-verfügbaren Indikator; nicht beurteilbar, wenn kein Indikator verfügbar ist (FR-027).
+**Bewertung (Gefahrenstatus)** (FR-017, `core/theses.py`, für alle Thesen gleich): Urteil und
+Stufe stammen aus derselben Regel über alle zugeordneten Indikatoren (D-58). Gestärkt (Stufe
+rot), wenn alle verfügbar sind und alle signalisieren; widerlegt (Stufe grün), wenn alle
+verfügbar sind und keines signalisiert; abgeschwächt bei Mischung oder unvollständiger Basis mit
+mindestens einem verfügbaren Indikator — Stufe gelb, wenn weniger als die Hälfte der
+Basis-Indikatoren verfügbar sind („eingeschränkte Datenbasis", nie still grün) oder weniger als
+die Hälfte der verfügbaren Indikatoren signalisieren, sonst orange; nicht beurteilbar (keine
+Stufe), wenn kein Indikator verfügbar ist. Treiberliste = signalisierende Indikatoren;
+`theses.danger_stage` liefert Stufe, Treiber und limited; `evaluate_thesis` leitet das Urteil aus
+derselben Stufe ab (`STAGE_VERDICT_DE`), sodass Urteil und Stufe nie auseinanderfallen.
 „Verfügbar/signalisiert" je KI-Gruppe: `_ki_context_row` prüft die Aggregatswerte gegen die
 Gruppen-Schwellen; fehlt eine Zelle, gilt die Gruppe als nicht verfügbar (FR-004).
-
-**Gefahrenstatus je These** (FR-017, `theses.danger_stage`): dieselbe Urteilsbasis wie FR-027;
-er ist die Gesamtbewertung der These (D-57). Grün = 0 signalisieren; gelb = mindestens 1, aber
-weniger als die Hälfte; orange = mindestens die Hälfte, aber nicht alle; rot = alle. Sind weniger
-als die Hälfte der Basis-Indikatoren verfügbar, bleibt die Stufe gelb („eingeschränkte
-Datenbasis", nie still grün); ohne verfügbaren Indikator gibt es keine Stufe. Treiberliste =
-signalisierende Indikatoren; `last_stage_change` und der Bewertungsverlauf kommen aus derselben
-monatlichen Rückrechnung (`_thesis_stage_history`: monatliches Raster aus
-`country_history.monthly`, KI-Gruppen mit ihrem Quartalsstand fortgeschrieben). Das Dashboard
-zeigt je These die letzten 12 Monatsstände (`DANGER_HISTORY_MONTHS = 12`; `month` JJJJ-MM,
-`stage_de` — `null` ohne Stufe, `badge_class`) chronologisch als Bewertungsverlauf; der jüngste
-Stand entspricht dem aktuellen Gefahrenstatus. Kürzere Historien zeigen nur die vorhandenen
-Monatsstände; nichts wird geschätzt.
+`last_stage_change` und der Bewertungsverlauf kommen aus derselben monatlichen Rückrechnung
+(`_thesis_stage_history`: monatliches Raster aus `country_history.monthly`, KI-Gruppen mit ihrem
+Quartalsstand fortgeschrieben). Das Dashboard zeigt je These die letzten 12 Monatsstände
+(`DANGER_HISTORY_MONTHS = 12`; `month` JJJJ-MM, `stage_de` — `null` ohne Stufe, `badge_class`)
+chronologisch als Bewertungsverlauf; der jüngste Stand entspricht der aktuellen Bewertung.
+Kürzere Historien zeigen nur die vorhandenen Monatsstände; nichts wird geschätzt.
 
 **Indikator vs. Beobachtung vs. Robustheitscheck** (FR-015): Ein Indikator ist eine der These
-zugeordnete Größe mit dokumentierter Schwelle und zählt in Urteil und Gefahrenstatus; ein
+zugeordnete Größe mit dokumentierter Schwelle und zählt in die Bewertung (Gefahrenstatus); ein
 Robustheitscheck wird nur zusätzlich ausgewiesen; eine Beobachtung hat keine Schwelle,
 signalisiert nie und zählt nirgends. Indikatoren, deren Datenhistorie die Referenzkrisen nicht
 abdeckt (die drei KI-Größen, D-52), bleiben zugeordnet und zählen in die Bewertung; der
@@ -230,14 +229,14 @@ Top-Level-Schlüssel:
 | `countries[]` | `country`, `indicators[]` (Wert, Signal, Schwelle, Abstand, Perzentil, Verlauf, Datenstand, Quelle) |
 | `backtest` | `as_of`, `crises[]` (Qualifikation, Fenster, Anker, Abweichung), `countries[].overall_precision/recall`, `indicator_ratings[]` |
 | `ki_schulden` | `sizes` (je Größe: Aggregat, Firmen, Lücke, Quelle, Definition), `notes`, Hinweise |
-| `theses` | `country`, `these_1`…`these_3` (Statement, Urteil, Basis, Belegzeilen, Lücken, Regel, Hinweis, Gefahrenstatus, Bewertungsverlauf) |
+| `theses` | `country`, `these_1`…`these_3` (Statement, Bewertung als Urteil und Gefahrenstufe, Basis, Belegzeilen, Lücken, Regel, Hinweis, Bewertungsverlauf) |
 
 `backtest.countries[].indicator_ratings` ist die kanonische Metrik-Menge (je Zeile `key`,
 `title_de`, `kind`, `theses`, Kennzahlen, `hits`/`false_alarms`/`omissions`/`checkable_crises`);
 Duplikate wie `signals`, `composite`, `false_alarms`, `omissions`, `summary_de` je Land gibt es
 nicht (D-30). Jedes `theses`-Feld hat einen Verbraucher (D-36): je These `key`, `nr`,
 `statement_de`, `verdict_de`, `badge_class`, `basis_de`, `missing_note_de`, `evidence`
-(Belegzeilen der Urteilsbasis), `rule_de`, `note_de`, `danger_stage_de`, `danger_badge_class`,
+(Belegzeilen der Bewertungsbasis), `rule_de`, `note_de`, `danger_stage_de`, `danger_badge_class`,
 `danger_drivers_de`, `danger_limited_data`, `danger_last_change_de`, `danger_history` (je Monat
 `month`, `stage_de` — `null` ohne Stufe, `badge_class`; chronologisch, höchstens 12 Monatsstände;
 D-57); dazu `country`.
@@ -254,11 +253,11 @@ byteidentische Kopie `index.html` für die Root-URL; die Daten lädt Client-JS a
 Navigation mit den vollen Kapiteltiteln. Kein Methodik-Bereich, kein Footer, keine Stamp-Zeile.
 
 Je Kapitel: These wörtlich (FR-026); `h3 Backtest` (JS füllt `these-N-backtest`); `h3 Bewertung`
-(Jinja: Bewertungsland, Datenstand, Urteil-Badge, Basiszeile, Lücken-Note, Gefahrenstatus
-(Stufe, Treiber, letzter Stufenwechsel, ggf. „eingeschränkte Datenbasis"), Indikatorentabelle
-mit Indikator/Wert/Signal/Schwellenabstand und Datenstand; im Bewertungsblock der
-Bewertungsverlauf der letzten 12 Monate — je Monat Monat + Gefahrenstufen-Badge, chronologisch,
-`THESIS_DANGER_HISTORY_TITLE_DE`). Danach:
+(Jinja: Bewertungsland, Datenstand, Bewertung als Urteil-Badge und Gefahrenstufe (Treiber,
+letzter Stufenwechsel, ggf. „eingeschränkte Datenbasis"), Basiszeile, Lücken-Note,
+Indikatorentabelle mit Indikator/Wert/Signal/Schwellenabstand und Datenstand; im
+Bewertungsblock der Bewertungsverlauf der letzten 12 Monate — je Monat Monat +
+Gefahrenstufen-Badge, chronologisch, `THESIS_DANGER_HISTORY_TITLE_DE`). Danach:
 
 - **Kapitel 1**: KI-Schulden-Blöcke — Lückenbox (`ki_gap`), je Größe eine Karte mit
   Definition, Herkunft, Korbquartal-Tabelle (Wert, Datenstand, Quelle, fehlende Firmen,
@@ -297,11 +296,12 @@ Fake-Transport (kein Netz in CI).
 
 - **Indikatoren/Kanten**: handgerechnete Mini-Serien, Schwellenkanten (halboffen), einseitiger
   HP-Canary, Hauspreis-Gap λ = 400 000, BIS-DSR-Mittel, Lookahead-Wächter.
-- **Thesen**: Urteilsregel aus handgebauten Readings (gestärkt/abgeschwächt/widerlegt/nicht
-  beurteilbar), Gefahrenstufen-Grenzen je These (inkl. „nie still grün" und Stufenwechsel-Datum),
-  Monatsverlauf (12 Monatsstände des Gefahrenstatus chronologisch, letzter = aktueller
-  Gefahrenstatus, Stufenwechsel über die Monatshistorie), Zuordnungs-Invarianten,
-  KI-Gruppenschwellen, Robustheitscheck nicht Urteilsbasis.
+- **Thesen**: Bewertung (Gefahrenstatus) aus handgebauten Readings — Urteil und Stufe aus einer
+  Regel (gestärkt/rot, widerlegt/grün, abgeschwächt/gelb oder orange, nicht beurteilbar/keine
+  Stufe; unvollständige Basis nie rot/grün), „nie still grün" und Stufenwechsel-Datum,
+  Monatsverlauf (12 Monatsstände des Gefahrenstatus chronologisch, letzter = aktuelle Bewertung,
+  Stufenwechsel über die Monatshistorie), Zuordnungs-Invarianten, KI-Gruppenschwellen,
+  Robustheitscheck nicht Bewertungsbasis.
 - **Backtest**: Crash-Fenster, Treffer/Lead-Time (3–24), Fehlalarm, Auslassung, nicht prüfbare
   und exogene Krisen, `include_2022`-Flag, Shift-Canary.
 - **KI-Korb**: synthetische companyfacts-Fixtures (YTD-only-Spans, 8-K/TTM-Müll, Duplikate),
@@ -348,7 +348,7 @@ Fake-Transport (kein Netz in CI).
 | D-19 | Ein-/ausklappbare `<details>`-Sektionen | abgelöst (D-20/D-27/D-34/D-50) |
 | D-20 | Kapitelstruktur mit Übersicht | abgelöst (D-27/D-37/D-50) |
 | D-21 | Thesen-Zuordnung zentral in config, Mehrfachzuordnung erlaubt | Konzept gültig; Zuordnungen durch D-49/D-51/D-52 ersetzt |
-| D-22 | Thesen-Bewertung deterministisch in `core/theses.py` | Konzept gültig; Urteilsregel durch D-39 ersetzt |
+| D-22 | Bewertung deterministisch in `core/theses.py` | Konzept gültig; Regel durch D-39/D-58 ersetzt |
 | D-23 | Board-Claims-Tabelle „Übersicht der Lage zu den drei Thesen" | abgelöst (Board nicht gerendert) |
 | D-24 | Bewertung je Indikator im Backtest-Bereich | abgelöst (D-29/D-41/D-50) |
 | D-25 | Datenvertrag mit `theses` und Rendering-Pfad | abgelöst (D-30/D-36) |
@@ -365,7 +365,7 @@ Fake-Transport (kein Netz in CI).
 | D-36 | Thesen-JSON entschlackt, SCHEMA_VERSION 4, kein Feld ohne Verbraucher | gültig (Schema 5 durch D-54) |
 | D-37 | Fünf Sektionen, verschmolzene Thesen-Karten | abgelöst (D-42/D-50) |
 | D-38 | Backtest-Tabellen vollständig (18 Einträge je These) | abgelöst (D-41/D-49) |
-| D-39 | Alle zugeordneten Indikatoren tragen Schwellen und bilden das Urteil (einheitliche Regel) | Urteilsregel gültig; Zuordnungen durch D-49/D-51/D-52 geändert |
+| D-39 | Alle zugeordneten Indikatoren tragen Schwellen und bilden die Bewertung (einheitliche Regel) | Bewertungsregel gültig; Zuordnungen durch D-49/D-51/D-52 geändert |
 | D-41 | Backtest je These nur mit den theseneigenen Indikatoren | gültig |
 | D-42 | Anhang in die These-Kapitel aufgelöst | abgelöst (D-43–D-48, D-50) |
 | D-43 | Block „Gefahrenstatus USA" entfernt | gültig |
@@ -382,7 +382,8 @@ Fake-Transport (kein Netz in CI).
 | D-54 | FR-017 umgesetzt: Gefahrenstatus je These (Anteil signalisierender Basis-Indikatoren, Treiber, Stufendatum); SDI-Legacy entfernt, Schema 5 | gültig |
 | D-55 | OAS-Kreditspreads ohne Anforderung entfernt (Serien, Abschnitt, Anzeige, Tests) | gültig |
 | D-56 | `bubble_board` ohne Anzeige entfernt (Renderer, JSON-Feld, Konstanten, Tests) | gültig |
-| D-57 | FR-017 monatlich: Gefahrenstatus = Gesamtbewertung, Bewertungsverlauf der letzten 12 Monate im Dashboard; Schema 6 (`danger_history`) | gültig |
+| D-57 | FR-017 monatlich: Bewertung (Gefahrenstatus), Bewertungsverlauf der letzten 12 Monate im Dashboard; Schema 6 (`danger_history`) | gültig |
+| D-58 | FR-017 führt Bewertung und Gefahrenstatus als eine Anforderung: Urteil und Stufe aus derselben Regel (`STAGE_VERDICT_DE`), unvollständige Basis nie grün/rot; frühere Thesen-Bewertung aufgelöst | gültig |
 
 Historische Fassungen und Begründungen stehen in der Git-Historie; dieses Register führt nur den
 aktuellen Charakter jeder Entscheidung.

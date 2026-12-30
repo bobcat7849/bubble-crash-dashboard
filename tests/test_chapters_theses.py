@@ -1,4 +1,4 @@
-"""Acceptance-Tests TC-13.1–TC-13.14 (FR-025–FR-027, D-20–D-32).
+"""Acceptance-Tests TC-13.1–TC-13.17 (FR-017, FR-025, FR-026, D-20–D-32).
 
 Alle Läufe nutzen synthetische Cache-Fixtures unter ``tmp_path`` oder direkt
 konstruierte ``IndicatorReading``/``ThesisWindow``-Datensätze — kein Netz, keine
@@ -1362,3 +1362,54 @@ def test_tc_18_3_monthly_danger_stage_follows_the_indicator_history_and_shows_th
     assert chapter3.count(f">{config.STAGE_RED}</span>") == 6
     assert chapter3.count(f">{config.STAGE_GREEN}</span>") == 4
     assert chapter3.count(f">{config.NO_DATA_DE}</span>") == 3
+
+
+# --- TC-18.4: Eine Bewertung — Urteil und Gefahrenstufe aus derselben Regel --
+
+
+def test_tc_18_4_verdict_and_danger_stage_come_from_the_same_rule() -> None:
+    keys = config.thesis_indicator_keys("these_2")
+
+    def outcomes(
+        signals: set[str], available: set[str] | None = None
+    ) -> list[theses.ThesisIndicator]:
+        available_keys = set(keys) if available is None else available
+        return [
+            theses.ThesisIndicator(
+                key=key,
+                title_de=config.thesis_indicator_title_de(key),
+                available=key in available_keys,
+                signal=key in signals and key in available_keys,
+            )
+            for key in keys
+        ]
+
+    cases = [
+        # (signals, available, stage, limited, verdict)
+        (set(keys), None, config.STAGE_RED, False, config.VERDICT_GESTAERKT_DE),
+        (set(), None, config.STAGE_GREEN, False, config.VERDICT_WIDERLEGT_DE),
+        ({keys[0]}, None, config.STAGE_YELLOW, False, config.VERDICT_ABGESCHWAECHT_DE),
+        (set(keys[:4]), None, config.STAGE_ORANGE, False, config.VERDICT_ABGESCHWAECHT_DE),
+        (set(keys[:4]), set(keys[:4]), config.STAGE_ORANGE, False, config.VERDICT_ABGESCHWAECHT_DE),
+        (set(), set(keys[:4]), config.STAGE_YELLOW, False, config.VERDICT_ABGESCHWAECHT_DE),
+        (set(keys[:2]), set(keys[:2]), config.STAGE_YELLOW, True, config.VERDICT_ABGESCHWAECHT_DE),
+        (set(), set(), None, False, config.VERDICT_NICHT_BEURTEILBAR_DE),
+    ]
+    for signals, available, expected_stage, expected_limited, expected_verdict in cases:
+        case_outcomes = outcomes(signals, available)
+        stage, _drivers, limited = theses.danger_stage(case_outcomes)
+        assert (stage, limited) == (expected_stage, expected_limited)
+        assert theses.evaluate_thesis("these_2", case_outcomes).verdict_de == expected_verdict
+        assert (
+            config.STAGE_VERDICT_DE.get(stage or "", config.VERDICT_NICHT_BEURTEILBAR_DE)
+            == expected_verdict
+        )
+
+
+def test_tc_18_4_document_verdict_and_stage_are_consistent(tmp_path: Path) -> None:
+    result = _render(tmp_path)
+    for thesis_key in config.THESIS_KEYS:
+        entry = result.document["theses"][thesis_key]
+        assert entry["verdict_de"] == config.STAGE_VERDICT_DE.get(
+            entry["danger_stage_de"] or "", config.VERDICT_NICHT_BEURTEILBAR_DE
+        )
