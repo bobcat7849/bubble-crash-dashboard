@@ -1041,7 +1041,11 @@ THESIS_OBSERVATION_INDICATORS: dict[str, tuple[str, ...]] = {
 }
 THESIS_CROSS_CUTTING_INDICATORS: tuple[str, ...] = ()
 THESIS_OBSERVATION_GROUPS: dict[str, tuple[tuple[str, str], ...]] = {
-    "these_1": (),
+    "these_1": (
+        (AI_DEBT_GAP_KEY, AI_DEBT_GAP_TITLE_DE),
+        (AI_DEBT_NET_DEBT_KEY, AI_DEBT_NET_DEBT_TITLE_DE),
+        (AI_DEBT_EMISSIONS_KEY, AI_DEBT_EMISSIONS_TITLE_DE),
+    ),
     "these_2": (),
     "these_3": (),
 }
@@ -1140,8 +1144,10 @@ THESIS_NOTES_DE: dict[str, str] = {
 }
 
 BACKTEST_NO_SIGNAL_ROW_DE = "keine Signalreihe (Beobachtung)"
+BACKTEST_NOT_BACKTESTABLE_DE = "nicht backtestbar (Historie zu kurz)"
 BACKTEST_KI_REFERENCE_DE = (
-    "KI-Größen: Beobachtung ohne Signalreihe — Details im KI-Schulden-Block unten."
+    "KI-Größen: nicht backtestbar — die Historie beginnt 2006/2009 und deckt die "
+    "Referenzkrisen nicht ab; Details im KI-Schulden-Block unten."
 )
 BACKTEST_OAS_REFERENCE_DE = (
     "OAS-Kreditspreads: Beobachtung ohne Signalreihe — Details im Kreditspreads-Block unten."
@@ -1215,15 +1221,17 @@ BACKTEST_CONTEXT_SENTENCES_DE: dict[str, dict[str, str]] = {
         ),
         AI_DEBT_GAP_KEY: (
             "Die Finanzierungslücke misst Capex minus operativen Cashflow der KI-Firmen; sie "
-            "ist in dieser These Kontext zu den KI-Schulden."
+            "ist Urteilsbasis für diese These, aber nicht backtestbar (Historie zu kurz)."
         ),
         AI_DEBT_NET_DEBT_KEY: (
             "Die Nettoverschuldung misst Langfristschulden minus Cash & Equivalente der "
-            "KI-Firmen; sie ist in dieser These Kontext zu den KI-Schulden."
+            "KI-Firmen; sie ist Urteilsbasis für diese These, aber nicht backtestbar "
+            "(Historie zu kurz)."
         ),
         AI_DEBT_EMISSIONS_KEY: (
             "Die Anleiheemissionen messen den Quartalsanstieg der Langfristschulden der "
-            "KI-Firmen; sie sind in dieser These Kontext zu den KI-Schulden."
+            "KI-Firmen; sie sind Urteilsbasis für diese These, aber nicht backtestbar "
+            "(Historie zu kurz)."
         ),
         "deals": (
             "Die Kuratierte KI-Dealliste sammelt große KI-Schuldenemissionen mit Betrag, "

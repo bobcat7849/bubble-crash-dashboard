@@ -330,7 +330,14 @@ def test_tc_13_4_indicator_assignment_invariants() -> None:
     assert config.KEY_YIELD_10Y2Y in config.backtest_indicator_keys("these_3")
     assert all(not keys for keys in config.THESIS_OBSERVATION_INDICATORS.values())
     assert config.THESIS_CROSS_CUTTING_INDICATORS == ()
-    assert all(not groups for groups in config.THESIS_OBSERVATION_GROUPS.values())
+    assert [key for key, _ in config.THESIS_OBSERVATION_GROUPS["these_1"]] == [
+        config.AI_DEBT_GAP_KEY,
+        config.AI_DEBT_NET_DEBT_KEY,
+        config.AI_DEBT_EMISSIONS_KEY,
+    ]
+    assert all(not config.THESIS_OBSERVATION_GROUPS[key] for key in ("these_2", "these_3"))
+    for key in (config.AI_DEBT_GAP_KEY, config.AI_DEBT_NET_DEBT_KEY, config.AI_DEBT_EMISSIONS_KEY):
+        assert key in config.thesis_indicator_keys("these_1")
 
     for spec in config.INDICATOR_SPECS:
         if not spec.has_signal_threshold:
@@ -1245,7 +1252,7 @@ def test_tc_13_15_backtest_tables_list_all_entries_with_roles_sentences_and_spar
         for group_key, group_title in config.THESIS_OBSERVATION_GROUPS.get(thesis_key, ()):
             group_titles.setdefault(group_key, group_title)
     canonical_keys = [spec.key for spec in config.INDICATOR_SPECS] + list(group_titles)
-    assert len(canonical_keys) == 16
+    assert len(canonical_keys) == 19
     assert config.THESIS_CROSS_CUTTING_SDI_KEY not in canonical_keys
     assert list(tables) == list(config.THESIS_KEYS)
 
@@ -1255,7 +1262,7 @@ def test_tc_13_15_backtest_tables_list_all_entries_with_roles_sentences_and_spar
     ratings = document["backtest"]["countries"][0]["indicator_ratings"]
     ratings_by_key = {row["key"]: row for row in ratings}
     expected_key_lists = []
-    expected_lengths = {"these_1": 2, "these_2": 8, "these_3": 2}
+    expected_lengths = {"these_1": 5, "these_2": 8, "these_3": 2}
     for thesis_key in config.THESIS_KEYS:
         rows = tables[thesis_key]
         expected_keys = list(config.backtest_indicator_keys(thesis_key))
@@ -1291,7 +1298,7 @@ def test_tc_13_15_backtest_tables_list_all_entries_with_roles_sentences_and_spar
                 assert assigned
                 assert row["role_de"] == ratings_by_key[key]["role_de"]
                 assert row["reference"] is None
-    assert [len(keys) for keys in expected_key_lists] == [2, 8, 2]
+    assert [len(keys) for keys in expected_key_lists] == [5, 8, 2]
     for key_list in expected_key_lists:
         assert config.KEY_GOV_INTEREST not in key_list
         assert config.THESIS_CROSS_CUTTING_SDI_KEY not in key_list

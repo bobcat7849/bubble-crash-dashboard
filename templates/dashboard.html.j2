@@ -338,6 +338,7 @@
       var CHART_PAD = 3;
       var COMPOSITE_THRESHOLD = Number("{{ js_config.composite_threshold }}".replace(",", "."));
       var NO_SIGNAL_ROW = "{{ board_text.BACKTEST_NO_SIGNAL_ROW_DE }}";
+      var NOT_BACKTESTABLE = "{{ board_text.BACKTEST_NOT_BACKTESTABLE_DE }}";
       var KI_REFERENCE = "{{ board_text.BACKTEST_KI_REFERENCE_DE }}";
       var OAS_REFERENCE = "{{ board_text.BACKTEST_OAS_REFERENCE_DE }}";
       var TABLE_HEADER_ROLE = "{{ board_text.BACKTEST_TABLE_HEADER_ROLE_DE }}";
@@ -556,7 +557,8 @@
           var indicator = indicatorsByKey[row.key];
           if (row.reference === "ki" || row.reference === "oas") {
             var reference = row.reference === "ki" ? KI_REFERENCE : OAS_REFERENCE;
-            html += "<tr><td>" + title + '</td><td colspan="2">' + esc(NO_SIGNAL_ROW) +
+            var marker = row.reference === "ki" ? NOT_BACKTESTABLE : NO_SIGNAL_ROW;
+            html += "<tr><td>" + title + '</td><td colspan="2">' + esc(marker) +
               '</td><td class="spark-cell"><span class="muted">' + esc(reference) + "</span></td></tr>";
             return;
           }

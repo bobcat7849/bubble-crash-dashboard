@@ -537,14 +537,14 @@ Dashboard-Sektion umgesetzt (Body-Dateien zur Issue-Anlage; [#8.3] blockiert von
 | FR-004 Lücken | D-04, § 9 Ladder |
 | FR-013 Krisenliste/Window | D-06, § 6.1 |
 | FR-014 Signale/Lead Time | § 6.3–4 |
-| FR-015 Precision/Recall | § 6.6 |
+| FR-015 Precision/Recall | § 6.6, D-52 |
 | FR-017 Gefahrenstatus | § 5 Alarmlogik |
 | FR-018 Dashboard | D-14 (Methodik-Anzeige entfällt — D-27), D-19 (Öffnungszustände ersetzt durch D-20/D-27; Summary-Hinweise entfallen — D-34; Stamp-Zeile entfällt — D-35), D-27, D-30, D-33, D-34, D-35, D-37, D-38, Ticket 5 |
 | FR-019 Deploy | D-12, § 7 |
 | FR-025 Kapitelstruktur | D-18, D-20 (ersetzt durch D-27), D-21, D-23, D-27, D-28, D-29, D-30, D-33, D-34, D-35, D-37, D-38, D-50 |
 | FR-026 Thesen | D-21, D-27, D-33, D-37, D-50 |
 | FR-027 Thesen-Bewertung | D-22, D-25, D-31, D-35, D-36, D-37, D-50 |
-| FR-028 Indikatoren These 1 | D-07, D-16 (KI-Beobachtungen), D-18 (Staatszinslast), D-21, D-51, § 3, § 5 |
+| FR-028 Indikatoren These 1 | D-07, D-16 (KI-Cashflow-Größen), D-18 (Staatszinslast), D-21, D-51, D-52, § 3, § 5 |
 | FR-029 Indikatoren These 2 | D-10, D-16 (Kreditspreads), D-17, D-18, D-21, D-51, § 3, § 5, § 7a |
 | FR-030 Indikatoren These 3 | D-08, D-18 (Staatszinslast), D-21, D-51, § 3, § 5 |
 | NFR-001–NFR-006 | D-15; § 2 Budget; § 9 Canary; § 7; D-12/D-03 |
@@ -1500,3 +1500,17 @@ unverändert. 5. Tests nach D-32/D-35/D-36/D-37. Unberührt:
   Datenlücken bleiben „nicht verfügbar" (FR-004). Tests prüfen Schwellenkanten, Gap-/Mittel-
   Ableitung, Lookahead-Wächter, BIS-Fetcher/Ladder und dass der Robustheitscheck nicht
   Urteilsbasis ist.
+
+- **D-52 KI-Größen zählen zu These 1, nicht backtestbar (Nutzerentscheidung 2026-12-30;
+  FR-015, FR-028; ändert D-49 für die drei KI-Größen):** Finanzierungslücke (`financing_gap`),
+  Nettoverschuldung (`net_debt`) und Anleiheemissionen (`emissions`) werden These 1 als
+  `THESIS_OBSERVATION_GROUPS` zugeordnet und zählen nach D-39 in die Bewertung
+  (`thesis_indicator_keys`); Schwellen unverändert `AI_GAP_THRESHOLD_USD` (> 0 Mrd. USD),
+  `AI_NET_DEBT_GROWTH_THRESHOLD_PERCENT` (> 10 % gegenüber Vorjahresquartal),
+  `AI_EMISSIONS_THRESHOLD_USD` (> 0 Mrd. USD). Die Kuratierte Dealliste bleibt außen vor.
+  Ihre Historie deckt die Referenzkrisen nicht ab (SEC-XBRL ab ~2009, Alpha-Vantage-Fallback
+  ab ~2006, CoreWeave ab 2024): sie bleiben der These zugeordnet und zählen in die Bewertung,
+  die Backtest-Tabelle weist sie als „nicht backtestbar (Historie zu kurz)" aus
+  (`BACKTEST_NOT_BACKTESTABLE_DE`) — ohne Auslassung, ohne Fehlalarm, ohne Rating-Zeile;
+  `BACKTEST_KI_REFERENCE_DE` und `BACKTEST_CONTEXT_SENTENCES_DE["these_1"]` sind entsprechend
+  angepasst.
